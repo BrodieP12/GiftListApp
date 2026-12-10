@@ -13,7 +13,8 @@ import { ErrorBoundary } from './src/components/common/ErrorBoundary';
 import { FeedbackProvider } from './src/theme/FeedbackContext';
 import { ThemeProvider, useAppTheme } from './src/theme/ThemeContext';
 import { UpdateProvider } from './src/hooks/useAppUpdate';
-import { CrashLogger, posthog } from './src/services/LoggingService';
+import { CrashLogger } from './src/services/LoggingService';
+import { posthog } from './src/config/posthog';
 import { initSentry } from './src/services/sentry';
 import * as SplashScreen from 'expo-splash-screen';
 

@@ -1,12 +1,12 @@
-import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { Session } from '@supabase/supabase-js';
 import { supabase } from '../api/supabase';
 import { User } from '../types/models';
 import { NotificationPreferences } from '../types/notifications';
 import { UserService, createDefaultUser } from '../services/UserService';
 import { CrashLogger } from '../services/LoggingService';
-import { usePostHog } from 'posthog-react-native';
 import * as Sentry from '@sentry/react-native';
+import { posthog } from '../config/posthog';
 
 /**
  * Auth state/context module.
@@ -77,11 +77,47 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  const posthog = usePostHog();
+  const identifiedUserId = useRef<string | null>(null);
+  const hasResolvedAuthState = useRef(false);
 
   useEffect(() => {
+    // Identity is established once when the auth state gains a user. Only the
+    // account id goes to analytics/crash reports: no email or name (some
+    // users are minors).
+    const syncPostHogIdentity = (nextSession: Session | null) => {
+      if (!nextSession) {
+        // Clear a persisted identity when the app opens without a session and
+        // whenever the current session ends, so a subsequent user is anonymous.
+        if (!hasResolvedAuthState.current || identifiedUserId.current) {
+          posthog?.reset();
+        }
+        Sentry.setUser(null);
+        identifiedUserId.current = null;
+        hasResolvedAuthState.current = true;
+        return;
+      }
+
+      const { user: authUser } = nextSession;
+      if (identifiedUserId.current === authUser.id) {
+        hasResolvedAuthState.current = true;
+        return;
+      }
+
+      // Account switching without an intervening signed-out state must not
+      // retain the preceding user's analytics identity.
+      if (identifiedUserId.current) {
+        posthog?.reset();
+      }
+
+      posthog?.identify(authUser.id);
+      Sentry.setUser({ id: authUser.id });
+      identifiedUserId.current = authUser.id;
+      hasResolvedAuthState.current = true;
+    };
+
     // Load initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
+      syncPostHogIdentity(session);
       setSession(session);
       if (session) loadProfile(session.user.id, session.user.email ?? '');
       else setLoading(false);
@@ -92,6 +128,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // sync with Supabase Auth without any screen having to poll or
     // manually re-check auth state.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      syncPostHogIdentity(session);
       setSession(session);
       if (session) {
         loadProfile(session.user.id, session.user.email ?? '');
@@ -125,9 +162,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         await UserService.createUserProfile(profile);
       }
       setUser(profile);
-      // Only the account id goes to analytics/crash reports: no email or name (some users are minors).
-      posthog?.identify(uid);
-      Sentry.setUser({ id: uid });
     } catch (error) {
       CrashLogger.error(error, 'AuthProvider.loadProfile');
       setUser(null);
@@ -143,8 +177,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // whether it was triggered by this call or by an external event (e.g.
   // token invalidated, signed out in another tab).
   const logout = async () => {
-    posthog?.reset();
-    Sentry.setUser(null);
     await supabase.auth.signOut();
   };
 

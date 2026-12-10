@@ -14,6 +14,7 @@ import { KeyboardAwareScrollView} from "react-native-keyboard-aware-scroll-view"
 import {CrashLogger} from "../services/LoggingService";
 import { ImageUploadService, ImageUploadError } from "../services/ImageUploadService";
 import { ProductMatchModal } from '../components/modals/ProductMatchModal';
+import { posthog } from '../config/posthog';
 
 /**
  * AddItemScreen
@@ -272,6 +273,12 @@ export const AddItemScreen = () => {
         url,
         listId,
         imageUri: uploadedImageUrl,
+      });
+      posthog?.capture('item_created', {
+        has_image: Boolean(uploadedImageUrl),
+        has_product_url: Boolean(url),
+        has_price: Boolean(price),
+        allows_substitutions: substitutions,
       });
       navigation.goBack();
     } catch (e) {

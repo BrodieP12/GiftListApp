@@ -12,6 +12,7 @@ import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { Friend, UserProfile } from '../types/models';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { AppStackParamList } from '../navigation/AppNavigator';
+import { posthog } from '../config/posthog';
 
 /**
  * FriendsScreen
@@ -93,6 +94,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
   const handleSendRequest = async (targetId: string) => {
     try {
       await sendRequest(targetId);
+      posthog?.capture('friend_request_sent');
       Alert.alert('Request Sent', 'Friend request sent!');
       setSearchResults([]);
       setSearchQuery('');
@@ -109,6 +111,33 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
    * it through the MessagesTab nested navigator — see the screen-level doc
    * comment above for why the nested `navigate` call is needed here.
    */
+  const handleAcceptRequest = async (requestId: string) => {
+    try {
+      await acceptRequest(requestId);
+      posthog?.capture('friend_request_accepted');
+    } catch {
+      Alert.alert('Error', 'Could not accept friend request.');
+    }
+  };
+
+  const handleDeclineRequest = async (requestId: string) => {
+    try {
+      await declineRequest(requestId);
+      posthog?.capture('friend_request_declined');
+    } catch {
+      Alert.alert('Error', 'Could not decline friend request.');
+    }
+  };
+
+  const handleRemoveFriend = async (friendshipId: string) => {
+    try {
+      await removeFriend(friendshipId);
+      posthog?.capture('friend_removed');
+    } catch {
+      Alert.alert('Error', 'Could not remove friend.');
+    }
+  };
+
   const handleMessage = async (friendUserId: string) => {
     try {
       const convId = await openConversation(friendUserId);
@@ -137,10 +166,10 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
           </View>
           {!isRequester && (
             <View style={styles.rowActions}>
-              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => acceptRequest(item.id)}>
+              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleAcceptRequest(item.id)}>
                 <FontAwesome5 name="check" size={14} color="#fff" />
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.border }]} onPress={() => declineRequest(item.id)}>
+              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.border }]} onPress={() => handleDeclineRequest(item.id)}>
                 <FontAwesome5 name="times" size={14} color={colors.text} />
               </TouchableOpacity>
             </View>
@@ -162,7 +191,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleMessage(item.userId === user?.uid ? item.friendId : item.userId)}>
             <FontAwesome5 name="comment" size={14} color="#fff" />
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#ff4444' }]} onPress={() => Alert.alert('Remove Friend', `Remove ${name}?`, [{ text: 'Cancel' }, { text: 'Remove', style: 'destructive', onPress: () => removeFriend(item.id) }])}>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#ff4444' }]} onPress={() => Alert.alert('Remove Friend', `Remove ${name}?`, [{ text: 'Cancel' }, { text: 'Remove', style: 'destructive', onPress: () => handleRemoveFriend(item.id) }])}>
             <FontAwesome5 name="user-times" size={14} color="#fff" />
           </TouchableOpacity>
         </View>

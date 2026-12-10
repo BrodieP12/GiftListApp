@@ -24,6 +24,7 @@ import { AppStackParamList } from '../navigation/AppNavigator';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { CrashLogger } from "../services/LoggingService";
 import { SUPPORTED_RETAILERS, DEFAULT_PREFERRED_RETAILERS } from '../constants/retailers';
+import { posthog } from '../config/posthog';
 
 /**
  * ListEditScreen
@@ -160,6 +161,7 @@ export const ListEditScreen = () => {
         inheritStorePreferences: inheritStores,
         preferredRetailers: inheritStores ? null : selectedRetailers,
       });
+      posthog?.capture('list_updated', { is_private: isPrivate });
       Alert.alert('Success', 'List updated successfully');
       navigation.goBack();
     } catch (error) {
@@ -189,6 +191,7 @@ export const ListEditScreen = () => {
   const copyToClipboard = async () => {
     if (list?.shareCode) {
       await Clipboard.setStringAsync(list.shareCode);
+      posthog?.capture('share_code_copied');
       Alert.alert('Copied', 'Share code copied to clipboard');
     }
   };
