@@ -2,7 +2,7 @@
   "expo": {
     "name": "GiftListApp",
     "slug": "giftlistapp",
-    "version": "1.0.14",
+    "version": "1.0.15",
     "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/splash.png",
@@ -11,12 +11,27 @@
     },
     "android": {
       "package": "com.brodiepasker.giftlistapp",
-      "versionCode": 15
+      "versionCode": 16,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "plugins": [
       "@react-native-community/datetimepicker",
       "expo-localization",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "project": "giftlistapp",
+          "organization": "gift-list-app"
+        }
+      ]
     ],
     "extra": {
       "eas": {

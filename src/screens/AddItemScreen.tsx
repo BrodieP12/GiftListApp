@@ -321,7 +321,7 @@ export const AddItemScreen = () => {
             autoCapitalize="none"
             value={url} 
             onChangeText={setUrl} 
-            onBlur={handleUrlBlur} 
+            // onBlur={handleUrlBlur} 
           />
         </View>
         {scraping && (
@@ -331,8 +331,9 @@ export const AddItemScreen = () => {
           />
         )}
       </View>
-      <Text style={styles.helperText}>Paste a link and tap away to auto-fill details!</Text>
-
+      <TouchableOpacity>
+        <Text style={styles.helperText}>Paste a link and tap here to auto-fill details!</Text>  
+      </TouchableOpacity>
       <Text style={styles.label}>Item Name</Text>
       <TextInput 
         style={styles.input} 

@@ -1,0 +1,75 @@
+# Applies new database migrations and deploys Edge Functions to Supabase.
+#
+# Runs when supabase/ changes on main, by hand, or as the first step of a Play
+# release. The secrets live in the "production" environment, so this job runs
+# there. Add yourself as a required reviewer on that environment if you want
+# every run to wait for your OK.
+#
+# Only files in supabase/migrations/ are applied. Migrations that must wait
+# (e.g. 009) live in supabase/later/ until their time comes.
+
+name: Deploy Supabase
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/functions/**'
+      - 'supabase/config.toml'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Migrations and Edge Functions
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.5.0
+
+      - name: Link project
+        run: supabase link --project-ref "$PROJECT_REF"
+
+      - name: List migrations that would be applied
+        run: |
+          supabase db push --dry-run 2>&1 | tee plan.txt
+          {
+            echo '### Supabase migrations'
+            echo '```'
+            cat plan.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # 001-007 were applied by hand before this workflow existed. If the live
+      # database's checklist doesn't list them, pushing would re-run them on
+      # live data.
+      - name: Refuse to re-run 001-007
+        run: |
+          if grep -Eq '\b00[1-7]_[a-z_]+\.sql' plan.txt; then
+            echo "::error::The live database's migration checklist doesn't list 001-007. See 'Supabase' in docs/CI_CD.md."
+            exit 1
+          fi
+
+      - name: Apply new migrations
+        run: supabase db push --yes
+
+      - name: Deploy Edge Functions
+        run: supabase functions deploy --project-ref "$PROJECT_REF"

@@ -338,46 +338,4 @@ export const NotificationService = {
 
     return Notifications.scheduleNotificationAsync({ content, trigger });
   },
-
-  /**
-   * Sends an immediate test notification using the user's current template, kind, and action settings.
-   */
-  async sendTestNotification(
-    eventType: NotificationEventType,
-    eventConfig: NotificationEventConfig,
-    onInAppNotify?: (payload: InAppNotificationPayload) => void
-  ): Promise<string | null> {
-    const meta = NOTIFICATION_EVENT_META.find((item) => item.type === eventType);
-    const sampleVars: Record<string, string> = {};
-    meta?.variables.forEach((v) => {
-      sampleVars[v.key] = v.sample;
-    });
-
-    const title = renderNotificationTemplate(eventConfig.titleTemplate, sampleVars) || 'GiftListApp Test';
-    const body = renderNotificationTemplate(eventConfig.bodyTemplate, sampleVars) || 'Test notification';
-    const data: NotificationActionData = { eventType, isTest: true };
-
-    if (eventConfig.kind === 'in_app') {
-      onInAppNotify?.({
-        id: `test:${eventType}:${Date.now()}`,
-        eventType,
-        title,
-        body,
-        data,
-      });
-      return 'in_app';
-    }
-
-    const granted = await this.initializeNotifications(true);
-    if (!granted) {
-      throw new Error('Notification permission has not been granted on this device.');
-    }
-
-    const channelId = ANDROID_CHANNEL_IDS[eventConfig.kind];
-    const content = buildContentInput(title, body, eventConfig, data);
-    const trigger: Notifications.NotificationTriggerInput =
-      Platform.OS === 'android' ? { channelId } : null;
-
-    return Notifications.scheduleNotificationAsync({ content, trigger });
-  },
 };

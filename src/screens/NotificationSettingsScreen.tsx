@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  TextInput,
   Switch,
   Alert,
   ActivityIndicator,
@@ -13,37 +12,26 @@ import {
 import { ScrollView } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import {
-  DEFAULT_EVENT_CONFIGS,
-  NOTIFICATION_EVENT_META,
-  NOTIFICATION_KIND_OPTIONS,
-  mergeNotificationPreferences,
-} from '../constants/notifications';
+import { NOTIFICATION_EVENT_META, mergeNotificationPreferences } from '../constants/notifications';
 import { useNotifications } from '../hooks/useNotifications';
-import { NotificationService, renderNotificationTemplate } from '../services/NotificationService';
+import { NotificationService } from '../services/NotificationService';
 import { CrashLogger } from '../services/LoggingService';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import {
   NotificationEventConfig,
-  NotificationEventMeta,
   NotificationEventType,
-  NotificationKind,
   NotificationPreferences,
 } from '../types/notifications';
-
-type FocusedField = 'title' | 'body';
 
 export const NotificationSettingsScreen = () => {
   const navigation = useNavigation<any>();
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
-  const { preferences, savePreferences, showInAppBanner } = useNotifications();
+  const { preferences, savePreferences } = useNotifications();
 
   const [draft, setDraft] = useState<NotificationPreferences>(() =>
     mergeNotificationPreferences(preferences)
   );
-  const [expandedEvent, setExpandedEvent] = useState<NotificationEventType | null>('new_message');
-  const [focusedField, setFocusedField] = useState<Record<string, FocusedField>>({});
   const [permissionGranted, setPermissionGranted] = useState<boolean>(true);
   const [saving, setSaving] = useState(false);
 
@@ -179,30 +167,6 @@ export const NotificationSettingsScreen = () => {
     }
   };
 
-  const handleInsertVariable = (eventType: NotificationEventType, variableKey: string) => {
-    const targetField = focusedField[eventType] ?? 'body';
-    const token = `{{${variableKey}}}`;
-    const current = draft.events[eventType];
-    if (targetField === 'title') {
-      updateEventConfig(eventType, { titleTemplate: `${current.titleTemplate} ${token}`.trimStart() });
-    } else {
-      updateEventConfig(eventType, { bodyTemplate: `${current.bodyTemplate} ${token}`.trimStart() });
-    }
-  };
-
-  const handleResetEvent = (eventType: NotificationEventType) => {
-    updateEventConfig(eventType, { ...DEFAULT_EVENT_CONFIGS[eventType] });
-  };
-
-  const handleTestNotification = async (meta: NotificationEventMeta) => {
-    try {
-      const config = draft.events[meta.type];
-      await NotificationService.sendTestNotification(meta.type, config, showInAppBanner);
-    } catch (err: any) {
-      Alert.alert('Notification Test', err?.message || 'Unable to send test notification.');
-    }
-  };
-
   return (
     <ScrollView
       style={styles.container}
@@ -230,7 +194,7 @@ export const NotificationSettingsScreen = () => {
           <View style={{ flex: 1, marginRight: 12 }}>
             <Text style={styles.masterTitle}>Receive Event Notifications</Text>
             <Text style={styles.masterSubtitle}>
-              Subscribe to real-time updates, choose how alerts are delivered, and customize messages.
+              Choose which updates you want to be notified about.
             </Text>
           </View>
           <Switch
@@ -244,25 +208,12 @@ export const NotificationSettingsScreen = () => {
 
       {NOTIFICATION_EVENT_META.map((meta) => {
         const config = draft.events[meta.type];
-        const isExpanded = expandedEvent === meta.type;
-        const sampleVars: Record<string, string> = {};
-        meta.variables.forEach((v) => {
-          sampleVars[v.key] = v.sample;
-        });
-
-        const previewTitle = renderNotificationTemplate(config.titleTemplate, sampleVars) || 'GiftListApp';
-        const previewBody = renderNotificationTemplate(config.bodyTemplate, sampleVars);
-
         return (
           <View
             key={meta.type}
             style={[styles.eventCard, !draft.globalEnabled && styles.eventCardDisabled]}
           >
-            <TouchableOpacity
-              style={styles.eventHeader}
-              activeOpacity={0.75}
-              onPress={() => setExpandedEvent(isExpanded ? null : meta.type)}
-            >
+            <View style={styles.eventHeader}>
               <View style={[styles.iconCircle, config.enabled && { backgroundColor: colors.primary + '20' }]}>
                 <FontAwesome5
                   name={meta.icon}
@@ -279,151 +230,12 @@ export const NotificationSettingsScreen = () => {
               <Switch
                 value={config.enabled}
                 disabled={!draft.globalEnabled}
-                onValueChange={(enabled) => {
-                  updateEventConfig(meta.type, { enabled });
-                  if (enabled) setExpandedEvent(meta.type);
-                }}
+                onValueChange={(enabled) => updateEventConfig(meta.type, { enabled })}
+                accessibilityLabel={`${meta.label} notifications`}
                 trackColor={{ false: colors.border, true: colors.primary + '80' }}
                 thumbColor={config.enabled ? colors.primary : colors.textDim}
               />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.expandHintRow}
-              onPress={() => setExpandedEvent(isExpanded ? null : meta.type)}
-            >
-              <Text style={styles.expandHintText}>
-                {isExpanded ? 'Hide customization' : `Customize wording & type (${config.kind})`}
-              </Text>
-              <FontAwesome5
-                name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                size={12}
-                color={colors.textDim}
-              />
-            </TouchableOpacity>
-
-            {isExpanded && (
-              <View style={styles.eventBody}>
-                <Text style={styles.fieldLabel}>Notification Kind</Text>
-                <View style={styles.kindGrid}>
-                  {NOTIFICATION_KIND_OPTIONS.map((option) => {
-                    const selected = config.kind === option.value;
-                    return (
-                      <TouchableOpacity
-                        key={option.value}
-                        style={[
-                          styles.kindChip,
-                          selected && {
-                            borderColor: colors.primary,
-                            backgroundColor: colors.primary + '16',
-                          },
-                        ]}
-                        onPress={() =>
-                          updateEventConfig(meta.type, { kind: option.value as NotificationKind })
-                        }
-                      >
-                        <FontAwesome5
-                          name={option.icon}
-                          size={12}
-                          color={selected ? colors.primary : colors.textDim}
-                          style={{ marginRight: 6 }}
-                        />
-                        <Text
-                          style={[
-                            styles.kindChipText,
-                            selected && { color: colors.primary, fontWeight: '700' },
-                          ]}
-                        >
-                          {option.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-                <Text style={styles.helperText}>
-                  {NOTIFICATION_KIND_OPTIONS.find((o) => o.value === config.kind)?.description}
-                </Text>
-
-                <Text style={styles.fieldLabel}>Notification Title</Text>
-                <TextInput
-                  style={styles.input}
-                  value={config.titleTemplate}
-                  onFocus={() => setFocusedField((prev) => ({ ...prev, [meta.type]: 'title' }))}
-                  onChangeText={(titleTemplate) => updateEventConfig(meta.type, { titleTemplate })}
-                  placeholder="Enter notification title..."
-                  placeholderTextColor={colors.textDim}
-                />
-
-                <Text style={styles.fieldLabel}>Notification Message</Text>
-                <TextInput
-                  style={[styles.input, styles.multilineInput]}
-                  value={config.bodyTemplate}
-                  onFocus={() => setFocusedField((prev) => ({ ...prev, [meta.type]: 'body' }))}
-                  onChangeText={(bodyTemplate) => updateEventConfig(meta.type, { bodyTemplate })}
-                  placeholder="Enter notification body..."
-                  placeholderTextColor={colors.textDim}
-                  multiline
-                />
-
-                {meta.variables.length > 0 && (
-                  <View style={styles.variablesSection}>
-                    <Text style={styles.helperText}>Tap a placeholder to insert into the active field:</Text>
-                    <View style={styles.variablesRow}>
-                      {meta.variables.map((v) => (
-                        <TouchableOpacity
-                          key={v.key}
-                          style={styles.varChip}
-                          onPress={() => handleInsertVariable(meta.type, v.key)}
-                        >
-                          <Text style={styles.varChipText}>{`{{${v.key}}}`}</Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  </View>
-                )}
-
-                <View style={styles.previewBox}>
-                  <Text style={styles.previewLabel}>Live Preview</Text>
-                  <Text style={styles.previewTitle}>{previewTitle}</Text>
-                  {Boolean(previewBody) && <Text style={styles.previewBody}>{previewBody}</Text>}
-                </View>
-
-                {meta.supportsActions && config.kind !== 'in_app' && (
-                  <View style={styles.actionsRow}>
-                    <View style={{ flex: 1, marginRight: 12 }}>
-                      <Text style={styles.actionsTitle}>Include Interactive Buttons</Text>
-                      <Text style={styles.helperText}>{meta.actionSummary}</Text>
-                    </View>
-                    <Switch
-                      value={config.includeActions}
-                      onValueChange={(includeActions) =>
-                        updateEventConfig(meta.type, { includeActions })
-                      }
-                      trackColor={{ false: colors.border, true: colors.primary + '80' }}
-                      thumbColor={config.includeActions ? colors.primary : colors.textDim}
-                    />
-                  </View>
-                )}
-
-                <View style={styles.cardFooterRow}>
-                  <TouchableOpacity
-                    style={styles.secondaryBtn}
-                    onPress={() => handleResetEvent(meta.type)}
-                  >
-                    <FontAwesome5 name="undo" size={12} color={colors.textDim} style={{ marginRight: 6 }} />
-                    <Text style={styles.secondaryBtnText}>Reset Default</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.testBtn}
-                    onPress={() => handleTestNotification(meta)}
-                  >
-                    <FontAwesome5 name="paper-plane" size={12} color="#fff" style={{ marginRight: 6 }} />
-                    <Text style={styles.testBtnText}>Send Test</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
+            </View>
           </View>
         );
       })}
@@ -487,112 +299,4 @@ const createStyles = (colors: ThemeColors) =>
     },
     eventTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
     eventDescription: { fontSize: 12, color: colors.textDim, marginTop: 2, lineHeight: 16 },
-    expandHintRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginTop: 10,
-      paddingTop: 10,
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
-    },
-    expandHintText: { fontSize: 12, fontWeight: '600', color: colors.primary },
-    eventBody: { marginTop: 12 },
-    fieldLabel: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: colors.text,
-      marginTop: 10,
-      marginBottom: 6,
-    },
-    kindGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    kindChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: 10,
-      paddingVertical: 7,
-      borderRadius: 8,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.background,
-    },
-    kindChipText: { fontSize: 12, fontWeight: '600', color: colors.text },
-    helperText: { fontSize: 11, color: colors.textDim, marginTop: 4, lineHeight: 15 },
-    input: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 8,
-      paddingHorizontal: 12,
-      paddingVertical: 9,
-      fontSize: 14,
-      color: colors.text,
-      backgroundColor: colors.background,
-    },
-    multilineInput: { minHeight: 62, textAlignVertical: 'top' },
-    variablesSection: { marginTop: 8 },
-    variablesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-    varChip: {
-      backgroundColor: colors.primary + '16',
-      borderColor: colors.primary + '40',
-      borderWidth: 1,
-      borderRadius: 14,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-    },
-    varChipText: { fontSize: 11, fontWeight: '700', color: colors.primary },
-    previewBox: {
-      marginTop: 12,
-      padding: 12,
-      borderRadius: 10,
-      backgroundColor: colors.background,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    previewLabel: {
-      fontSize: 10,
-      fontWeight: '700',
-      textTransform: 'uppercase',
-      color: colors.textDim,
-      marginBottom: 4,
-    },
-    previewTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
-    previewBody: { fontSize: 13, color: colors.textDim, marginTop: 2 },
-    actionsRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginTop: 12,
-      paddingTop: 10,
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
-    },
-    actionsTitle: { fontSize: 13, fontWeight: '600', color: colors.text },
-    cardFooterRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginTop: 14,
-      gap: 10,
-    },
-    secondaryBtn: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: 10,
-      borderRadius: 8,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.background,
-    },
-    secondaryBtnText: { fontSize: 13, fontWeight: '600', color: colors.textDim },
-    testBtn: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: 10,
-      borderRadius: 8,
-      backgroundColor: colors.primary,
-    },
-    testBtnText: { fontSize: 13, fontWeight: '700', color: '#fff' },
   });

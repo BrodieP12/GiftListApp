@@ -132,27 +132,31 @@ describe('NotificationService', () => {
       expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
     });
 
-    it('schedules Android notification with custom wording, channel, and category', async () => {
+    it('uses default wording and alert style even when custom values were saved', async () => {
       const prefs = createDefaultNotificationPreferences();
+      // Shape saved by v1.0.14, which let users edit these fields.
       prefs.events.friend_request_received = {
         enabled: true,
-        kind: 'urgent',
+        kind: 'in_app',
         titleTemplate: 'Invite from {{senderName}}',
         bodyTemplate: '{{senderName}} wants to connect!',
-        includeActions: true,
+        includeActions: false,
       };
+      const onInAppNotify = jest.fn();
 
       await NotificationService.dispatchNotification({
         eventType: 'friend_request_received',
         variables: { senderName: 'Jordan' },
         data: { eventType: 'friend_request_received', friendRowId: 'fr-99' },
         preferences: prefs,
+        onInAppNotify,
       });
 
+      expect(onInAppNotify).not.toHaveBeenCalled();
       expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith({
         content: expect.objectContaining({
-          title: 'Invite from Jordan',
-          body: 'Jordan wants to connect!',
+          title: 'New Friend Request',
+          body: 'Jordan sent you a friend request.',
           categoryIdentifier: NOTIFICATION_CATEGORIES.FRIEND_REQUEST,
           data: expect.objectContaining({
             eventType: 'friend_request_received',
@@ -162,35 +166,6 @@ describe('NotificationService', () => {
         }),
         trigger: { channelId: ANDROID_CHANNEL_IDS.urgent },
       });
-    });
-
-    it('routes in_app kind to the in-app banner callback without scheduling an OS notification', async () => {
-      const prefs = createDefaultNotificationPreferences();
-      prefs.events.new_message.kind = 'in_app';
-      const onInAppNotify = jest.fn();
-
-      const res = await NotificationService.dispatchNotification({
-        eventType: 'new_message',
-        variables: { senderName: 'Taylor', messagePreview: 'Hey there!' },
-        data: { eventType: 'new_message', conversationId: 'conv-42' },
-        preferences: prefs,
-        onInAppNotify,
-      });
-
-      expect(res).toBe('in_app');
-      expect(onInAppNotify).toHaveBeenCalledWith(
-        expect.objectContaining({
-          eventType: 'new_message',
-          title: 'Message from Taylor',
-          body: 'Hey there!',
-          navigationTarget: {
-            tab: 'MessagesTab',
-            screen: 'Conversation',
-            params: { conversationId: 'conv-42' },
-          },
-        })
-      );
-      expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
     });
   });
 });

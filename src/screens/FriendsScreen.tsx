@@ -44,6 +44,10 @@ import { posthog } from '../config/posthog';
  */
 type NavProp = StackNavigationProp<AppStackParamList>;
 
+/** Second line of a person row: their real name, or their email if they gave none. */
+const fullNameOrEmail = (p?: UserProfile): string =>
+  `${p?.givenName ?? ''} ${p?.familyName ?? ''}`.trim() || p?.email || '';
+
 export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
   const { user } = useAuth();
   const { colors } = useAppTheme();
@@ -57,17 +61,22 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
   const [tab, setTab] = useState<'friends' | 'requests'>('friends');
 
   /**
-   * Searches for users by (partial) email via
-   * `UserService.searchUsersByEmail` (case-insensitive `ilike` match,
-   * limited to 10 results server-side), then filters the current user out
-   * of the results client-side so you can never "friend request" yourself.
+   * Looks up a user by exact @username or full email via
+   * `UserService.searchUsers` (no partial matches, so nobody can browse the
+   * user list), then filters the current user out of the results
+   * client-side so you can never "friend request" yourself.
    */
   const handleSearch = async () => {
     if (!searchQuery.trim()) return;
     setSearching(true);
     try {
-      const results = await UserService.searchUsersByEmail(searchQuery.trim());
-      setSearchResults(results.filter(r => r.id !== user?.uid));
+      const results = (await UserService.searchUsers(searchQuery.trim())).filter(
+        r => r.id !== user?.uid,
+      );
+      setSearchResults(results);
+      if (!results.length) {
+        Alert.alert('No Match', 'No one has that exact username or email.');
+      }
     } catch (err) {
       Alert.alert('Error', 'Search failed. Try again.');
     } finally {
@@ -140,6 +149,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
 
   const renderFriend = ({ item }: { item: Friend }) => {
     const name = item.profile?.displayName || item.profile?.email || 'Unknown';
+    const handle = fullNameOrEmail(item.profile);
     const isRequester = item.userId === user?.uid;
 
     if (item.status === 'pending') {
@@ -175,7 +185,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
         </View>
         <View style={styles.rowInfo}>
           <Text style={styles.rowName}>{name}</Text>
-          <Text style={[styles.rowSub, { color: colors.textDim }]}>{item.profile?.email}</Text>
+          <Text style={[styles.rowSub, { color: colors.textDim }]}>{handle}</Text>
         </View>
         <View style={styles.rowActions}>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleMessage(item.userId === user?.uid ? item.friendId : item.userId)}>
@@ -191,6 +201,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
 
   const renderSearchResult = ({ item }: { item: UserProfile }) => {
     const name = item.displayName || item.email;
+    const handle = fullNameOrEmail(item);
     const alreadyFriend = [...accepted, ...pending].some(f => f.userId === item.id || f.friendId === item.id);
     return (
       <View style={styles.row}>
@@ -199,7 +210,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
         </View>
         <View style={styles.rowInfo}>
           <Text style={styles.rowName}>{name}</Text>
-          <Text style={[styles.rowSub, { color: colors.textDim }]}>{item.email}</Text>
+          <Text style={[styles.rowSub, { color: colors.textDim }]}>{handle}</Text>
         </View>
         {!alreadyFriend && (
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleSendRequest(item.id)}>
@@ -220,7 +231,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
         <FontAwesome5 name="search" size={16} color={colors.textDim} style={{ marginRight: 8 }} />
         <TextInput
           style={[styles.searchInput, { color: colors.text }]}
-          placeholder="Search by email..."
+          placeholder="Find by @username or email..."
           placeholderTextColor={colors.textDim}
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -262,7 +273,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             <Text style={[styles.empty, { color: colors.textDim }]}>
-              {tab === 'friends' ? 'No friends yet. Search by email to add someone!' : 'No pending requests.'}
+              {tab === 'friends' ? 'No friends yet. Search by @username or email to add someone!' : 'No pending requests.'}
             </Text>
           }
         />

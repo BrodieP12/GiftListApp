@@ -62,3 +62,9 @@ scratch/
 # Supabase CLI runtime & temp state
 supabase/.temp/
 
+
+# Screenshots of the Play Console: keep out of the public repo
+Developer Portal Photos.zip
+
+# Local Expo module build output
+modules/*/android/build/

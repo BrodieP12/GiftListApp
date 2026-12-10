@@ -55,8 +55,12 @@ Data fetching and backend logic are strictly encapsulated within dedicated servi
 ## Release Build & Deployment Protocol (Mandatory)
 
 Whenever a significant feature, major change, or resolved set of bugs is finalized:
-1. **Version Bump:**
+
+> Preferred: tag the release and let GitHub Actions build, submit and deploy the database — see `docs/CI_CD.md`. The manual steps below are the fallback.
+
+1. **Version Bump & What's New:**
    - Increment `version` (e.g., `1.0.13`) and `android.versionCode` (e.g., `14`) in `app.json`.
+   - Add an entry for that version (with the release date) at the top of `src/constants/releaseNotes.ts`, written for users. Users see it once after updating, and it appears in the history under the version number on the Profile tab. A test fails if the `app.json` version has no entry.
 2. **Build Production Binaries:**
    - Compile both the release Android App Bundle (.aab) and APK:
      ```bash
@@ -64,27 +68,8 @@ Whenever a significant feature, major change, or resolved set of bugs is finaliz
      ./gradlew assembleRelease bundleRelease
      ```
    - Verify outputs in `android/app/build/outputs/apk/release/app-release.apk` and `android/app/build/outputs/bundle/release/app-release.aab`.
-3. **Archive Build Artifacts on Portal (`node-123`):**
-   - Upload both binaries to the gated versioned archive directory on `node-123` (served only after Discord OTP authentication via `portal_auth.py` and Nginx `X-Accel-Redirect`):
-     - Remote path: `/root/giftlist-portal/giftlistapp/builds/v{version}/GiftListApp.apk`
-     - Remote path: `/root/giftlist-portal/giftlistapp/builds/v{version}/GiftListApp.aab`
-   - Update only the latest family & friends APK at the portal root (do NOT expose `.aab` files publicly):
-     - Remote path: `/root/giftlist-portal/giftlistapp/GiftListApp.apk`
-4. **Update Build Registry (`builds.json`):**
-   - Append the new release record to `/root/giftlist-portal/giftlistapp/builds/builds.json` and `scratch/builds.json`:
-     ```json
-     {
-       "version": "1.0.X",
-       "buildNumber": 14,
-       "date": "YYYY-MM-DD",
-       "title": "Milestone Title",
-       "changelog": "Description of what is new in the build and bugs resolved.",
-       "apkUrl": "builds/v1.0.X/GiftListApp.apk",
-       "aabUrl": "builds/v1.0.X/GiftListApp.aab",
-       "apkSize": "104 MB",
-       "aabSize": "69 MB"
-     }
-     ```
-5. **Update Portal Page:**
-   - Update `scratch/index.html` download references (`?v=1.0.X`) and footer version string, then upload to `node-123` at `/root/giftlist-portal/giftlistapp/index.html`.
+3. **Publish on Google Play:**
+   - Upload the `.aab` to the Play Console (internal testing track first, then production).
+   - Only after the new version is live on Play, raise `minimum_version` in the `app_config` table if the update should be required.
+   - Do not share APKs publicly; the old web download portal has been retired.
 

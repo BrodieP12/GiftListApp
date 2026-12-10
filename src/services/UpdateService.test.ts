@@ -7,6 +7,16 @@ jest.mock('../api/supabase', () => ({
   },
 }));
 
+jest.mock('../../modules/play-in-app-updates', () => ({ PlayInAppUpdates: null }));
+
+const mockConfig = (value: Record<string, unknown>) => {
+  (supabase.from as jest.Mock).mockReturnValue({
+    select: () => ({
+      eq: () => ({ maybeSingle: async () => ({ data: { value }, error: null }) }),
+    }),
+  });
+};
+
 jest.mock('expo-constants', () => ({
   expoConfig: {
     version: '1.0.11',
@@ -110,6 +120,27 @@ describe('UpdateService', () => {
       const info = await UpdateService.checkForUpdates();
       expect(info?.isAvailable).toBe(true);
       expect(info?.isForced).toBe(true);
+    });
+
+    // The forced dialog blocks the whole app, so force_update must never
+    // trap people who already have the latest version.
+    it('does not force users already on the latest version', async () => {
+      mockConfig({ latest_version: '1.0.11', force_update: true });
+      const info = await UpdateService.checkForUpdates();
+      expect(info?.isForced).toBe(false);
+    });
+
+    it('forces users behind the latest version when force_update is set', async () => {
+      mockConfig({ latest_version: '1.0.12', force_update: true });
+      const info = await UpdateService.checkForUpdates();
+      expect(info?.isForced).toBe(true);
+    });
+  });
+
+  describe('Play updates outside a Play build', () => {
+    it('reports unavailable so the app falls back to the download link', async () => {
+      expect(await UpdateService.checkPlayUpdate()).toBeNull();
+      expect(await UpdateService.startPlayUpdate(true)).toBe(false);
     });
   });
 });

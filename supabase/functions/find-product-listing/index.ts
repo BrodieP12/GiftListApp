@@ -1,4 +1,6 @@
 import * as cheerio from 'npm:cheerio@1.0.0';
+import { getUser } from '../_shared/supabase.ts';
+import { isPublicHttpUrl } from '../_shared/net.ts';
 import { captureGeminiGeneration } from '../_shared/aiObservability.ts';
 
 const corsHeaders = {
@@ -364,6 +366,11 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  // Signed-in app users only: this spends Gemini/Tavily credit.
+  if (!(await getUser(req))) {
+    return jsonResponse({ error: 'unauthorized' }, 401);
+  }
+
   try {
     const geminiApiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
     const tavilyApiKey = Deno.env.get('TAVILY_API_KEY') ?? '';
@@ -381,7 +388,7 @@ Deno.serve(async (req) => {
         base64: body.imageBase64.replace(/^data:image\/\w+;base64,/, ''),
         mimeType: body.contentType || 'image/jpeg',
       };
-    } else if (body.imageUrl) {
+    } else if (body.imageUrl && isPublicHttpUrl(body.imageUrl)) {
       imagePayload = await fetchImageAsBase64(body.imageUrl);
     }
 

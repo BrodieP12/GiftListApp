@@ -58,6 +58,23 @@ export function createDefaultUser(uid: string, email: string): User {
   };
 }
 
+/** Format new usernames must have. Older names are kept as they are; the database only enforces uniqueness. */
+const USERNAME_PATTERN = /^[a-z0-9_.]{3,30}$/;
+
+/** Lowercases and strips spaces and a leading '@' from what the user typed. */
+export function normalizeUsername(input: string): string {
+  return input.trim().replace(/^@/, '').toLowerCase();
+}
+
+/** Returns an error message for a normalized username, or null if the format is valid. */
+export function usernameFormatError(username: string): string | null {
+  return USERNAME_PATTERN.test(username)
+    ? null
+    : 'Usernames are 3–30 characters: letters, numbers, "_" and "." only.';
+}
+
+const USERNAME_TAKEN = 'That username is already taken.';
+
 export const UserService = {
   /**
    * Creates or fully overwrites a user's profile row.
@@ -99,6 +116,9 @@ export const UserService = {
 
     const { error } = await supabase.from('profiles').upsert(payload);
     if (error) {
+      if (error.code === '23505' && error.message?.includes('display_name')) {
+        throw new Error(USERNAME_TAKEN);
+      }
       if (
         error.code === '42703' ||
         error.message?.includes('preferred_retailers') ||
@@ -170,48 +190,57 @@ export const UserService = {
   },
 
   /**
-   * Searches for users by partial email match, for the "add friend" flow.
+   * Finds a user by their exact @username or full email address, for the "add friend" flow.
    *
-   * @param query - Partial or full email text to search for; matched with
-   *   `.ilike('email', '%query%')` (case-insensitive substring match).
+   * Case-insensitive exact match via the `find_profile` RPC. Other users' profile rows are
+   * not readable directly (RLS), and an exact match means the search can't be used to list
+   * users.
    *
-   * Only selects the public-safe columns (`id, email, display_name, given_name, family_name,
-   * photo_url`) — deliberately excludes sensitive fields like `birthday`, premium status, and
-   * legal-acceptance/minor-protection data, since this result set may be shown to other users
-   * searching for friends. Capped at 10 results to avoid an unbounded/expensive fetch on a
-   * broad query.
-   *
-   * @returns Up to 10 matching `UserProfile`s.
+   * @returns The matching `UserProfile` in a one-item array, or `[]`.
    * @throws {PostgrestError} On any DB error.
    */
-  async searchUsersByEmail(query: string): Promise<UserProfile[]> {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, email, display_name, given_name, family_name, photo_url')
-      .ilike('email', `%${query}%`)
-      .limit(10);
+  async searchUsers(query: string): Promise<UserProfile[]> {
+    const { data, error } = await supabase.rpc('find_profile', { p_query: query });
 
     if (error) throw error;
     return (data ?? []).map(mapRowToProfile);
   },
 
+  /** Whether a normalized username is free. Works before sign-up (no session needed). */
+  async isUsernameAvailable(username: string): Promise<boolean> {
+    const { data, error } = await supabase.rpc('is_username_available', { p_username: username });
+    if (error) throw error;
+    return data === true;
+  },
+
   /**
-   * Batch-fetches public profiles for a set of user ids (e.g. to render a list of friends or
-   * conversation participants in one call instead of one query per user).
+   * Sets the signed-in user's @username (stored in `display_name`).
    *
-   * @param uids - The user ids to fetch. Same public-safe column selection as
-   *   `searchUsersByEmail`.
-   * @returns `UserProfile`s for whichever of the given ids exist (silently omits any that
-   *   don't, or that RLS hides — though profiles are readable by anyone). Returns `[]`
-   *   immediately without a network call if `uids` is empty.
+   * @param username - Already normalized (see `normalizeUsername`).
+   * @throws {Error} With a user-facing message if the format is invalid or the name is taken.
+   */
+  async updateUsername(uid: string, username: string): Promise<void> {
+    const formatError = usernameFormatError(username);
+    if (formatError) throw new Error(formatError);
+
+    const { error } = await supabase.from('profiles').update({ display_name: username }).eq('id', uid);
+    if (error) {
+      throw new Error(error.code === '23505' ? USERNAME_TAKEN : error.message);
+    }
+  },
+
+  /**
+   * Batch-fetches public profiles (id, email, names, photo) for a set of user ids, e.g. list
+   * members or message senders.
+   *
+   * Goes through the `get_public_profiles` RPC, which only returns users the caller is
+   * connected to (self, friend rows, shared lists, shared conversations). Other ids are
+   * silently left out. Returns `[]` without a network call if `uids` is empty.
    * @throws {PostgrestError} On any DB error.
    */
   async getUserProfiles(uids: string[]): Promise<UserProfile[]> {
     if (!uids.length) return [];
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, email, display_name, given_name, family_name, photo_url')
-      .in('id', uids);
+    const { data, error } = await supabase.rpc('get_public_profiles', { p_ids: uids });
 
     if (error) throw error;
     return (data ?? []).map(mapRowToProfile);

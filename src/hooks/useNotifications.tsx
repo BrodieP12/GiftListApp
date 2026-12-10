@@ -14,6 +14,7 @@ import { startNotificationListener } from '../services/notificationListener';
 import { UserService } from '../services/UserService';
 import { CrashLogger } from '../services/LoggingService';
 import { useAuth } from './useAuth';
+import { FeatureFlags, useFlag } from './useFlag';
 import {
   InAppNotificationPayload,
   NotificationNavigationTarget,
@@ -38,6 +39,7 @@ interface NotificationProviderProps {
 
 export const NotificationProvider = ({ navigationRef, children }: NotificationProviderProps) => {
   const { user, updateNotificationPreferences } = useAuth();
+  const notificationsEnabled = useFlag(FeatureFlags.notifications);
   const [activeBanner, setActiveBanner] = useState<InAppNotificationPayload | null>(null);
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -118,7 +120,9 @@ export const NotificationProvider = ({ navigationRef, children }: NotificationPr
   );
 
   useEffect(() => {
-    if (!user?.uid) {
+    // Off until the `notifications` feature flag is on for this user: no
+    // permission prompt, no listener, no alerts.
+    if (!user?.uid || !notificationsEnabled) {
       dismissBanner();
       return;
     }
@@ -142,7 +146,7 @@ export const NotificationProvider = ({ navigationRef, children }: NotificationPr
       isCancelled = true;
       stopListener();
     };
-  }, [user?.uid, showInAppBanner, navigateToTarget, dismissBanner]);
+  }, [user?.uid, notificationsEnabled, showInAppBanner, navigateToTarget, dismissBanner]);
 
   useEffect(() => {
     return () => {

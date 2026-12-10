@@ -13,10 +13,10 @@ import { CrashLogger } from './LoggingService';
  * an NSFW check. This service never talks to Supabase Storage directly —
  * it always compresses the image client-side (to keep upload size/cost
  * down, see the Supabase Storage cost discussion this was built from) and
- * then hands the bytes to the `moderate-and-upload-image` Edge Function,
+ * then hands the bytes to the `moderation` Edge Function,
  * which runs the actual moderation check and is the only thing with
  * permission to write to the `item-images` bucket. See
- * supabase/functions/moderate-and-upload-image/index.ts and
+ * supabase/functions/moderation/index.ts and
  * supabase/migrations/003_item_images_storage.sql for the server side of
  * this guarantee.
  */

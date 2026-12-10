@@ -5,6 +5,7 @@ import { User } from '../types/models';
 import { NotificationPreferences } from '../types/notifications';
 import { UserService, createDefaultUser } from '../services/UserService';
 import { CrashLogger } from '../services/LoggingService';
+import * as Sentry from '@sentry/react-native';
 import { posthog } from '../config/posthog';
 
 /**
@@ -40,6 +41,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   updateUserPreferences: (retailers: string[]) => void;
   updateNotificationPreferences: (preferences: NotificationPreferences) => void;
+  updateUsername: (username: string) => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -49,6 +51,7 @@ const AuthContext = createContext<AuthContextType>({
   logout: async () => {},
   updateUserPreferences: () => {},
   updateNotificationPreferences: () => {},
+  updateUsername: () => {},
 });
 
 /**
@@ -78,8 +81,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const hasResolvedAuthState = useRef(false);
 
   useEffect(() => {
-    // Identity is established once when the auth state gains a user. The
-    // Supabase UUID is stable, while email remains a person property.
+    // Identity is established once when the auth state gains a user. Only the
+    // account id goes to analytics/crash reports: no email or name (some
+    // users are minors).
     const syncPostHogIdentity = (nextSession: Session | null) => {
       if (!nextSession) {
         // Clear a persisted identity when the app opens without a session and
@@ -87,6 +91,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (!hasResolvedAuthState.current || identifiedUserId.current) {
           posthog?.reset();
         }
+        Sentry.setUser(null);
         identifiedUserId.current = null;
         hasResolvedAuthState.current = true;
         return;
@@ -104,10 +109,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         posthog?.reset();
       }
 
-      posthog?.identify(
-        authUser.id,
-        authUser.email ? { email: authUser.email } : undefined,
-      );
+      posthog?.identify(authUser.id);
+      Sentry.setUser({ id: authUser.id });
       identifiedUserId.current = authUser.id;
       hasResolvedAuthState.current = true;
     };
@@ -131,6 +134,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         loadProfile(session.user.id, session.user.email ?? '');
       } else {
         setUser(null);
+        Sentry.setUser(null);
         setLoading(false);
       }
     });
@@ -184,9 +188,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser((prev) => (prev ? { ...prev, notificationPreferences } : null));
   };
 
+  const updateUsername = (username: string) => {
+    setUser((prev) => (prev ? { ...prev, displayName: username } : null));
+  };
+
   return React.createElement(
     AuthContext.Provider,
-    { value: { user, session, loading, logout, updateUserPreferences, updateNotificationPreferences } },
+    {
+      value: {
+        user, session, loading, logout,
+        updateUserPreferences, updateNotificationPreferences, updateUsername,
+      },
+    },
     children
   );
 };

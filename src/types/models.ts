@@ -27,6 +27,7 @@ import type { NotificationPreferences } from './notifications';
 export interface User {
   uid: string;
   email: string;
+  /** The username: unique (ignoring case), used by friends to find you. */
   displayName: string;
   givenName: string;
   familyName: string;
@@ -183,6 +184,7 @@ export interface Friend {
 export interface UserProfile {
   id: string;
   email: string;
+  /** The username (see `User.displayName`). */
   displayName: string;
   givenName: string;
   familyName: string;
