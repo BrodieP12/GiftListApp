@@ -2,7 +2,7 @@
   "expo": {
     "name": "GiftListApp",
     "slug": "giftlistapp",
-    "version": "1.0.15",
+    "version": "1.0.16",
     "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/splash.png",
@@ -11,7 +11,7 @@
     },
     "android": {
       "package": "com.brodiepasker.giftlistapp",
-      "versionCode": 16,
+      "versionCode": 17,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
