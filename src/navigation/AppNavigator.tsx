@@ -28,6 +28,7 @@ import { PostHogProvider } from 'posthog-react-native';
 import { useAuth } from '../hooks/useAuth';
 import { NotificationProvider } from '../hooks/useNotifications';
 import { useAppTheme } from '../theme/ThemeContext';
+import { useThemedHeaderOptions } from '../theme/decor/useThemedHeaderOptions';
 import { navigationIntegration } from '../services/sentry';
 import { LoginScreen } from '../screens/LoginScreen';
 import { CreateProfile } from '../screens/CreateProfile';
@@ -82,62 +83,77 @@ const Tab = createBottomTabNavigator<TabParamList>();
 /** Stack shown to signed-out users: Login, then CreateProfile for new
  * sign-ups (header shown only on CreateProfile since Login has its own
  * custom header-less design). */
-const AuthNavigator = () => (
-  <AuthStack.Navigator screenOptions={{ headerShown: false }}>
-    <AuthStack.Screen name="Login" component={LoginScreen} />
-    <AuthStack.Screen
-      name="CreateProfile"
-      component={CreateProfile}
-      options={{ headerShown: true, title: 'Create Account' }}
-    />
-  </AuthStack.Navigator>
-);
+const AuthNavigator = () => {
+  const headerOptions = useThemedHeaderOptions();
+  return (
+    <AuthStack.Navigator screenOptions={{ ...headerOptions, headerShown: false }}>
+      <AuthStack.Screen name="Login" component={LoginScreen} />
+      <AuthStack.Screen
+        name="CreateProfile"
+        component={CreateProfile}
+        options={{ headerShown: true, title: 'Create Account' }}
+      />
+    </AuthStack.Navigator>
+  );
+};
 
 /** "Lists" tab stack: Dashboard (list of the user's/shared lists) -> list
  * detail -> add/edit item screens. `AddItem` is presented as a modal sheet
  * rather than a pushed screen. */
-const ListsStack = () => (
-  <AppStack.Navigator>
-    <AppStack.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'My Lists' }} />
-    <AppStack.Screen name="ListDetail" component={ListDetailScreen} options={{ title: 'List Details' }} />
-    <AppStack.Screen name="AddItem" component={AddItemScreen} options={{ presentation: 'modal', title: 'Add Item' }} />
-    <AppStack.Screen name="ListEdit" component={ListEditScreen} options={{ title: 'Edit List' }} />
-  </AppStack.Navigator>
-);
+const ListsStack = () => {
+  const headerOptions = useThemedHeaderOptions();
+  return (
+    <AppStack.Navigator screenOptions={headerOptions}>
+      <AppStack.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'My Lists' }} />
+      <AppStack.Screen name="ListDetail" component={ListDetailScreen} options={{ title: 'List Details' }} />
+      <AppStack.Screen name="AddItem" component={AddItemScreen} options={{ presentation: 'modal', title: 'Add Item' }} />
+      <AppStack.Screen name="ListEdit" component={ListEditScreen} options={{ title: 'Edit List' }} />
+    </AppStack.Navigator>
+  );
+};
 
 /** "Friends" tab stack: currently a single-screen stack for the friends
  * list/friend-request UI. */
-const FriendsStack = () => (
-  <AppStack.Navigator>
-    <AppStack.Screen name="Friends" component={FriendsScreen} options={{ title: 'Friends' }} />
-  </AppStack.Navigator>
-);
+const FriendsStack = () => {
+  const headerOptions = useThemedHeaderOptions();
+  return (
+    <AppStack.Navigator screenOptions={headerOptions}>
+      <AppStack.Screen name="Friends" component={FriendsScreen} options={{ title: 'Friends' }} />
+    </AppStack.Navigator>
+  );
+};
 
 /** "Messages" tab stack: conversation list -> an individual conversation's
  * thread. */
-const MessagesStack = () => (
-  <AppStack.Navigator>
-    <AppStack.Screen name="Conversations" component={ConversationsScreen} options={{ title: 'Messages' }} />
-    <AppStack.Screen name="Conversation" component={ConversationScreen} options={{ title: 'Chat' }} />
-  </AppStack.Navigator>
-);
+const MessagesStack = () => {
+  const headerOptions = useThemedHeaderOptions();
+  return (
+    <AppStack.Navigator screenOptions={headerOptions}>
+      <AppStack.Screen name="Conversations" component={ConversationsScreen} options={{ title: 'Messages' }} />
+      <AppStack.Screen name="Conversation" component={ConversationScreen} options={{ title: 'Chat' }} />
+    </AppStack.Navigator>
+  );
+};
 
 /** "Profile" tab stack: the signed-in user's own profile/settings screen. */
-const ProfileStack = () => (
-  <AppStack.Navigator>
-    <AppStack.Screen name="UserProfileScreen" component={UserProfileScreen} options={{ title: 'Profile' }} />
-    <AppStack.Screen
-      name="AccountSettings"
-      component={AccountSettingsScreen}
-      options={{ title: 'Store Preferences' }}
-    />
-    <AppStack.Screen
-      name="NotificationSettings"
-      component={NotificationSettingsScreen}
-      options={{ title: 'Notification Preferences' }}
-    />
-  </AppStack.Navigator>
-);
+const ProfileStack = () => {
+  const headerOptions = useThemedHeaderOptions();
+  return (
+    <AppStack.Navigator screenOptions={headerOptions}>
+      <AppStack.Screen name="UserProfileScreen" component={UserProfileScreen} options={{ title: 'Profile' }} />
+      <AppStack.Screen
+        name="AccountSettings"
+        component={AccountSettingsScreen}
+        options={{ title: 'Store Preferences' }}
+      />
+      <AppStack.Screen
+        name="NotificationSettings"
+        component={NotificationSettingsScreen}
+        options={{ title: 'Notification Preferences' }}
+      />
+    </AppStack.Navigator>
+  );
+};
 
 /**
  * Bottom tab navigator shown to authenticated users. Each tab hosts its own

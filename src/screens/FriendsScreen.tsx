@@ -9,6 +9,7 @@ import { useFriends } from '../hooks/useFriends';
 import { useConversations } from '../hooks/useConversations';
 import { UserService } from '../services/UserService';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
+import { ThemePattern } from '../theme/decor/ThemePattern';
 import { Friend, UserProfile } from '../types/models';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { AppStackParamList } from '../navigation/AppNavigator';
@@ -226,6 +227,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <ThemePattern />
       {/* Search */}
       <View style={[styles.searchRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <FontAwesome5 name="search" size={16} color={colors.textDim} style={{ marginRight: 8 }} />

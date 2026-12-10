@@ -4,6 +4,7 @@ import { FlatList } from 'react-native-gesture-handler';
 import { useAuth } from '../hooks/useAuth';
 import { useLists } from '../hooks/useLists';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
+import { ThemePattern } from '../theme/decor/ThemePattern';
 import { GiftList } from '../types/models';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { AppStackParamList } from '../navigation/AppNavigator';
@@ -182,6 +183,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <ThemePattern />
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.primary} />

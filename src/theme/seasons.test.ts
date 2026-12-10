@@ -1,4 +1,5 @@
-import { getActiveSeason, getSeasonForDate, isInSeason, Season, SEASONS } from './seasons';
+import { getActiveSeason, getSeasonForDate, isInSeason, SeasonDates, SEASON_DATES, SEASONS } from './seasons';
+import { tokens } from './palettes';
 
 // Months in `new Date(y, m, d)` are 0-based; the season table uses 1-12.
 const on = (month: number, day: number) => new Date(2026, month - 1, day, 12);
@@ -29,13 +30,11 @@ describe('getSeasonForDate', () => {
   });
 
   it('handles a range that wraps the new year', () => {
-    const wrap: Season = {
+    const wrap: SeasonDates = {
       id: 'holiday',
       name: 'Wrap',
       start: { month: 12, day: 20 },
       end: { month: 1, day: 5 },
-      light: {},
-      dark: {},
     };
     expect(isInSeason(wrap, on(12, 19))).toBe(false);
     expect(isInSeason(wrap, on(12, 20))).toBe(true);
@@ -44,10 +43,14 @@ describe('getSeasonForDate', () => {
     expect(isInSeason(wrap, on(1, 6))).toBe(false);
   });
 
+  it('every dated season has tokens, and every token season has dates', () => {
+    expect(Object.keys(tokens.seasons).sort()).toEqual(SEASON_DATES.map(s => s.id).sort());
+  });
+
   it('every season sets a primary color for both light and dark', () => {
     for (const s of SEASONS) {
-      expect(s.light.primary).toBeTruthy();
-      expect(s.dark.primary).toBeTruthy();
+      expect(s.light.colors.primary).toBeTruthy();
+      expect(s.dark.colors.primary).toBeTruthy();
     }
   });
 });

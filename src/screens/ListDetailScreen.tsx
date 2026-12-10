@@ -8,6 +8,7 @@ import { AppStackParamList } from '../navigation/AppNavigator';
 import { useAuth } from '../hooks/useAuth';
 import { useListDetail } from '../hooks/useListDetail';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
+import { ThemePattern } from '../theme/decor/ThemePattern';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { GiftItemRow } from '../components/lists/GiftItemRow';
 import { ItemDetailModal } from '../components/lists/ItemDetailModal';
@@ -119,6 +120,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <ThemePattern />
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />

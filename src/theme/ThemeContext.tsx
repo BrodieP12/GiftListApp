@@ -15,131 +15,18 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
 import { AppState, useColorScheme } from 'react-native';
 import { getActiveSeason, Season } from './seasons';
+import { lightColors, darkColors, regularDecor, ThemeColors, ThemeDecor } from './palettes';
 
-/** The full set of themeable colors every screen/component draws from
- * instead of hardcoding hex values. */
-export interface ThemeColors {
-  /** Main screen backdrop. */
-  background: string;
-  /** Layered surfaces: cards, modals, sheets. */
-  card: string;
-  /** Primary readable text. */
-  text: string;
-  /** Secondary text (subtitles, captions). */
-  textDim: string;
-  /** Main brand/action color. */
-  primary: string;
-  /** Destructive actions (delete, remove). */
-  danger: string;
-  /** Thin dividers and outlines. */
-  border: string;
-
-  /** Text and icons drawn on a saturated fill (primary, danger, success buttons, avatars). */
-  onPrimary: string;
-  /** Secondary text on a saturated fill (e.g. timestamps in your own chat bubbles). */
-  onPrimaryDim: string;
-  /** Placeholder text in inputs and unset values. */
-  placeholder: string;
-  /** Muted fill for chips, input wells, empty image slots and badges. */
-  surfaceMuted: string;
-  /** Fill for buttons that are disabled or busy. */
-  disabled: string;
-
-  /** Positive accents (prices, "bought" markers). */
-  success: string;
-  /** Text/icons inside a success badge. */
-  successText: string;
-  /** Background of a success badge. */
-  successBg: string;
-
-  /** Text/icons inside a warning or error callout. */
-  dangerText: string;
-  /** Background of a warning or error callout. */
-  dangerBg: string;
-  /** Outline of a warning or error callout. */
-  dangerBorder: string;
-
-  /** Knob of a Switch. */
-  switchThumb: string;
-  /** Scrim behind a centered modal. */
-  overlay: string;
-  /** Heavier scrim behind prompts and bottom sheets. */
-  overlayStrong: string;
-  /** Near-black backdrop for the full-screen image viewer (dark in every theme). */
-  mediaBackdrop: string;
-  /** Translucent control (close button) drawn over media. */
-  mediaControl: string;
-  /** Drop-shadow color. */
-  shadow: string;
-}
-
-export const lightColors: ThemeColors = {
-  background: '#F2F2F7',
-  card: '#FFFFFF',
-  text: '#333333',
-  textDim: '#888888',
-  primary: '#007AFF', // Standard iOS Blue
-  danger: '#FF3B30',
-  border: '#E5E5EA',
-
-  onPrimary: '#FFFFFF',
-  onPrimaryDim: 'rgba(255, 255, 255, 0.7)',
-  placeholder: '#888888',
-  surfaceMuted: '#F0F0F0',
-  disabled: '#999999',
-
-  success: '#28A745',
-  successText: '#1E8E3E',
-  successBg: '#E6F4EA',
-
-  dangerText: '#CC0000',
-  dangerBg: '#FFE5E5',
-  dangerBorder: 'rgba(204, 0, 0, 0.1)',
-
-  switchThumb: '#FFFFFF',
-  overlay: 'rgba(0, 0, 0, 0.5)',
-  overlayStrong: 'rgba(0, 0, 0, 0.65)',
-  mediaBackdrop: 'rgba(0, 0, 0, 0.94)',
-  mediaControl: 'rgba(255, 255, 255, 0.16)',
-  shadow: '#000000',
-};
-
-export const darkColors: ThemeColors = {
-  background: '#000000',
-  card: '#1C1C1E',
-  text: '#FFFFFF',
-  textDim: '#EBEBF5',
-  primary: '#0A84FF',
-  danger: '#FF453A',
-  border: '#38383A',
-
-  onPrimary: '#FFFFFF',
-  onPrimaryDim: 'rgba(255, 255, 255, 0.7)',
-  placeholder: '#8E8E93',
-  surfaceMuted: '#2C2C2E',
-  disabled: '#636366',
-
-  success: '#30D158',
-  successText: '#81C995',
-  successBg: '#1E3A26',
-
-  dangerText: '#FF8888',
-  dangerBg: '#4A1C1C',
-  dangerBorder: 'rgba(255, 136, 136, 0.2)',
-
-  switchThumb: '#FFFFFF',
-  overlay: 'rgba(0, 0, 0, 0.5)',
-  overlayStrong: 'rgba(0, 0, 0, 0.65)',
-  mediaBackdrop: 'rgba(0, 0, 0, 0.94)',
-  mediaControl: 'rgba(255, 255, 255, 0.16)',
-  shadow: '#000000',
-};
+export type { ThemeColors, ThemeDecor } from './palettes';
+export { lightColors, darkColors } from './palettes';
 
 interface ThemeContextProps {
   isDark: boolean;
   colors: ThemeColors;
   /** The seasonal theme currently layered on, or null for the regular theme. */
   season: Season | null;
+  /** Gradient/pattern/falling effect for the current theme; empty when none. */
+  decor: ThemeDecor;
   toggleTheme: () => void;
 }
 
@@ -147,6 +34,7 @@ const ThemeContext = createContext<ThemeContextProps>({
   isDark: false,
   colors: lightColors,
   season: null,
+  decor: {},
   toggleTheme: () => {},
 });
 
@@ -194,14 +82,18 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => sub.remove();
   }, []);
 
-  const colors = useMemo<ThemeColors>(() => {
+  // A season changes only the colors it lists; its decorations replace the
+  // regular theme's (which are usually none).
+  const { colors, decor } = useMemo(() => {
     const base = isDark ? darkColors : lightColors;
-    if (!season) return base;
-    return { ...base, ...(isDark ? season.dark : season.light) };
+    const appearance = isDark ? 'dark' : 'light';
+    if (!season) return { colors: base, decor: regularDecor[appearance] };
+    const seasonal = season[appearance];
+    return { colors: { ...base, ...seasonal.colors } as ThemeColors, decor: seasonal.decor };
   }, [isDark, season]);
 
   return (
-    <ThemeContext.Provider value={{ isDark, colors, season, toggleTheme }}>
+    <ThemeContext.Provider value={{ isDark, colors, season, decor, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );
