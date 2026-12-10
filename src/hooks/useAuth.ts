@@ -6,6 +6,7 @@ import { NotificationPreferences } from '../types/notifications';
 import { UserService, createDefaultUser } from '../services/UserService';
 import { CrashLogger } from '../services/LoggingService';
 import { usePostHog } from 'posthog-react-native';
+import * as Sentry from '@sentry/react-native';
 
 /**
  * Auth state/context module.
@@ -40,6 +41,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   updateUserPreferences: (retailers: string[]) => void;
   updateNotificationPreferences: (preferences: NotificationPreferences) => void;
+  updateUsername: (username: string) => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -49,6 +51,7 @@ const AuthContext = createContext<AuthContextType>({
   logout: async () => {},
   updateUserPreferences: () => {},
   updateNotificationPreferences: () => {},
+  updateUsername: () => {},
 });
 
 /**
@@ -94,6 +97,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         loadProfile(session.user.id, session.user.email ?? '');
       } else {
         setUser(null);
+        Sentry.setUser(null);
         setLoading(false);
       }
     });
@@ -121,7 +125,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         await UserService.createUserProfile(profile);
       }
       setUser(profile);
-      posthog?.identify(uid, { email, name: profile.displayName });
+      // Only the account id goes to analytics/crash reports: no email or name (some users are minors).
+      posthog?.identify(uid);
+      Sentry.setUser({ id: uid });
     } catch (error) {
       CrashLogger.error(error, 'AuthProvider.loadProfile');
       setUser(null);
@@ -138,6 +144,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // token invalidated, signed out in another tab).
   const logout = async () => {
     posthog?.reset();
+    Sentry.setUser(null);
     await supabase.auth.signOut();
   };
 
@@ -149,9 +156,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser((prev) => (prev ? { ...prev, notificationPreferences } : null));
   };
 
+  const updateUsername = (username: string) => {
+    setUser((prev) => (prev ? { ...prev, displayName: username } : null));
+  };
+
   return React.createElement(
     AuthContext.Provider,
-    { value: { user, session, loading, logout, updateUserPreferences, updateNotificationPreferences } },
+    {
+      value: {
+        user, session, loading, logout,
+        updateUserPreferences, updateNotificationPreferences, updateUsername,
+      },
+    },
     children
   );
 };

@@ -1,0 +1,66 @@
+/**
+ * "What's new" history shown to users, newest first.
+ *
+ * Each release: add an entry at the TOP whose `version` matches `expo.version`
+ * in app.json for that build. Users who open that version for the first time
+ * see its entry once; the full list is always available by tapping the version
+ * number on the Profile tab. Write for users, not developers.
+ */
+export interface ReleaseNote {
+  version: string;
+  /** Release date, YYYY-MM-DD. */
+  date: string;
+  title: string;
+  highlights: string[];
+}
+
+export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '1.0.15',
+    date: '2026-12-09',
+    title: 'Usernames & one-tap updates',
+    highlights: [
+      'Pick a @username and find friends by searching their exact username.',
+      'Update GiftList right inside the app — no trip to the Play Store, just tap Restart when it’s ready.',
+      'This “What’s new” page, so you can always see what changed. Tap the version number on your Profile to see past updates.',
+      'The status bar now matches the app when you switch between light and dark mode.',
+      'Stronger privacy and security across your account, lists and feedback.',
+    ],
+  },
+  {
+    version: '1.0.14',
+    date: '2026-11-26',
+    title: 'Join lists with a code',
+    highlights: [
+      'Join a friend’s shared list by entering its share code.',
+      'Groundwork for notifications about friend requests, messages and list activity.',
+      'Your store preferences are kept safely on your phone if the connection drops.',
+    ],
+  },
+  {
+    version: '1.0.12',
+    date: '2026-11-24',
+    title: 'Store preferences & smoother scrolling',
+    highlights: [
+      'Choose your preferred stores in Account Settings; prices fall back to another store when needed.',
+      'Smoother scrolling on all settings screens.',
+      'Paste a product link to fill in its details automatically, with other stores to choose from.',
+    ],
+  },
+  {
+    version: '1.0.11',
+    date: '2026-11-21',
+    title: 'Getting ready for store preferences',
+    highlights: ['Behind-the-scenes work to support picking your favourite stores.'],
+  },
+  {
+    version: '1.0.10',
+    date: '2026-11-20',
+    title: 'A faster, live-updating GiftList',
+    highlights: [
+      'Lists, gifts and claims now update live across everyone’s phones.',
+      'Photos you add are checked automatically to keep lists safe for everyone.',
+      'A new, faster backend behind the whole app.',
+    ],
+  },
+];

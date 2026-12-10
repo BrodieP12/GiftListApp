@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PostHog from 'posthog-react-native';
+import * as Sentry from '@sentry/react-native';
 import { supabase } from '../api/supabase';
 
 /**
@@ -26,6 +27,7 @@ class AppLogger {
       console.log(`[INFO]: ${message}`, params);
     }
     try {
+      Sentry.logger.info(message, params as Record<string, unknown>);
       const isDebug = (await AsyncStorage.getItem('debug_mode')) === 'true';
       if (isDebug) {
         posthog.capture('app_info', { message, ...params });
@@ -51,6 +53,7 @@ class CrashLogger {
     CrashLogger.contextAttributes[key] = value;
     try {
       posthog.register({ [key]: value });
+      Sentry.setTag(key, value);
     } catch {
       // Non-fatal
     }
@@ -59,13 +62,24 @@ class CrashLogger {
   /**
    * Records a non-fatal error tagged with context.
    * 1. Logs to console.error in __DEV__.
-   * 2. Forwards exception event to PostHog with session and device metadata.
-   * 3. Attempts to log to Supabase error_logs table tagged with active account ID (fail-safe).
+   * 2. Captures the exception in Sentry with context and attributes.
+   * 3. Forwards exception event to PostHog with session and device metadata.
+   * 4. Attempts to log to Supabase error_logs table tagged with active account ID (fail-safe).
    */
   static async error(error: any, context: string = 'General') {
     const err = error instanceof Error ? error : new Error(String(error));
     if (__DEV__) {
       console.error(`[ERROR]: ${context}`, err);
+    }
+
+    // 1. Sentry exception capture
+    try {
+      Sentry.captureException(err, {
+        tags: { context },
+        extra: { ...CrashLogger.contextAttributes },
+      });
+    } catch {
+      // Non-fatal
     }
 
     // 1. PostHog exception capture
@@ -84,7 +98,6 @@ class CrashLogger {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const userId = session?.user?.id ?? null;
-      const userEmail = session?.user?.email ?? null;
 
       // Fail-safe attempt to log in Supabase per active user account
       await supabase.from('error_logs').insert({
@@ -93,7 +106,6 @@ class CrashLogger {
         message: err.message,
         stack: err.stack || null,
         metadata: {
-          user_email: userEmail,
           ...CrashLogger.contextAttributes,
           platform: Platform.OS,
         },

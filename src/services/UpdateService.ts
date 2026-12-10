@@ -12,8 +12,13 @@
 import { Platform, Linking } from 'react-native';
 import Constants from 'expo-constants';
 import { supabase } from '../api/supabase';
-import { CrashLogger } from './LoggingService';
+import { AppLogger, CrashLogger } from './LoggingService';
 import { AppUpdateConfig, AppUpdateInfo } from '../types/updates';
+import {
+  PlayInAppUpdates,
+  PlayInstallStatus,
+  PlayUpdateState,
+} from '../../modules/play-in-app-updates';
 
 /**
  * Pure semantic version comparison helper.
@@ -78,12 +83,11 @@ export const UpdateService = {
       const latestVersion = config.latest_version || currentVersion;
       const isAvailable = compareSemver(latestVersion, currentVersion) > 0;
 
-      let isForced = false;
-      if (config.minimum_version && compareSemver(config.minimum_version, currentVersion) > 0) {
-        isForced = true;
-      } else if (config.force_update) {
-        isForced = true;
-      }
+      // force_update only applies to people who are actually behind; otherwise
+      // the blocking update screen would lock out users already on the latest.
+      const isForced =
+        (!!config.minimum_version && compareSemver(config.minimum_version, currentVersion) > 0) ||
+        (!!config.force_update && isAvailable);
 
       let downloadUrl: string | undefined;
       if (typeof config.download_url === 'string') {
@@ -105,6 +109,49 @@ export const UpdateService = {
       CrashLogger.error(err, 'UpdateService.checkForUpdates');
       return null;
     }
+  },
+
+  /**
+   * Asks Google Play whether a newer version is live for this user. Null when
+   * Play updates are unavailable (iOS, not installed from Play, no Play Store).
+   */
+  async checkPlayUpdate(): Promise<PlayUpdateState | null> {
+    if (!PlayInAppUpdates) return null;
+    try {
+      return await PlayInAppUpdates.check();
+    } catch (err) {
+      // Expected on sideloaded APK installs.
+      AppLogger.info('Play update check unavailable', { error: String(err) });
+      return null;
+    }
+  },
+
+  /**
+   * Starts Play's update flow: immediate = full-screen, must finish first;
+   * flexible = downloads in the background. Returns false if Play can't.
+   */
+  async startPlayUpdate(immediate: boolean): Promise<boolean> {
+    if (!PlayInAppUpdates) return false;
+    try {
+      return await PlayInAppUpdates.start(immediate);
+    } catch (err) {
+      CrashLogger.error(err, 'UpdateService.startPlayUpdate');
+      return false;
+    }
+  },
+
+  /** Installs a downloaded flexible update; Play restarts the app. */
+  async completePlayUpdate(): Promise<void> {
+    try {
+      await PlayInAppUpdates?.completeUpdate();
+    } catch (err) {
+      CrashLogger.error(err, 'UpdateService.completePlayUpdate');
+    }
+  },
+
+  onPlayStatusChange(listener: (status: PlayInstallStatus) => void): () => void {
+    const sub = PlayInAppUpdates?.addListener('onStatusChange', (e) => listener(e.status));
+    return () => sub?.remove();
   },
 
   /**

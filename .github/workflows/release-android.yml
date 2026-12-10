@@ -1,0 +1,84 @@
+# Releases the Android app to Google Play (internal testing track).
+#
+# Start it by pushing a version tag that matches app.json, e.g.:
+#   git tag v1.0.15 && git push origin v1.0.15
+#
+# Order: checks -> database (new migrations + functions) -> EAS builds and
+# signs the app on Expo's servers and submits it to Play. The database goes
+# first so the new app never meets an old database; migrations are written to
+# keep old apps working. Secrets come from the "production" environment.
+
+name: Release Android to Google Play
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Version, types and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Tag matches app.json version
+        if: github.ref_type == 'tag'
+        run: |
+          APP_VERSION=$(node -p "require('./app.json').expo.version")
+          if [ "v$APP_VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match app.json version $APP_VERSION."
+            exit 1
+          fi
+
+      - run: npx tsc --noEmit -p tsconfig.json
+      - run: npx jest --ci
+
+  database:
+    name: Supabase
+    needs: checks
+    uses: ./.github/workflows/supabase-deploy.yml
+    secrets: inherit
+
+  build-and-submit:
+    name: Build on EAS and submit to Play
+    needs: database
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: 28.2.0
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      # --no-wait: the build and Play upload continue on Expo's servers; follow
+      # them on expo.dev. Keeps this runner from idling in the build queue.
+      - name: Start build with automatic Play submission
+        run: eas build --platform android --profile production --non-interactive --no-wait --auto-submit

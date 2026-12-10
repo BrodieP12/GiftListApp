@@ -2,13 +2,21 @@
  * useAppUpdate.tsx
  *
  * Provides application update state and actions to the component tree via
- * React context. Automatically checks for updates on app load and makes the
- * result available instantly without blocking the initial screen render.
+ * React context. Checks for updates on app load without blocking the first
+ * render, then:
+ * - below `minimum_version` (Supabase app_config): shows a blocking update
+ *   dialog and starts Google Play's full-screen (immediate) update;
+ * - otherwise, if Play has a newer version: shows Play's flexible prompt once
+ *   per launch; when the download finishes, asks the user to restart.
+ * Installs not from Play (iOS, sideloaded APKs) fall back to the download link.
  */
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { Alert } from 'react-native';
 import { UpdateService } from '../services/UpdateService';
+import { UpdateModal } from '../components/common/UpdateModal';
 import { AppUpdateInfo } from '../types/updates';
+import type { PlayUpdateState } from '../../modules/play-in-app-updates';
 
 interface UpdateContextType {
   isChecking: boolean;
@@ -20,16 +28,29 @@ interface UpdateContextType {
 
 const UpdateContext = createContext<UpdateContextType | undefined>(undefined);
 
+const askToRestart = () => {
+  Alert.alert('Update ready', 'Restart GiftList to finish installing the update.', [
+    { text: 'Later', style: 'cancel' },
+    { text: 'Restart', onPress: () => UpdateService.completePlayUpdate() },
+  ]);
+};
+
 export const UpdateProvider = ({ children }: { children: React.ReactNode }) => {
   const [isChecking, setIsChecking] = useState<boolean>(false);
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [playUpdate, setPlayUpdate] = useState<PlayUpdateState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const promptedThisLaunch = useRef(false);
 
   const checkForUpdates = useCallback(async () => {
     setIsChecking(true);
     setError(null);
     try {
-      const info = await UpdateService.checkForUpdates();
+      const [info, play] = await Promise.all([
+        UpdateService.checkForUpdates(),
+        UpdateService.checkPlayUpdate(),
+      ]);
+      setPlayUpdate(play);
       if (info) {
         setUpdateInfo(info);
       } else {
@@ -43,14 +64,42 @@ export const UpdateProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   const openUpdate = useCallback(async (): Promise<boolean> => {
+    if (playUpdate?.available || playUpdate?.inProgress) {
+      const immediate =
+        playUpdate.inProgress ||
+        (playUpdate.immediateAllowed && (!!updateInfo?.isForced || !playUpdate.flexibleAllowed));
+      if (await UpdateService.startPlayUpdate(immediate)) return true;
+    }
     if (!updateInfo?.downloadUrl) return false;
     return await UpdateService.openUpdate(updateInfo.downloadUrl);
-  }, [updateInfo]);
+  }, [playUpdate, updateInfo]);
 
   // Check for updates automatically on app mount
   useEffect(() => {
     checkForUpdates();
   }, [checkForUpdates]);
+
+  // A flexible download finished (now, or in an earlier session): ask to restart.
+  useEffect(() => {
+    return UpdateService.onPlayStatusChange((status) => {
+      if (status === 'downloaded') askToRestart();
+    });
+  }, []);
+
+  // Once per launch: resume/force an update, or offer Play's flexible prompt.
+  useEffect(() => {
+    if (!playUpdate || promptedThisLaunch.current) return;
+    if (playUpdate.installStatus === 'downloaded') {
+      promptedThisLaunch.current = true;
+      askToRestart();
+    } else if (playUpdate.inProgress || (updateInfo?.isForced && playUpdate.available)) {
+      promptedThisLaunch.current = true;
+      openUpdate();
+    } else if (playUpdate.available && playUpdate.flexibleAllowed) {
+      promptedThisLaunch.current = true;
+      UpdateService.startPlayUpdate(false);
+    }
+  }, [playUpdate, updateInfo?.isForced, openUpdate]);
 
   return (
     <UpdateContext.Provider
@@ -63,6 +112,13 @@ export const UpdateProvider = ({ children }: { children: React.ReactNode }) => {
       }}
     >
       {children}
+      {/* Blocking: no "Later" button and the back button does nothing. */}
+      <UpdateModal
+        visible={!!updateInfo?.isForced}
+        updateInfo={updateInfo}
+        onClose={() => {}}
+        onUpdate={openUpdate}
+      />
     </UpdateContext.Provider>
   );
 };

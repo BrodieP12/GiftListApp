@@ -28,6 +28,7 @@ import { usePostHog } from 'posthog-react-native';
 import { useAuth } from '../hooks/useAuth';
 import { NotificationProvider } from '../hooks/useNotifications';
 import { useAppTheme } from '../theme/ThemeContext';
+import { navigationIntegration } from '../services/sentry';
 import { LoginScreen } from '../screens/LoginScreen';
 import { CreateProfile } from '../screens/CreateProfile';
 import { DashboardScreen } from '../screens/DashboardScreen';
@@ -244,6 +245,7 @@ export const RootNavigator = () => {
       theme={navTheme}
       ref={navigationRef}
       onReady={() => {
+        navigationIntegration.registerNavigationContainer(navigationRef);
         posthog?.screen(navigationRef.current?.getCurrentRoute()?.name);
       }}
       onStateChange={async () => {

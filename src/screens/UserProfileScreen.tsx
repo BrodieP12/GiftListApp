@@ -1,5 +1,13 @@
 import React, { useState, useLayoutEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ActivityIndicator,
+  TextInput,
+  Alert,
+} from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -9,8 +17,13 @@ import Constants from 'expo-constants';
 import { useFeedback } from '../theme/FeedbackContext';
 import { useAppUpdate } from '../hooks/useAppUpdate';
 import { UpdateModal } from '../components/common/UpdateModal';
+import { WhatsNewModal } from '../components/common/WhatsNewModal';
+import { RELEASE_NOTES } from '../constants/releaseNotes';
+import { FeatureFlags, useFlag } from '../hooks/useFlag';
 import ProfileImage from '../components/common/ProfileImage';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
+import { UserService, normalizeUsername } from '../services/UserService';
+import { CrashLogger } from '../services/LoggingService';
 
 /**
  * UserProfileScreen
@@ -28,6 +41,8 @@ import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
  *   stack — this screen never calls `navigation.navigate` itself.
  *
  * Notes:
+ * - The only editable field is the @username (Account section), which
+ *   friends use to find you. Uniqueness is enforced by the database.
  * - This screen intentionally does NOT expose edit fields for compliance
  *   data (birthday, minor/parent-email, GDPR/terms acceptance) — those are
  *   captured once at signup (see CreateProfile) and are not editable here.
@@ -37,10 +52,14 @@ import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
  */
 export const UserProfileScreen = () => {
   const navigation = useNavigation<any>();
-  const { user, logout } = useAuth();
+  const { user, logout, updateUsername } = useAuth();
+  const [usernameDraft, setUsernameDraft] = useState(user?.displayName ?? '');
+  const [savingUsername, setSavingUsername] = useState(false);
   const { openFeedback } = useFeedback();
   const { isChecking, updateInfo, checkForUpdates, openUpdate } = useAppUpdate();
+  const notificationsEnabled = useFlag(FeatureFlags.notifications);
   const [updateModalVisible, setUpdateModalVisible] = useState(false);
+  const [whatsNewVisible, setWhatsNewVisible] = useState(false);
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
 
@@ -62,6 +81,23 @@ export const UserProfileScreen = () => {
 
   const fullName = `${user?.givenName || ''} ${user?.familyName || ''}`.trim() || user?.displayName || 'User';
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+  const draftHandle = normalizeUsername(usernameDraft);
+
+  const handleSaveUsername = async () => {
+    if (!user) return;
+    setSavingUsername(true);
+    try {
+      await UserService.updateUsername(user.uid, draftHandle);
+      updateUsername(draftHandle);
+      setUsernameDraft(draftHandle);
+      Alert.alert('Saved', `Your username is now @${draftHandle}.`);
+    } catch (error: any) {
+      CrashLogger.error(error, 'UserProfileScreen.saveUsername');
+      Alert.alert('Could Not Save', error?.message || 'Please try again.');
+    } finally {
+      setSavingUsername(false);
+    }
+  };
 
   return (
     <ScrollView
@@ -80,13 +116,16 @@ export const UserProfileScreen = () => {
           size={100}
         />
         <Text style={styles.userName}>{fullName}</Text>
+        {user?.displayName ? <Text style={styles.userEmail}>@{user.displayName}</Text> : null}
         <Text style={styles.userEmail}>{user?.email}</Text>
       </View>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Preferences</Text>
         <Text style={styles.description}>
-          Customize your store extractor links and configure event notifications, custom messages, and quick actions.
+          {notificationsEnabled
+            ? 'Customize your store extractor links and choose which events notify you.'
+            : 'Customize your store extractor links.'}
         </Text>
         <Button
           title="Store Preferences"
@@ -95,17 +134,46 @@ export const UserProfileScreen = () => {
           icon="sliders-h"
           style={styles.button}
         />
-        <Button
-          title="Notification Preferences"
-          variant="secondary"
-          onPress={() => navigation.navigate('NotificationSettings')}
-          icon="bell"
-          style={[styles.button, { marginTop: 10 }]}
-        />
+        {notificationsEnabled && (
+          <Button
+            title="Notification Preferences"
+            variant="secondary"
+            onPress={() => navigation.navigate('NotificationSettings')}
+            icon="bell"
+            style={[styles.button, { marginTop: 10 }]}
+          />
+        )}
       </View>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Account</Text>
+        <Text style={styles.description}>
+          {user?.displayName
+            ? 'Friends can find you by your username or email.'
+            : 'Pick a username so friends can find you.'}
+        </Text>
+        <View style={styles.usernameRow}>
+          <Text style={styles.atSign}>@</Text>
+          <TextInput
+            style={styles.usernameInput}
+            value={usernameDraft}
+            onChangeText={setUsernameDraft}
+            placeholder="username"
+            placeholderTextColor={colors.textDim}
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={31}
+            accessibilityLabel="Username"
+          />
+        </View>
+        <Button
+          title="Save Username"
+          onPress={handleSaveUsername}
+          loading={savingUsername}
+          disabled={!draftHandle || draftHandle === normalizeUsername(user?.displayName ?? '')}
+          icon="at"
+          style={[styles.button, { marginBottom: 12 }]}
+        />
         <Button title="Logout" variant="danger" onPress={logout} icon="sign-out-alt" style={styles.button} />
       </View>
 
@@ -116,7 +184,16 @@ export const UserProfileScreen = () => {
       </View>
 
       <View style={styles.footer}>
-        <Text style={styles.version}>GiftListApp v{appVersion}</Text>
+        <TouchableOpacity
+          style={styles.versionButton}
+          onPress={() => setWhatsNewVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`GiftListApp version ${appVersion}. See what's new`}
+          hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
+        >
+          <Text style={styles.version}>GiftListApp v{appVersion}</Text>
+          <Text style={styles.whatsNewLink}>What's new</Text>
+        </TouchableOpacity>
 
         {isChecking ? (
           <View style={styles.updateStatusRow}>
@@ -146,6 +223,12 @@ export const UserProfileScreen = () => {
         )}
       </View>
 
+      <WhatsNewModal
+        visible={whatsNewVisible}
+        notes={RELEASE_NOTES}
+        onClose={() => setWhatsNewVisible(false)}
+      />
+
       <UpdateModal
         visible={updateModalVisible}
         updateInfo={updateInfo}
@@ -173,8 +256,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   sectionTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 12, color: colors.text },
   description: { fontSize: 14, marginBottom: 16, lineHeight: 20, color: colors.textDim },
   button: { width: '100%' },
+  usernameRow: {
+    flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.border,
+    borderRadius: 12, paddingHorizontal: 12, height: 48, marginBottom: 12,
+  },
+  atSign: { fontSize: 16, color: colors.textDim, marginRight: 4 },
+  usernameInput: { flex: 1, fontSize: 16, color: colors.text, height: '100%' },
   footer: { marginTop: 20, marginBottom: 40, alignItems: 'center' },
-  version: { fontSize: 13, fontWeight: '500', color: colors.text, marginBottom: 6 },
+  versionButton: { alignItems: 'center', marginBottom: 6, paddingVertical: 4 },
+  version: { fontSize: 13, fontWeight: '500', color: colors.text },
+  whatsNewLink: { fontSize: 12, fontWeight: '600', color: colors.primary, marginTop: 2 },
   updateStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',

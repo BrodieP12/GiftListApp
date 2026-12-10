@@ -13,38 +13,6 @@ export const ANDROID_CHANNEL_IDS: Record<Exclude<NotificationKind, 'in_app'>, st
   silent: 'giftlist_silent',
 };
 
-export const NOTIFICATION_KIND_OPTIONS: {
-  value: NotificationKind;
-  label: string;
-  description: string;
-  icon: string;
-}[] = [
-  {
-    value: 'urgent',
-    label: 'Heads-Up',
-    description: 'Pop-over banner, sound, and vibration',
-    icon: 'bell',
-  },
-  {
-    value: 'standard',
-    label: 'Standard',
-    description: 'Notification tray with sound',
-    icon: 'volume-up',
-  },
-  {
-    value: 'silent',
-    label: 'Silent',
-    description: 'Quietly placed in notification tray',
-    icon: 'volume-mute',
-  },
-  {
-    value: 'in_app',
-    label: 'In-App Only',
-    description: 'Banner shown inside the app while open',
-    icon: 'mobile-alt',
-  },
-];
-
 export const NOTIFICATION_CATEGORIES: Record<string, NotificationCategoryId> = {
   FRIEND_REQUEST: 'friend_request',
   DIRECT_MESSAGE: 'direct_message',
@@ -117,6 +85,11 @@ export function createDefaultNotificationPreferences(): NotificationPreferences 
 /**
  * Merges a partial or persisted preferences payload with defaults so newly
  * introduced event types always have valid configuration values.
+ *
+ * Only the on/off switches are taken from saved data. Wording, alert style and
+ * action buttons always use the defaults: customizing them is reserved for a
+ * future premium tier, so values saved by v1.0.14 (which had the editor) are
+ * ignored here.
  */
 export function mergeNotificationPreferences(
   raw: Partial<NotificationPreferences> | null | undefined
@@ -127,24 +100,9 @@ export function mergeNotificationPreferences(
   const events = { ...defaults.events };
   if (raw.events && typeof raw.events === 'object') {
     (Object.keys(DEFAULT_EVENT_CONFIGS) as NotificationEventType[]).forEach((eventType) => {
-      const override = raw.events?.[eventType];
-      if (override && typeof override === 'object') {
-        events[eventType] = {
-          enabled: typeof override.enabled === 'boolean' ? override.enabled : defaults.events[eventType].enabled,
-          kind: override.kind ?? defaults.events[eventType].kind,
-          titleTemplate:
-            typeof override.titleTemplate === 'string' && override.titleTemplate.trim().length > 0
-              ? override.titleTemplate
-              : defaults.events[eventType].titleTemplate,
-          bodyTemplate:
-            typeof override.bodyTemplate === 'string' && override.bodyTemplate.trim().length > 0
-              ? override.bodyTemplate
-              : defaults.events[eventType].bodyTemplate,
-          includeActions:
-            typeof override.includeActions === 'boolean'
-              ? override.includeActions
-              : defaults.events[eventType].includeActions,
-        };
+      const enabled = raw.events?.[eventType]?.enabled;
+      if (typeof enabled === 'boolean') {
+        events[eventType] = { ...defaults.events[eventType], enabled };
       }
     });
   }

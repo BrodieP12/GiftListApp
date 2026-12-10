@@ -157,16 +157,27 @@ export const FriendService = {
     const fetchAndNotify = async () => {
       const { data, error } = await supabase
         .from('friends')
-        .select(`
-          id, requester_id, addressee_id, status, created_at,
-          requester_profile:profiles!friends_requester_id_fkey(id, email, display_name, given_name, family_name, photo_url),
-          addressee_profile:profiles!friends_addressee_id_fkey(id, email, display_name, given_name, family_name, photo_url)
-        `)
+        .select('id, requester_id, addressee_id, status, created_at')
         .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)
         .neq('status', 'declined');
 
       if (error) { onError(new Error(error.message)); return; }
-      onUpdate((data ?? []).map((row: any) => mapRowToFriend(row, userId)));
+      const rows = data ?? [];
+
+      // Other users' profile rows aren't readable directly (RLS), so fetch them
+      // through the get_public_profiles RPC and attach them to each row.
+      const otherIds = rows.map((r: any) => (r.requester_id === userId ? r.addressee_id : r.requester_id));
+      const { data: profiles, error: profilesErr } = otherIds.length
+        ? await supabase.rpc('get_public_profiles', { p_ids: otherIds })
+        : { data: [], error: null };
+      if (profilesErr) { onError(new Error(profilesErr.message)); return; }
+
+      const byId = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+      onUpdate(rows.map((row: any) => mapRowToFriend({
+        ...row,
+        requester_profile: byId.get(row.requester_id),
+        addressee_profile: byId.get(row.addressee_id),
+      }, userId)));
     };
 
     fetchAndNotify();

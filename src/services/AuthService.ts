@@ -9,7 +9,7 @@ import { CrashLogger } from './LoggingService';
  * email normalization stay consistent everywhere.
  *
  * Business rule: emails are always trimmed and lowercased before being sent
- * to Supabase so that lookups (login, isEmailInUse) are case-insensitive
+ * to Supabase so that lookups (login, sign-up) are case-insensitive
  * and don't fail due to accidental whitespace.
  */
 export const AuthService = {
@@ -43,6 +43,11 @@ export const AuthService = {
     });
     if (error) throw new Error(mapAuthError(error.message));
     if (!data.user) throw new Error('Sign up did not return a user.');
+    // With email confirmation on, Supabase hides "already registered" and
+    // returns a user with no identities instead of an error.
+    if (data.user.identities?.length === 0) {
+      throw new Error(mapAuthError('User already registered'));
+    }
     return { id: data.user.id, email: data.user.email ?? email };
   },
 
@@ -65,30 +70,6 @@ export const AuthService = {
       email.trim().toLowerCase()
     );
     if (error) throw new Error(error.message);
-  },
-
-  /**
-   * Checks whether an email is already associated with a profile.
-   * Used by registration/onboarding flows to warn the user before they
-   * attempt to sign up with an email that's already taken.
-   *
-   * On lookup failure this fails "open" — it returns `false` (i.e. "not in
-   * use") rather than throwing, since this check is advisory only and
-   * Supabase Auth itself is the final authority that rejects duplicate
-   * sign-ups.
-   */
-  async isEmailInUse(email: string): Promise<boolean> {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('email', email.trim().toLowerCase())
-      .maybeSingle();
-
-    if (error) {
-      CrashLogger.error(error, 'AuthService.isEmailInUse');
-      return false;
-    }
-    return data !== null;
   },
 };
 

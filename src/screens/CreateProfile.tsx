@@ -18,9 +18,16 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 
 // Services
 import { AuthService } from '../services/AuthService';
-import { UserService, createDefaultUser } from '../services/UserService';
+import {
+  UserService,
+  createDefaultUser,
+  normalizeUsername,
+  usernameFormatError,
+} from '../services/UserService';
 import { useAppTheme } from '../theme/ThemeContext';
 import { CrashLogger } from '../services/LoggingService';
+import { UpdateService } from '../services/UpdateService';
+import { WhatsNewService } from '../services/WhatsNewService';
 
 /**
  * CreateProfile
@@ -74,7 +81,8 @@ export const CreateProfile = ({ navigation }: any) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // --- Step 1: Personal Info ---
-  const [displayName, setDisplayName] = useState('');
+  const [username, setUsername] = useState('');
+  const [checkingUsername, setCheckingUsername] = useState(false);
   const [givenName, setGivenName] = useState('');
   const [familyName, setFamilyName] = useState('');
   const [birthday, setBirthday] = useState<Date | null>(null);
@@ -147,20 +155,42 @@ export const CreateProfile = ({ navigation }: any) => {
    * Validates Step 1 (personal info) before advancing to Step 2.
    *
    * Rules:
-   * - Display name and birthday are required.
+   * - Username and birthday are required. The username must match the
+   *   database format rule and not be taken (checked live; the unique
+   *   constraint still guards against a race at save time).
    * - COPPA: if the birthday computation flagged the user as a minor
    *   (`isMinor`), a parent/guardian email is mandatory before continuing —
    *   this is the app's parental-consent gate for under-13 users.
    */
-  const handleNextStep1 = () => {
-    if (!displayName || !birthday) {
-      Alert.alert('Error', 'Please fill out your name and a valid birthday.');
+  const handleNextStep1 = async () => {
+    const handle = normalizeUsername(username);
+    if (!handle || !birthday) {
+      Alert.alert('Error', 'Please choose a username and a valid birthday.');
+      return;
+    }
+    const formatError = usernameFormatError(handle);
+    if (formatError) {
+      Alert.alert('Invalid Username', formatError);
       return;
     }
     if (isMinor && !parentEmail) {
       Alert.alert('COPPA Requirement', 'A parent or guardian email is required for users under 13.');
       return;
     }
+    setCheckingUsername(true);
+    try {
+      if (!(await UserService.isUsernameAvailable(handle))) {
+        Alert.alert('Username Taken', `@${handle} is already taken. Please pick another.`);
+        return;
+      }
+    } catch (error) {
+      CrashLogger.error(error, 'CreateProfile.isUsernameAvailable');
+      Alert.alert('Error', 'Could not check that username. Please try again.');
+      return;
+    } finally {
+      setCheckingUsername(false);
+    }
+    setUsername(handle);
     setStep(2);
   };
 
@@ -177,10 +207,9 @@ export const CreateProfile = ({ navigation }: any) => {
    *    every user. If the location check flagged `isEUUser`, explicit GDPR
    *    data-processing consent (`acceptedDataProcessing`) is additionally
    *    required.
-   * 3. Email-uniqueness pre-check via `AuthService.isEmailInUse` — advisory
-   *    only (see AuthService docs); Supabase Auth's own `signUp` is still
-   *    the final authority and can itself reject a duplicate email.
-   * 4. Registration + profile creation.
+   * 3. Registration + profile creation. A taken email is rejected by
+   *    `AuthService.register` (profiles of other users aren't readable, so
+   *    there is no separate pre-check).
    *
    * Firebase -> Supabase migration note: this used to call
    * `supabase.auth.getUser()` right after `signUp()` to get the new user's
@@ -217,19 +246,13 @@ export const CreateProfile = ({ navigation }: any) => {
 
     setIsSubmitting(true);
     try {
-      // 3. Email Uniqueness Check
-      const isTaken = await AuthService.isEmailInUse(email);
-      if (isTaken) {
-        Alert.alert('Account Exists', 'An account with this email already exists. Please login instead.');
-        setIsSubmitting(false);
-        return;
-      }
-
-      // 4. Registration
+      // 3. Registration (throws "An account with this email already exists."
+      // for a taken email)
       const authUser = await AuthService.register(email, password);
 
       const newUser = createDefaultUser(authUser.id, email);
-      newUser.displayName = displayName;
+      const handle = normalizeUsername(username);
+      newUser.displayName = handle;
       newUser.givenName = givenName;
       newUser.familyName = familyName;
       newUser.birthday = birthday ? birthday.toISOString() : null;
@@ -243,6 +266,8 @@ export const CreateProfile = ({ navigation }: any) => {
       newUser.legalAcceptance.acceptedDataProcessing = acceptedDataProcessing;
 
       await UserService.createUserProfile(newUser);
+      // New accounts start on the current version: no "What's new" for them.
+      await WhatsNewService.markSeen(UpdateService.getCurrentVersion());
       Alert.alert('Success', 'Account created successfully!');
     } catch (error: any) {
       CrashLogger.error(error);
@@ -288,11 +313,13 @@ export const CreateProfile = ({ navigation }: any) => {
                  <FontAwesome5 name="user" size={16} color={themeColors.subtext} style={styles.inputIcon} />
                  <TextInput
                    style={[styles.input, { color: themeColors.text }]}
-                   placeholder="Your public handle"
+                   placeholder="Your public handle, e.g. jane_doe"
                    placeholderTextColor="#888"
-                   value={displayName}
-                   onChangeText={setDisplayName}
+                   value={username}
+                   onChangeText={setUsername}
+                   autoCapitalize="none"
                    autoCorrect={false}
+                   maxLength={31}
                  />
               </View>
 
@@ -376,9 +403,16 @@ export const CreateProfile = ({ navigation }: any) => {
               <TouchableOpacity 
                 style={[styles.mainButton, { backgroundColor: themeColors.primary }]} 
                 onPress={handleNextStep1}
+                disabled={checkingUsername}
               >
-                <Text style={styles.mainButtonText}>Continue</Text>
-                <FontAwesome5 name="arrow-right" size={14} color="#fff" style={{ marginLeft: 8 }} />
+                {checkingUsername ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <>
+                    <Text style={styles.mainButtonText}>Continue</Text>
+                    <FontAwesome5 name="arrow-right" size={14} color="#fff" style={{ marginLeft: 8 }} />
+                  </>
+                )}
               </TouchableOpacity>
             </View>
           )}

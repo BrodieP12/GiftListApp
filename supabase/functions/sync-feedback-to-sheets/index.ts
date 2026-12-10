@@ -1,3 +1,5 @@
+import { adminClient } from '../_shared/supabase.ts';
+
 const SPREADSHEET_ID = '1oIwXAT0ZUatXFEXWERG4dZAMIYQSmVq6foRPHhLN8uU';
 const SHEET_RANGE = 'Sheet1!A2';
 
@@ -76,15 +78,29 @@ Deno.serve(async (req) => {
       });
     }
 
-    const payload = await req.json();
-    // Supports Supabase Database Webhook payload ({ record }) or direct JSON body
-    const record = payload?.record ?? payload;
+    // Called by the feedback-insert database webhook. Only the row id is taken
+    // from the request; the row itself is re-read from the database, so a
+    // caller can't push made-up text, emails or ids into the sheet.
+    const payload = await req.json().catch(() => null);
+    const id = payload?.record?.id;
+    if (typeof id !== 'string' || !id) {
+      return new Response(JSON.stringify({ error: 'record.id required' }), { status: 400 });
+    }
+    const { data: record, error: readError } = await adminClient()
+      .from('feedback')
+      .select('created_at, user_email, user_id, text, platform, type')
+      .eq('id', id)
+      .maybeSingle();
+    if (readError) throw readError;
+    if (!record) {
+      return new Response(JSON.stringify({ error: 'feedback not found' }), { status: 404 });
+    }
 
     const row = [
       record.created_at ?? new Date().toISOString(),
-      record.user_email ?? record.userEmail ?? 'Anonymous',
-      record.user_id ?? record.userId ?? 'N/A',
-      record.text ?? record.message ?? '',
+      record.user_email ?? 'Anonymous',
+      record.user_id ?? 'N/A',
+      record.text ?? '',
       record.platform ?? 'mobile',
       record.type ?? 'general',
     ];

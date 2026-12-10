@@ -1,19 +1,23 @@
 import 'react-native-gesture-handler';
 import './global.css';
 import React, { useEffect } from 'react';
-import { StatusBar } from 'expo-status-bar';
-import { LogBox } from 'react-native';
+import { LogBox, StatusBar } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PostHogProvider } from 'posthog-react-native';
+import * as Sentry from '@sentry/react-native';
 import { AuthProvider } from './src/hooks/useAuth';
 import { RootNavigator } from './src/navigation/AppNavigator';
 import { FeedbackTrigger } from './src/components/common/FeedbackTrigger';
+import { WhatsNewPrompt } from './src/components/common/WhatsNewPrompt';
 import { ErrorBoundary } from './src/components/common/ErrorBoundary';
 import { FeedbackProvider } from './src/theme/FeedbackContext';
-import { ThemeProvider } from './src/theme/ThemeContext';
+import { ThemeProvider, useAppTheme } from './src/theme/ThemeContext';
 import { UpdateProvider } from './src/hooks/useAppUpdate';
 import { CrashLogger, posthog } from './src/services/LoggingService';
+import { initSentry } from './src/services/sentry';
 import * as SplashScreen from 'expo-splash-screen';
+
+initSentry();
 
 // Suppress PostHog network errors from the red LogBox overlay — they are
 // transient flush failures (no connectivity) and do not affect app function.
@@ -25,7 +29,13 @@ LogBox.ignoreLogs([
 
 SplashScreen.preventAutoHideAsync();
 
-export default function App() {
+// Status bar icons follow the app's theme (which the user can toggle), not just the system's.
+const ThemedStatusBar = () => {
+  const { isDark } = useAppTheme();
+  return <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />;
+};
+
+function App() {
   useEffect(() => {
     SplashScreen.hideAsync().catch(err => CrashLogger.error(err, 'SplashScreen.hideAsync'));
   }, []);
@@ -44,7 +54,8 @@ export default function App() {
                 <FeedbackProvider>
                   <FeedbackTrigger>
                     <RootNavigator />
-                    <StatusBar style="auto" />
+                    <ThemedStatusBar />
+                    <WhatsNewPrompt />
                   </FeedbackTrigger>
                 </FeedbackProvider>
               </UpdateProvider>
@@ -55,3 +66,5 @@ export default function App() {
     </PostHogProvider>
   );
 }
+
+export default Sentry.wrap(App);

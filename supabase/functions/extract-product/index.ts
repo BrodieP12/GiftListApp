@@ -1,4 +1,6 @@
 import * as cheerio from 'npm:cheerio@1.0.0';
+import { getUser } from '../_shared/supabase.ts';
+import { isPublicHttpUrl } from '../_shared/net.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -118,10 +120,15 @@ async function fetchViaTavilySearch(
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
+  // Signed-in app users only: this spends Gemini/Tavily credit.
+  if (!(await getUser(req))) {
+    return jsonResponse({ error: 'unauthorized' }, 401);
+  }
+
   try {
     const { url } = await req.json();
-    if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
-      return jsonResponse({ error: 'A valid http(s) url is required' }, 400);
+    if (!url || typeof url !== 'string' || !isPublicHttpUrl(url)) {
+      return jsonResponse({ error: 'A valid public http(s) url is required' }, 400);
     }
 
     let name = '';
