@@ -85,10 +85,10 @@ export const ConversationScreen = ({ route }: Props) => {
     const isMe = item.senderId === user?.uid;
     return (
       <View style={[styles.bubble, isMe ? styles.bubbleMe : styles.bubbleThem]}>
-        <Text style={[styles.bubbleText, { color: isMe ? '#fff' : colors.text }]}>
+        <Text style={[styles.bubbleText, { color: isMe ? colors.onPrimary : colors.text }]}>
           {item.content}
         </Text>
-        <Text style={[styles.bubbleTime, { color: isMe ? 'rgba(255,255,255,0.7)' : colors.textDim }]}>
+        <Text style={[styles.bubbleTime, { color: isMe ? colors.onPrimaryDim : colors.textDim }]}>
           {item.createdAt ? new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
         </Text>
       </View>
@@ -132,8 +132,8 @@ export const ConversationScreen = ({ route }: Props) => {
           disabled={!draft.trim() || sending}
         >
           {sending
-            ? <ActivityIndicator size="small" color="#fff" />
-            : <FontAwesome5 name="paper-plane" size={16} color="#fff" />
+            ? <ActivityIndicator size="small" color={colors.onPrimary} />
+            : <FontAwesome5 name="paper-plane" size={16} color={colors.onPrimary} />
           }
         </TouchableOpacity>
       </View>

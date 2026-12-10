@@ -18,7 +18,7 @@ import {
 } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { GiftItemUI, ItemClaim } from '../../types/models';
-import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 
 interface Props {
   item: GiftItemUI | null;
@@ -30,6 +30,7 @@ interface Props {
 
 export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggleClaim }: Props) => {
   const { colors } = useAppTheme();
+  const styles = createStyles(colors);
   const [imageExpanded, setImageExpanded] = useState(false);
 
   useEffect(() => {
@@ -88,7 +89,7 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
 
           {item.substitutions && (
             <View style={styles.badge}>
-              <FontAwesome5 name="sync-alt" size={12} color="#1e8e3e" style={{ marginRight: 6 }} />
+              <FontAwesome5 name="sync-alt" size={12} color={colors.successText} style={{ marginRight: 6 }} />
               <Text style={styles.badgeText}>Substitutions OK</Text>
             </View>
           )}
@@ -130,7 +131,7 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
             onPress={() => setImageExpanded(false)}
             hitSlop={12}
           >
-            <FontAwesome5 name="times" size={20} color="#fff" />
+            <FontAwesome5 name="times" size={20} color={colors.onPrimary} />
           </TouchableOpacity>
           <Image
             source={{ uri: item.imageUri }}
@@ -143,10 +144,10 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: colors.overlay,
   },
   sheet: {
     borderTopLeftRadius: 20,
@@ -204,14 +205,14 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#e6f4ea',
+    backgroundColor: colors.successBg,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
     marginBottom: 16,
   },
   badgeText: {
-    color: '#1e8e3e',
+    color: colors.successText,
     fontWeight: '600',
     fontSize: 13,
   },
@@ -236,13 +237,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   claimBtnText: {
-    color: '#fff',
+    color: colors.onPrimary,
     fontWeight: 'bold',
     fontSize: 16,
   },
   fullscreenOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0, 0, 0, 0.94)',
+    backgroundColor: colors.mediaBackdrop,
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 999,
@@ -255,7 +256,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: colors.mediaControl,
     justifyContent: 'center',
     alignItems: 'center',
   },

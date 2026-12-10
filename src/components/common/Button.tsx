@@ -83,7 +83,7 @@ export const Button = ({
   // variants always use white text for contrast against a saturated fill.
   const getTextColor = () => {
     if (variant === 'secondary') return colors.text;
-    return '#FFF';
+    return colors.onPrimary;
   };
 
   return (

@@ -28,6 +28,7 @@ import { useAuth } from '../../hooks/useAuth';
 import {CrashLogger} from "../../services/LoggingService";
 import { posthog } from '../../config/posthog';
 import { PostHogLogger } from '../../services/PostHogLogger';
+import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 
 /** Props for {@link FeedbackModal}. `visible` controls the native Modal's
  * visibility; `onClose` is called both when the user cancels and after a
@@ -48,6 +49,8 @@ type FeedbackType = 'general' | 'bug' | 'feature';
  */
 export const FeedbackModal = ({ visible, onClose }: FeedbackModalProps) => {
   const { user } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = createStyles(colors);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -132,7 +135,7 @@ export const FeedbackModal = ({ visible, onClose }: FeedbackModalProps) => {
             <TextInput
               style={styles.input}
               placeholder="Type your thoughts here..."
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.placeholder}
               multiline
               numberOfLines={4}
               value={text}
@@ -146,8 +149,8 @@ export const FeedbackModal = ({ visible, onClose }: FeedbackModalProps) => {
                 <Switch
                     value={isAnonymous}
                     onValueChange={setIsAnonymous}
-                    trackColor={{ false: '#E0E0E0', true: '#81b0ff' }}
-                    thumbColor={isAnonymous ? '#007AFF' : '#f4f3f4'}
+                    trackColor={{ false: colors.border, true: colors.primary + '80' }}
+                    thumbColor={isAnonymous ? colors.primary : colors.switchThumb}
                     disabled={loading}
                 />
               </View>
@@ -181,20 +184,20 @@ export const FeedbackModal = ({ visible, onClose }: FeedbackModalProps) => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   centeredView: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: colors.overlay,
   },
   modalView: {
     width: '90%',
     maxHeight: '80%',
-    backgroundColor: 'white',
+    backgroundColor: colors.card,
     borderRadius: 24,
     padding: 24,
-    shadowColor: '#000',
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.1,
     shadowRadius: 20,
@@ -203,7 +206,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.text,
     marginBottom: 20,
     textAlign: 'center',
   },
@@ -216,36 +219,36 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 10,
     alignItems: 'center',
-    backgroundColor: '#F5F5F5',
+    backgroundColor: colors.surfaceMuted,
     borderRadius: 12,
     marginHorizontal: 4,
     borderWidth: 1,
     borderColor: 'transparent',
   },
   typeChipSelected: {
-    backgroundColor: '#007AFF15',
-    borderColor: '#007AFF',
+    backgroundColor: colors.primary + '15',
+    borderColor: colors.primary,
   },
   typeText: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textDim,
     fontWeight: '600',
   },
   typeTextSelected: {
-    color: '#007AFF',
+    color: colors.primary,
   },
   input: {
     width: '100%',
     minHeight: 120,
-    backgroundColor: '#F9F9F9',
+    backgroundColor: colors.background,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#EEE',
+    borderColor: colors.border,
     marginBottom: 20,
     textAlignVertical: 'top',
     fontSize: 16,
-    color: '#333',
+    color: colors.text,
   },
   optionsContainer: {
     width: '100%',
@@ -259,24 +262,24 @@ const styles = StyleSheet.create({
   },
   switchLabel: {
     fontSize: 16,
-    color: '#333',
+    color: colors.text,
     fontWeight: '500',
   },
   emailPreview: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    backgroundColor: '#F0F0F0',
+    backgroundColor: colors.surfaceMuted,
     borderRadius: 10,
   },
   emailLabel: {
     fontSize: 12,
-    color: '#777',
+    color: colors.textDim,
     marginRight: 6,
   },
   emailValue: {
     fontSize: 12,
-    color: '#333',
+    color: colors.text,
     fontWeight: '600',
   },
   buttonRow: {

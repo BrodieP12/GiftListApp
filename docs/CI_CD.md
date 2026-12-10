@@ -1,13 +1,14 @@
 # Releasing with GitHub Actions
 
-Two workflows in `.github/workflows/`:
+Three workflows in `.github/workflows/`:
 
 | Workflow | Runs when | Does |
 |---|---|---|
+| `ota-update.yml` | you run it by hand (Actions tab) | type check + tests → Supabase deploy → publishes an over-the-air update to installed apps |
 | `release-android.yml` | you push a tag like `v1.0.15` (or run it by hand) | type check + tests → Supabase deploy → EAS builds, signs and submits the app to Play's **internal testing** track |
 | `supabase-deploy.yml` | `supabase/` changes on `main`, by hand, or as step 2 of a release | lists the migrations it will run, applies them and deploys Edge Functions |
 
-Both run in the GitHub `production` environment, which holds the secrets.
+All run in the GitHub `production` environment, which holds the secrets.
 It has no required reviewers, so runs go straight through. To make every run
 wait for your OK, add yourself under repo → Settings → Environments →
 production → *Required reviewers*.
@@ -31,6 +32,37 @@ production → *Required reviewers*.
 
 Migrations that must wait (like `009`) stay in `supabase/later/` until their
 condition is met; only `supabase/migrations/` is applied.
+
+## Over-the-air (OTA) updates
+
+For changes that are only JavaScript, styles or images (bug fixes, copy,
+seasonal themes), skip the store: installed apps download the new code
+themselves.
+
+1. Merge to `main`. Don't change `version` in `app.json`.
+2. GitHub → Actions → *Publish OTA update* → *Run workflow*, and describe
+   the change.
+3. Phones pick it up the next time the app opens, or when it comes back to
+   the foreground (checked at most hourly). It applies on the next cold
+   start, or on return after 30+ minutes away. Nothing interrupts the user.
+   Follow it on expo.dev → project → Updates.
+
+From a terminal instead: `eas update --channel production --platform android
+--environment production --message "what changed"`.
+
+**When OTA won't do.** An update reaches only builds with the same app
+`version` (`runtimeVersion.policy: appVersion`). Anything native needs a
+normal release with a bumped `version`: adding or upgrading a package with
+native code, Expo SDK upgrades, permissions, app icon/splash, and `app.json`
+plugins or settings. If unsure, release.
+
+**Rolling back.** `eas update:republish` re-publishes an earlier update (find
+its group ID on expo.dev), or `eas update:roll-back-to-embedded` sends
+everyone back to the code that shipped in the store build.
+
+**First time:** OTA only works on builds that include `expo-updates`, which
+was added after 1.0.16. Ship one normal release first; updates reach that
+version onward.
 
 ## One-time setup
 

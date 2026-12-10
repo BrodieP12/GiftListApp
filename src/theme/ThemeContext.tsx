@@ -8,51 +8,33 @@
  * `AppNavigator.tsx` to build a matching react-navigation theme so native
  * navigation chrome (headers, tab bar) stays visually consistent with the
  * rest of the app.
+ *
+ * On top of light/dark, a seasonal theme (see `seasons.ts`) is layered on
+ * automatically by date, e.g. evergreen accents through December.
  */
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { useColorScheme } from 'react-native';
+import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
+import { AppState, useColorScheme } from 'react-native';
+import { getActiveSeason, Season } from './seasons';
+import { lightColors, darkColors, regularDecor, ThemeColors, ThemeDecor } from './palettes';
 
-/** The full set of themeable colors every screen/component draws from
- * instead of hardcoding hex values. */
-export interface ThemeColors {
-  background: string;
-  card: string;
-  text: string;
-  textDim: string;
-  primary: string;
-  danger: string;
-  border: string;
-}
-
-const lightColors: ThemeColors = {
-  background: '#F2F2F7',
-  card: '#FFFFFF',
-  text: '#333333',
-  textDim: '#888888',
-  primary: '#007AFF', // Standard iOS Blue
-  danger: '#FF3B30',
-  border: '#E5E5EA',
-};
-
-const darkColors: ThemeColors = {
-  background: '#000000',
-  card: '#1C1C1E',
-  text: '#FFFFFF',
-  textDim: '#EBEBF5',
-  primary: '#0A84FF',
-  danger: '#FF453A',
-  border: '#38383A',
-};
+export type { ThemeColors, ThemeDecor } from './palettes';
+export { lightColors, darkColors } from './palettes';
 
 interface ThemeContextProps {
   isDark: boolean;
   colors: ThemeColors;
+  /** The seasonal theme currently layered on, or null for the regular theme. */
+  season: Season | null;
+  /** Gradient/pattern/falling effect for the current theme; empty when none. */
+  decor: ThemeDecor;
   toggleTheme: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextProps>({
   isDark: false,
   colors: lightColors,
+  season: null,
+  decor: {},
   toggleTheme: () => {},
 });
 
@@ -86,10 +68,32 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     userOverride.current = true;
     setIsDark(prev => !prev);
   };
-  const colors = isDark ? darkColors : lightColors;
+
+  // Picks the seasonal theme for today, and checks again whenever the app
+  // comes back to the foreground, so a season starts or ends without the
+  // user having to restart the app.
+  const [season, setSeason] = useState<Season | null>(() => getActiveSeason());
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state !== 'active') return;
+      const next = getActiveSeason();
+      setSeason(prev => (prev?.id === next?.id ? prev : next));
+    });
+    return () => sub.remove();
+  }, []);
+
+  // A season changes only the colors it lists; its decorations replace the
+  // regular theme's (which are usually none).
+  const { colors, decor } = useMemo(() => {
+    const base = isDark ? darkColors : lightColors;
+    const appearance = isDark ? 'dark' : 'light';
+    if (!season) return { colors: base, decor: regularDecor[appearance] };
+    const seasonal = season[appearance];
+    return { colors: { ...base, ...seasonal.colors } as ThemeColors, decor: seasonal.decor };
+  }, [isDark, season]);
 
   return (
-    <ThemeContext.Provider value={{ isDark, colors, toggleTheme }}>
+    <ThemeContext.Provider value={{ isDark, colors, season, decor, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );

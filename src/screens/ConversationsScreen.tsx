@@ -4,6 +4,7 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import { useAuth } from '../hooks/useAuth';
 import { useConversations } from '../hooks/useConversations';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
+import { ThemePattern } from '../theme/decor/ThemePattern';
 import { Conversation } from '../types/models';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { AppStackParamList } from '../navigation/AppNavigator';
@@ -68,6 +69,7 @@ export const ConversationsScreen = ({ navigation }: { navigation: NavProp }) => 
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <ThemePattern />
       {loading ? (
         <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
       ) : (
@@ -101,7 +103,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center',
     marginRight: 12,
   },
-  avatarText: { color: '#fff', fontWeight: 'bold', fontSize: 18 },
+  avatarText: { color: colors.onPrimary, fontWeight: 'bold', fontSize: 18 },
   rowInfo: { flex: 1 },
   rowName: { fontSize: 16, fontWeight: '600', color: colors.text },
   rowSub: { fontSize: 13, marginTop: 2 },

@@ -270,7 +270,7 @@ export const AccountSettingsScreen = () => {
             autoCorrect={false}
           />
           <TouchableOpacity style={styles.addBtn} onPress={handleAddCustomDomain}>
-            <FontAwesome5 name="plus" size={14} color="#fff" />
+            <FontAwesome5 name="plus" size={14} color={colors.onPrimary} />
             <Text style={styles.addBtnText}>Add</Text>
           </TouchableOpacity>
         </View>
@@ -474,7 +474,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: 6,
     },
     addBtnText: {
-      color: '#fff',
+      color: colors.onPrimary,
       fontWeight: '600',
       fontSize: 14,
     },

@@ -4,9 +4,8 @@
  * Handles remote version checking and update launching backed by Supabase
  * (`public.app_config` table).
  *
- * Avoids the brittleness and cache synchronization issues of over-the-air bundle
- * swapping by providing a transparent, database-driven version check and direct
- * update delivery path.
+ * This covers store releases (new native builds). JS-only changes ship
+ * over the air instead; see `OtaUpdateService`.
  */
 
 import { Platform, Linking } from 'react-native';

@@ -85,7 +85,7 @@ export const GiftListRow = ({
               onPress={() => onDelete?.(list.id)}
           >
             <Animated.View style={{ transform: [{ scale }] }}>
-              <FontAwesome5 name="trash" size={24} color="#fff" />
+              <FontAwesome5 name="trash" size={24} color={colors.onPrimary} />
             </Animated.View>
           </TouchableOpacity>
         </View>

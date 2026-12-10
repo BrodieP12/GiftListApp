@@ -81,7 +81,7 @@ const createStyles = (colors: ThemeColors, topInset: number) =>
       borderWidth: 1,
       borderRadius: 14,
       padding: 12,
-      shadowColor: '#000',
+      shadowColor: colors.shadow,
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.18,
       shadowRadius: 8,

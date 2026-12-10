@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Alert } fr
 import { FlatList } from 'react-native-gesture-handler';
 import { useAuth } from '../hooks/useAuth';
 import { useLists } from '../hooks/useLists';
-import { useAppTheme } from '../theme/ThemeContext';
+import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
+import { ThemePattern } from '../theme/decor/ThemePattern';
 import { GiftList } from '../types/models';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { AppStackParamList } from '../navigation/AppNavigator';
@@ -49,6 +50,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
   const { user } = useAuth();
   const { ownedLists, sharedLists, loading, createList, archiveList, deleteList, joinList } = useLists(user?.uid);
   const { colors } = useAppTheme();
+  const styles = createStyles(colors);
 
   const [createModalVisible, setCreateModalVisible] = useState(false);
   const [createLoading, setCreateLoading] = useState(false);
@@ -181,6 +183,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <ThemePattern />
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.primary} />
@@ -207,7 +210,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
         style={[styles.fab, { backgroundColor: colors.primary, right: 24 }]}
         onPress={() => setCreateModalVisible(true)}
       >
-        <FontAwesome5 name="plus" size={22} color="#fff" />
+        <FontAwesome5 name="plus" size={22} color={colors.onPrimary} />
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -253,7 +256,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   listContent: { padding: 20, paddingBottom: 120 },
@@ -262,6 +265,6 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute', bottom: 30, width: 56, height: 56, borderRadius: 28,
     justifyContent: 'center', alignItems: 'center', elevation: 6,
-    shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 3 },
+    shadowColor: colors.shadow, shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 3 },
   },
 });

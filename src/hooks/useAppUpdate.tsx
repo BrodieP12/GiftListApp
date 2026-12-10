@@ -9,11 +9,20 @@
  * - otherwise, if Play has a newer version: shows Play's flexible prompt once
  *   per launch; when the download finishes, asks the user to restart.
  * Installs not from Play (iOS, sideloaded APKs) fall back to the download link.
+ *
+ * Separately, it keeps the JS bundle current with over-the-air (OTA) updates
+ * from EAS Update; see `OtaUpdateService` for the full lifecycle.
  */
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { Alert } from 'react-native';
+import { Alert, AppState } from 'react-native';
+import { useUpdates } from 'expo-updates';
 import { UpdateService } from '../services/UpdateService';
+import {
+  OtaUpdateService,
+  OTA_CHECK_INTERVAL_MS,
+  shouldApplyOnResume,
+} from '../services/OtaUpdateService';
 import { UpdateModal } from '../components/common/UpdateModal';
 import { AppUpdateInfo } from '../types/updates';
 import type { PlayUpdateState } from '../../modules/play-in-app-updates';
@@ -84,6 +93,38 @@ export const UpdateProvider = ({ children }: { children: React.ReactNode }) => {
     return UpdateService.onPlayStatusChange((status) => {
       if (status === 'downloaded') askToRestart();
     });
+  }, []);
+
+  // OTA updates. expo-updates already checks on every cold start; this also
+  // checks when the app comes back to the foreground (at most hourly), and
+  // applies a downloaded update on return only if the user has been away a
+  // while, so a reload never interrupts something they're in the middle of.
+  // Otherwise the update simply applies on the next cold start.
+  const { isUpdatePending } = useUpdates();
+  const isUpdatePendingRef = useRef(isUpdatePending);
+  isUpdatePendingRef.current = isUpdatePending;
+  useEffect(() => {
+    if (!OtaUpdateService.isEnabled()) return;
+    let lastCheck = Date.now();
+    let backgroundedAt: number | null = null;
+    const sub = AppState.addEventListener('change', (state) => {
+      const now = Date.now();
+      if (state === 'background') {
+        backgroundedAt = now;
+        return;
+      }
+      if (state !== 'active') return;
+      if (shouldApplyOnResume(isUpdatePendingRef.current, backgroundedAt, now)) {
+        OtaUpdateService.applyUpdate();
+        return;
+      }
+      backgroundedAt = null;
+      if (now - lastCheck >= OTA_CHECK_INTERVAL_MS) {
+        lastCheck = now;
+        OtaUpdateService.fetchUpdate();
+      }
+    });
+    return () => sub.remove();
   }, []);
 
   // Once per launch: resume/force an update, or offer Play's flexible prompt.

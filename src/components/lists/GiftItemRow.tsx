@@ -93,6 +93,7 @@ export const GiftItemRow = ({
     onToggleClaim,
 }: GiftItemRowProps) => {
   const { colors } = useAppTheme();
+  const styles = createStyles(colors);
 
   // Swipe-to-delete right-action UI, matching the pattern used by
   // GiftListRow. Only rendered for the list owner (see the Swipeable usage
@@ -120,7 +121,7 @@ export const GiftItemRow = ({
               onPress={() => onDelete(item.id)}
           >
             <Animated.View style={{ transform: [{ scale }] }}>
-              <FontAwesome5 name="trash" size={24} color="#fff" />
+              <FontAwesome5 name="trash" size={24} color={colors.onPrimary} />
             </Animated.View>
           </TouchableOpacity>
         </View>
@@ -186,7 +187,7 @@ export const GiftItemRow = ({
             <View style={styles.badgeRow}>
               {item.substitutions && (
                 <View style={styles.subBadge}>
-                  <FontAwesome5 name="sync-alt" size={10} color="#1e8e3e" style={{ marginRight: 4 }} />
+                  <FontAwesome5 name="sync-alt" size={10} color={colors.successText} style={{ marginRight: 4 }} />
                   <Text style={styles.subBadgeText}>Substitutions OK</Text>
                 </View>
               )}
@@ -229,7 +230,7 @@ export const GiftItemRow = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   // Wraps the Swipeable so the reveal-to-delete action's rounded corners
   // and outer margin line up with the card underneath it (mirrors
   // GiftListRow's swipeContainer/swipeableElement split).
@@ -258,7 +259,7 @@ const styles = StyleSheet.create({
     width: 70,
     height: 70,
     borderRadius: 8,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: colors.surfaceMuted,
   },
   placeholderImage: {
     width: 70,
@@ -291,7 +292,7 @@ const styles = StyleSheet.create({
   price: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#28a745',
+    color: colors.success,
   },
   description: {
     fontSize: 13,
@@ -304,7 +305,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   subBadge: {
-    backgroundColor: '#e6f4ea',
+    backgroundColor: colors.successBg,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
@@ -313,7 +314,7 @@ const styles = StyleSheet.create({
   },
   subBadgeText: {
     fontSize: 11,
-    color: '#1e8e3e',
+    color: colors.successText,
     fontWeight: '600',
   },
   linkContainer: {
@@ -334,15 +335,15 @@ const styles = StyleSheet.create({
     // dynamically applied
   },
   claimBtnTaken: {
-    backgroundColor: '#e0e0e0',
+    backgroundColor: colors.border,
   },
   claimBtnText: {
-    color: '#fff',
+    color: colors.onPrimary,
     fontWeight: 'bold',
     fontSize: 12,
   },
   claimBtnTextTaken: {
-    color: '#888',
+    color: colors.placeholder,
   },
   deleteActionContainer: {
     justifyContent: 'center',

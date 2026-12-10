@@ -364,7 +364,7 @@ export const AddItemScreen = () => {
       <Text style={styles.label}>Allow Substitutions?</Text>
       <Switch
           trackColor={{false: colors.border, true: colors.primary}}
-          thumbColor={'#fff'}
+          thumbColor={colors.switchThumb}
           ios_backgroundColor={colors.border}
           onValueChange={toggleSwitch}
           value={substitutions}
@@ -396,7 +396,7 @@ export const AddItemScreen = () => {
       >
         {submitting ? (
           <View style={styles.btnLoadingRow}>
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={colors.onPrimary} />
             {uploadingImage && <Text style={styles.btnLoadingText}>Uploading photo...</Text>}
           </View>
         ) : (
@@ -464,9 +464,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: 10,
     backgroundColor: colors.primary,
   },
-  btnText: { fontSize: 16, fontWeight: 'bold', color: '#fff' },
+  btnText: { fontSize: 16, fontWeight: 'bold', color: colors.onPrimary },
   btnLoadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  btnLoadingText: { fontSize: 14, fontWeight: '600', color: '#fff' },
+  btnLoadingText: { fontSize: 14, fontWeight: '600', color: colors.onPrimary },
   imageBtn: {
     height: 150,
     borderRadius: 8,

@@ -1,0 +1,83 @@
+# Publishes an over-the-air (OTA) update with EAS Update: new JS and assets,
+# no Play Store release. Run it by hand from the Actions tab on main.
+#
+# It reaches installed Play builds whose app.json `version` matches the
+# current one (runtimeVersion policy "appVersion"). Anything that changes
+# native code (new native packages, permissions, app.json plugins) needs a
+# normal release instead (release-android.yml).
+#
+# Order: checks -> database (new migrations + functions) -> publish. The
+# database goes first so the new JS never meets an old database.
+
+name: Publish OTA update
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: 'What changed (shown on expo.dev)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ota-production
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Types and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npx tsc --noEmit -p tsconfig.json
+      - run: npx jest --ci
+
+  database:
+    name: Supabase
+    needs: checks
+    uses: ./.github/workflows/supabase-deploy.yml
+    secrets: inherit
+
+  publish:
+    name: Publish to the production channel
+    needs: database
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: 28.2.0
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      # --environment production pulls the EXPO_PUBLIC_* values from EAS, the
+      # same ones the store build used. The message goes through an env var so
+      # it is never interpreted by the shell.
+      - name: Publish update
+        env:
+          UPDATE_MESSAGE: ${{ inputs.message }}
+        run: |
+          eas update --channel production --platform android --environment production \
+            --non-interactive --message "$UPDATE_MESSAGE"

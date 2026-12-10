@@ -8,7 +8,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 import { ProductMatchCandidate } from '../../services/RetailerService';
 import { getRetailerDisplayName } from '../../constants/retailers';
 
@@ -28,6 +28,7 @@ export const ProductMatchModal = ({
   onClose,
 }: Props) => {
   const { colors } = useAppTheme();
+  const styles = createStyles(colors);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -86,10 +87,10 @@ export const ProductMatchModal = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: colors.overlayStrong,
     justifyContent: 'flex-end',
   },
   sheet: {

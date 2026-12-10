@@ -73,7 +73,7 @@ export const ShareCodeModal = ({
           {/* Action Buttons */}
           <TouchableOpacity style={styles.copyButton} onPress={handleCopy}>
             <View style={styles.buttonContent}>
-              <FontAwesome5 name="copy" size={18} color="#fff" style={{ marginRight: 10 }} />
+              <FontAwesome5 name="copy" size={18} color={colors.onPrimary} style={{ marginRight: 10 }} />
               <Text style={styles.copyButtonText}>Copy Code</Text>
             </View>
           </TouchableOpacity>
@@ -90,7 +90,7 @@ export const ShareCodeModal = ({
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -144,7 +144,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
   },
   copyButtonText: {
-    color: '#fff',
+    color: colors.onPrimary,
     fontWeight: '600',
     fontSize: 16,
   },

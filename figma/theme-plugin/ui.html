@@ -1,0 +1,43 @@
+<style>
+  body { font: 13px/1.4 Inter, system-ui, sans-serif; margin: 0; padding: 16px; color: #222; }
+  p { margin: 0 0 10px; }
+  textarea { width: 100%; height: 420px; box-sizing: border-box; font: 11px/1.4 ui-monospace, Menlo, monospace; border: 1px solid #ccc; border-radius: 6px; padding: 8px; }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  button { flex: 1; padding: 8px 12px; border-radius: 6px; border: 1px solid #ccc; background: #fff; cursor: pointer; font: inherit; }
+  button.primary { background: #0d99ff; border-color: #0d99ff; color: #fff; }
+  #status { color: #1e8e3e; min-height: 1.4em; margin-top: 6px; }
+</style>
+<p>Save this as a file, then in the app's folder run:<br><code>node scripts/import-figma-theme.js path/to/tokens.json</code></p>
+<textarea id="json" readonly></textarea>
+<div class="row">
+  <button class="primary" id="download">Download tokens.json</button>
+  <button id="copy">Copy</button>
+  <button id="close">Close</button>
+</div>
+<div id="status"></div>
+<script>
+  var json = '';
+  onmessage = function (e) {
+    var msg = e.data.pluginMessage;
+    if (msg && msg.type === 'tokens') {
+      json = msg.json;
+      document.getElementById('json').value = json;
+    }
+  };
+  document.getElementById('download').onclick = function () {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    a.download = 'tokens.json';
+    a.click();
+    document.getElementById('status').textContent = 'Downloaded.';
+  };
+  document.getElementById('copy').onclick = function () {
+    var t = document.getElementById('json');
+    t.select();
+    document.execCommand('copy');
+    document.getElementById('status').textContent = 'Copied.';
+  };
+  document.getElementById('close').onclick = function () {
+    parent.postMessage({ pluginMessage: { type: 'close' } }, '*');
+  };
+</script>

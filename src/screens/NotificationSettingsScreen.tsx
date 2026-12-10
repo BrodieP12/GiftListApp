@@ -267,7 +267,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: 7,
       borderRadius: 8,
     },
-    permissionBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+    permissionBtnText: { color: colors.onPrimary, fontSize: 12, fontWeight: '700' },
     masterCard: {
       backgroundColor: colors.card,
       borderColor: colors.border,

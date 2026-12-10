@@ -1,0 +1,15 @@
+{
+  "name": "GiftList Theme",
+  "id": "giftlist-theme-local",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": { "allowedDomains": ["none"] },
+  "menu": [
+    { "name": "Build design file", "command": "build" },
+    { "name": "Update variables from the app", "command": "sync" },
+    { "name": "Export theme for the app", "command": "export" }
+  ]
+}

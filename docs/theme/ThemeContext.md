@@ -18,9 +18,21 @@ A precise dictionary of color roles used throughout the app.
 - `primary`: The main brand/action color (e.g., a blue button).
 - `danger`: Color used for destructive actions like delete.
 - `border`: Color for thin divider lines.
+- `onPrimary` / `onPrimaryDim`: Text and icons drawn on a saturated fill (primary/danger buttons, avatars, your own chat bubbles).
+- `placeholder`: Input placeholder text and unset values.
+- `surfaceMuted`: Muted fill for chips, input wells, empty image slots.
+- `disabled`: Fill for disabled or busy buttons.
+- `success` / `successText` / `successBg`: Positive accents and success badges.
+- `dangerText` / `dangerBg` / `dangerBorder`: Warning and error callouts.
+- `switchThumb`: Knob of a `Switch`.
+- `overlay` / `overlayStrong`: Scrims behind modals and bottom sheets.
+- `mediaBackdrop` / `mediaControl`: Full-screen image viewer (stays dark in every theme).
+- `shadow`: Drop-shadow color.
+
+Components should not hardcode hex/rgba values; add a role here instead. The only exceptions are `ProfileImage` (picks black or white text by computing contrast against a generated avatar color) and `ErrorBoundary`, which sits outside `ThemeProvider` and reads `darkColors` directly.
 
 ### `lightColors` & `darkColors`
-Two constant objects adhering to `ThemeColors` containing specific hex codes (e.g., `#FFFFFF`, `#000000`, `#007AFF`).
+Two exported constant objects adhering to `ThemeColors` containing specific hex codes (e.g., `#FFFFFF`, `#000000`, `#007AFF`).
 
 ### `ThemeContextProps`
 - `isDark`: boolean representing if dark mode is active.
@@ -78,3 +90,41 @@ flowchart TD
     F --> G[Components]
     C -.->|toggleTheme| E
 ```
+
+## Where the values live
+
+All colors and decorations are in `src/theme/tokens.json`, read through
+`src/theme/palettes.ts`. Edit them there, or in Figma and import them (see
+[Figma.md](./Figma.md)). `ThemeContext.tsx` still exports `ThemeColors`,
+`lightColors` and `darkColors`.
+
+## Seasonal themes (`src/theme/seasons.ts`)
+
+There is no theme picker. A seasonal theme is layered on top of light/dark automatically by date:
+
+| Season | Dates (inclusive) | Accent | Header gradient | Pattern | Falling effect |
+|---|---|---|---|---|---|
+| Valentine's Day | Feb 1 – Feb 14 | Rose | Pink | Hearts | Hearts |
+| Halloween | Oct 15 – Oct 31 | Pumpkin orange | Orange → brown | Dots | Leaves |
+| Christmas & holidays | Dec 1 – Dec 31 | Evergreen | Christmas red | Snowflakes | Snow |
+
+Any other date uses the regular palette with no decorations. A season
+overrides only the colors it lists in `tokens.json`; its decorations replace
+the regular theme's (normally none).
+
+- **When it changes:** the season is chosen at launch and re-checked every time the app returns to the foreground (`AppState` → `active`).
+- **Reading it:** `useAppTheme().season` is the active season or `null`; `useAppTheme().decor` holds the current gradient, pattern and effect.
+- **Adding a season:** add its dates to `SEASON_DATES` and its values to `tokens.json` under `seasons.<id>` (a test checks they match).
+- **Previewing:** set `EXPO_PUBLIC_THEME_SEASON=halloween` (or any season id) to force a season, or `none` to force the regular theme.
+
+## Decorations (`src/theme/decor/`)
+
+| Piece | Where it shows | Notes |
+|---|---|---|
+| `useThemedHeaderOptions` + `ThemeGradient` | Every stack header | Gradient behind the header; title, back button and status bar use `gradient.text` |
+| `ThemePattern` | Behind Dashboard, List Detail, Friends, Messages | Faint repeating SVG shapes; cards stay opaque on top |
+| `SeasonalEffect` | Over the whole app (mounted in `App.tsx`) | Snow/hearts/leaves drifting down. Never blocks touches. Hidden when Reduce Motion is on or the app is in the background |
+
+All three use `react-native-svg` and React Native's built-in `Animated`
+(native driver), so changes ship over the air. Add `<ThemePattern />` as
+the first child of another screen's root view to give it the pattern.

@@ -13,6 +13,7 @@ import { WhatsNewPrompt } from './src/components/common/WhatsNewPrompt';
 import { ErrorBoundary } from './src/components/common/ErrorBoundary';
 import { FeedbackProvider } from './src/theme/FeedbackContext';
 import { ThemeProvider, useAppTheme } from './src/theme/ThemeContext';
+import { SeasonalEffect } from './src/theme/decor/SeasonalEffect';
 import { UpdateProvider } from './src/hooks/useAppUpdate';
 import { CrashLogger } from './src/services/LoggingService';
 import { posthog } from './src/config/posthog';
@@ -58,6 +59,7 @@ function App() {
                   <FeedbackProvider>
                     <FeedbackTrigger>
                       <RootNavigator />
+                      <SeasonalEffect />
                       <ThemedStatusBar />
                       <WhatsNewPrompt />
                     </FeedbackTrigger>

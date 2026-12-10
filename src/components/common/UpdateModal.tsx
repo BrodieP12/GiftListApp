@@ -94,7 +94,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     overlay: {
       flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.65)',
+      backgroundColor: colors.overlayStrong,
       justifyContent: 'center',
       alignItems: 'center',
       padding: 24,
@@ -106,7 +106,7 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: 20,
       padding: 24,
       alignItems: 'center',
-      shadowColor: '#000',
+      shadowColor: colors.shadow,
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.15,
       shadowRadius: 16,
