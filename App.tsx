@@ -3,6 +3,7 @@ import './global.css';
 import React, { useEffect } from 'react';
 import { LogBox, StatusBar } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { PostHogProvider } from 'posthog-react-native';
 import * as Sentry from '@sentry/react-native';
 import { AuthProvider } from './src/hooks/useAuth';
@@ -48,21 +49,24 @@ function App() {
       debug={__DEV__}
     >
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <ErrorBoundary>
-          <ThemeProvider>
-            <AuthProvider>
-              <UpdateProvider>
-                <FeedbackProvider>
-                  <FeedbackTrigger>
-                    <RootNavigator />
-                    <ThemedStatusBar />
-                    <WhatsNewPrompt />
-                  </FeedbackTrigger>
-                </FeedbackProvider>
-              </UpdateProvider>
-            </AuthProvider>
-          </ThemeProvider>
-        </ErrorBoundary>
+        {/* Everything outside the navigators (e.g. NotificationBanner) reads safe-area insets. */}
+        <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+          <ErrorBoundary>
+            <ThemeProvider>
+              <AuthProvider>
+                <UpdateProvider>
+                  <FeedbackProvider>
+                    <FeedbackTrigger>
+                      <RootNavigator />
+                      <ThemedStatusBar />
+                      <WhatsNewPrompt />
+                    </FeedbackTrigger>
+                  </FeedbackProvider>
+                </UpdateProvider>
+              </AuthProvider>
+            </ThemeProvider>
+          </ErrorBoundary>
+        </SafeAreaProvider>
       </GestureHandlerRootView>
     </PostHogProvider>
   );
