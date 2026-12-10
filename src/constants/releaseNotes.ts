@@ -17,7 +17,7 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: '1.0.15',
-    date: '2026-12-09',
+    date: '2026-12-10',
     title: 'Usernames & one-tap updates',
     highlights: [
       'Pick a @username and find friends by searching their exact username.',
