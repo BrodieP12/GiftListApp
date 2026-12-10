@@ -32,6 +32,10 @@ jobs:
     name: Migrations and Edge Functions
     runs-on: ubuntu-latest
     environment: production
+    defaults:
+      run:
+        # pipefail: a failed dry run must fail the job, not reach the guard empty
+        shell: bash
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -50,7 +54,7 @@ jobs:
 
       - name: List migrations that would be applied
         run: |
-          supabase db push --dry-run 2>&1 | tee plan.txt
+          supabase db push --remote --dry-run 2>&1 | tee plan.txt
           {
             echo '### Supabase migrations'
             echo '```'
@@ -69,7 +73,7 @@ jobs:
           fi
 
       - name: Apply new migrations
-        run: supabase db push --yes
+        run: supabase db push --remote --yes
 
       - name: Deploy Edge Functions
         run: supabase functions deploy --project-ref "$PROJECT_REF"
