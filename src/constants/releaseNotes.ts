@@ -16,6 +16,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '1.0.17',
+    date: '2026-12-10',
+    title: 'Seasonal themes',
+    highlights: [
+      'GiftList dresses up for the season: festive colors, a snowy header and gentle snowfall for Christmas, with Valentine’s and Halloween looks to come.',
+      'Snow and other effects stay off if Reduce Motion is turned on in your phone’s settings.',
+      'Small fixes and improvements now arrive automatically in the background, without a Play Store update.',
+      'Dark mode now looks right everywhere, including the feedback form and gift badges.',
+    ],
+  },
+  {
     version: '1.0.16',
     date: '2026-12-10',
     title: 'Crash fix',
