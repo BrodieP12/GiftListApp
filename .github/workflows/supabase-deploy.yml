@@ -76,4 +76,4 @@ jobs:
         run: supabase db push --remote --yes
 
       - name: Deploy Edge Functions
-        run: supabase functions deploy --project-ref "$PROJECT_REF"
+        run: supabase functions deploy --project-ref "$PROJECT_REF" --yes
