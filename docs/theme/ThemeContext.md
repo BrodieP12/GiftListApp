@@ -90,3 +90,20 @@ flowchart TD
     F --> G[Components]
     C -.->|toggleTheme| E
 ```
+
+## Seasonal themes (`src/theme/seasons.ts`)
+
+There is no theme picker. A seasonal theme is layered on top of light/dark automatically by date:
+
+| Season | Dates (inclusive) | Light primary | Dark primary |
+|---|---|---|---|
+| Valentine's Day | Feb 1 – Feb 14 | `#D6336C` | `#E0457B` |
+| Halloween | Oct 15 – Oct 31 | `#C2410C` | `#EA580C` |
+| Holiday season | Dec 1 – Dec 31 | `#1E7B4D` (evergreen) | `#2E8B57` |
+
+Any other date uses the regular palette. Each season overrides only `primary` and, in light mode, a faint `background` tint; every other color comes from the base palette.
+
+- **When it changes:** the season is chosen at launch and re-checked every time the app returns to the foreground (`AppState` → `active`).
+- **Reading it:** `useAppTheme().season` is the active `Season` or `null`.
+- **Adding a season:** add an entry to `SEASONS` with `start`/`end` month-day (months 1–12; ranges may wrap the new year, e.g. Dec 20 → Jan 5). The first matching entry wins if ranges overlap. Keep white text readable on `primary` (contrast ≥ ~3.5:1).
+- **Previewing:** set `EXPO_PUBLIC_THEME_SEASON=halloween` (or any season id) to force a season, or `none` to force the regular theme. Unknown values fall back to the date.

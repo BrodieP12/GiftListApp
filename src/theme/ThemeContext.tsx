@@ -8,9 +8,13 @@
  * `AppNavigator.tsx` to build a matching react-navigation theme so native
  * navigation chrome (headers, tab bar) stays visually consistent with the
  * rest of the app.
+ *
+ * On top of light/dark, a seasonal theme (see `seasons.ts`) is layered on
+ * automatically by date, e.g. evergreen accents through December.
  */
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { useColorScheme } from 'react-native';
+import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
+import { AppState, useColorScheme } from 'react-native';
+import { getActiveSeason, Season } from './seasons';
 
 /** The full set of themeable colors every screen/component draws from
  * instead of hardcoding hex values. */
@@ -134,12 +138,15 @@ export const darkColors: ThemeColors = {
 interface ThemeContextProps {
   isDark: boolean;
   colors: ThemeColors;
+  /** The seasonal theme currently layered on, or null for the regular theme. */
+  season: Season | null;
   toggleTheme: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextProps>({
   isDark: false,
   colors: lightColors,
+  season: null,
   toggleTheme: () => {},
 });
 
@@ -173,10 +180,28 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     userOverride.current = true;
     setIsDark(prev => !prev);
   };
-  const colors = isDark ? darkColors : lightColors;
+
+  // Picks the seasonal theme for today, and checks again whenever the app
+  // comes back to the foreground, so a season starts or ends without the
+  // user having to restart the app.
+  const [season, setSeason] = useState<Season | null>(() => getActiveSeason());
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state !== 'active') return;
+      const next = getActiveSeason();
+      setSeason(prev => (prev?.id === next?.id ? prev : next));
+    });
+    return () => sub.remove();
+  }, []);
+
+  const colors = useMemo<ThemeColors>(() => {
+    const base = isDark ? darkColors : lightColors;
+    if (!season) return base;
+    return { ...base, ...(isDark ? season.dark : season.light) };
+  }, [isDark, season]);
 
   return (
-    <ThemeContext.Provider value={{ isDark, colors, toggleTheme }}>
+    <ThemeContext.Provider value={{ isDark, colors, season, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );
