@@ -121,7 +121,7 @@ export const LoginScreen = ({ navigation }: LoginScreenProps) => {
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={colors.onPrimary} />
           ) : (
             <Text style={styles.buttonText}>Login</Text>
           )}
@@ -206,7 +206,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   buttonText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.onPrimary,
   },
   switchContainer: {
     marginTop: 24,

@@ -250,7 +250,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   userEmail: { fontSize: 16, marginTop: 4, color: colors.textDim },
   section: {
     width: '100%', backgroundColor: colors.card, borderRadius: 16,
-    padding: 20, marginBottom: 20, shadowColor: '#000',
+    padding: 20, marginBottom: 20, shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 3,
   },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 12, color: colors.text },

@@ -10,7 +10,7 @@
  */
 import React from 'react';
 import { Modal, View, Text, StyleSheet } from 'react-native';
-import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 import { Button } from '../common/Button';
 
 /** Props for {@link AccessDeniedModal}. `visible` controls display;
@@ -26,6 +26,7 @@ interface AccessDeniedModalProps {
  */
 export const AccessDeniedModal = ({ visible, onGoBack }: AccessDeniedModalProps) => {
   const { colors } = useAppTheme();
+  const styles = createStyles(colors);
   
   return (
     <Modal
@@ -50,10 +51,10 @@ export const AccessDeniedModal = ({ visible, onGoBack }: AccessDeniedModalProps)
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -62,7 +63,7 @@ const styles = StyleSheet.create({
     padding: 24,
     borderRadius: 12,
     alignItems: 'center',
-    shadowColor: '#000',
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3.84,

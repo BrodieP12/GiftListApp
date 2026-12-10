@@ -112,7 +112,7 @@ export const CreateListModal = ({
               value={isSharable}
               onValueChange={setIsSharable}
               trackColor={{ false: colors.border, true: colors.primary }}
-              thumbColor={'#fff'}
+              thumbColor={colors.switchThumb}
               disabled={loading}
             />
           </View>
@@ -136,10 +136,10 @@ export const CreateListModal = ({
               disabled={name.trim().length === 0 || loading}
             >
               {loading ? (
-                <ActivityIndicator color="#fff" size="small" />
+                <ActivityIndicator color={colors.onPrimary} size="small" />
               ) : (
                 <View style={styles.buttonContent}>
-                  <FontAwesome5 name="plus" size={16} color="#fff" style={{ marginRight: 8 }} />
+                  <FontAwesome5 name="plus" size={16} color={colors.onPrimary} style={{ marginRight: 8 }} />
                   <Text style={styles.createButtonText}>Create</Text>
                 </View>
               )}
@@ -155,7 +155,7 @@ export const CreateListModal = ({
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -233,7 +233,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
   },
   createButtonText: {
-    color: '#fff',
+    color: colors.onPrimary,
     fontWeight: '600',
     fontSize: 16,
   },

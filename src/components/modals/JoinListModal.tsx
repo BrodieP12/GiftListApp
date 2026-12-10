@@ -171,14 +171,14 @@ export const JoinListModal = ({
               disabled={!isValidLength || loading}
             >
               {loading ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={colors.onPrimary} />
               ) : (
                 <View style={styles.joinButtonContent}>
                   <Text style={styles.joinButtonText}>Join List</Text>
                   <FontAwesome5
                     name="arrow-right"
                     size={15}
-                    color="#fff"
+                    color={colors.onPrimary}
                     style={{ marginLeft: 8 }}
                   />
                 </View>
@@ -203,7 +203,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     overlay: {
       flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.65)',
+      backgroundColor: colors.overlayStrong,
       justifyContent: 'center',
       alignItems: 'center',
     },
@@ -216,7 +216,7 @@ const createStyles = (colors: ThemeColors) =>
       width: '88%',
       maxWidth: 400,
       alignItems: 'center',
-      shadowColor: '#000',
+      shadowColor: colors.shadow,
       shadowOffset: { width: 0, height: 10 },
       shadowOpacity: 0.25,
       shadowRadius: 16,
@@ -331,7 +331,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     joinButtonText: {
-      color: '#fff',
+      color: colors.onPrimary,
       fontSize: 16,
       fontWeight: '700',
     },

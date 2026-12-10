@@ -15,16 +15,61 @@ import { useColorScheme } from 'react-native';
 /** The full set of themeable colors every screen/component draws from
  * instead of hardcoding hex values. */
 export interface ThemeColors {
+  /** Main screen backdrop. */
   background: string;
+  /** Layered surfaces: cards, modals, sheets. */
   card: string;
+  /** Primary readable text. */
   text: string;
+  /** Secondary text (subtitles, captions). */
   textDim: string;
+  /** Main brand/action color. */
   primary: string;
+  /** Destructive actions (delete, remove). */
   danger: string;
+  /** Thin dividers and outlines. */
   border: string;
+
+  /** Text and icons drawn on a saturated fill (primary, danger, success buttons, avatars). */
+  onPrimary: string;
+  /** Secondary text on a saturated fill (e.g. timestamps in your own chat bubbles). */
+  onPrimaryDim: string;
+  /** Placeholder text in inputs and unset values. */
+  placeholder: string;
+  /** Muted fill for chips, input wells, empty image slots and badges. */
+  surfaceMuted: string;
+  /** Fill for buttons that are disabled or busy. */
+  disabled: string;
+
+  /** Positive accents (prices, "bought" markers). */
+  success: string;
+  /** Text/icons inside a success badge. */
+  successText: string;
+  /** Background of a success badge. */
+  successBg: string;
+
+  /** Text/icons inside a warning or error callout. */
+  dangerText: string;
+  /** Background of a warning or error callout. */
+  dangerBg: string;
+  /** Outline of a warning or error callout. */
+  dangerBorder: string;
+
+  /** Knob of a Switch. */
+  switchThumb: string;
+  /** Scrim behind a centered modal. */
+  overlay: string;
+  /** Heavier scrim behind prompts and bottom sheets. */
+  overlayStrong: string;
+  /** Near-black backdrop for the full-screen image viewer (dark in every theme). */
+  mediaBackdrop: string;
+  /** Translucent control (close button) drawn over media. */
+  mediaControl: string;
+  /** Drop-shadow color. */
+  shadow: string;
 }
 
-const lightColors: ThemeColors = {
+export const lightColors: ThemeColors = {
   background: '#F2F2F7',
   card: '#FFFFFF',
   text: '#333333',
@@ -32,9 +77,30 @@ const lightColors: ThemeColors = {
   primary: '#007AFF', // Standard iOS Blue
   danger: '#FF3B30',
   border: '#E5E5EA',
+
+  onPrimary: '#FFFFFF',
+  onPrimaryDim: 'rgba(255, 255, 255, 0.7)',
+  placeholder: '#888888',
+  surfaceMuted: '#F0F0F0',
+  disabled: '#999999',
+
+  success: '#28A745',
+  successText: '#1E8E3E',
+  successBg: '#E6F4EA',
+
+  dangerText: '#CC0000',
+  dangerBg: '#FFE5E5',
+  dangerBorder: 'rgba(204, 0, 0, 0.1)',
+
+  switchThumb: '#FFFFFF',
+  overlay: 'rgba(0, 0, 0, 0.5)',
+  overlayStrong: 'rgba(0, 0, 0, 0.65)',
+  mediaBackdrop: 'rgba(0, 0, 0, 0.94)',
+  mediaControl: 'rgba(255, 255, 255, 0.16)',
+  shadow: '#000000',
 };
 
-const darkColors: ThemeColors = {
+export const darkColors: ThemeColors = {
   background: '#000000',
   card: '#1C1C1E',
   text: '#FFFFFF',
@@ -42,6 +108,27 @@ const darkColors: ThemeColors = {
   primary: '#0A84FF',
   danger: '#FF453A',
   border: '#38383A',
+
+  onPrimary: '#FFFFFF',
+  onPrimaryDim: 'rgba(255, 255, 255, 0.7)',
+  placeholder: '#8E8E93',
+  surfaceMuted: '#2C2C2E',
+  disabled: '#636366',
+
+  success: '#30D158',
+  successText: '#81C995',
+  successBg: '#1E3A26',
+
+  dangerText: '#FF8888',
+  dangerBg: '#4A1C1C',
+  dangerBorder: 'rgba(255, 136, 136, 0.2)',
+
+  switchThumb: '#FFFFFF',
+  overlay: 'rgba(0, 0, 0, 0.5)',
+  overlayStrong: 'rgba(0, 0, 0, 0.65)',
+  mediaBackdrop: 'rgba(0, 0, 0, 0.94)',
+  mediaControl: 'rgba(255, 255, 255, 0.16)',
+  shadow: '#000000',
 };
 
 interface ThemeContextProps {

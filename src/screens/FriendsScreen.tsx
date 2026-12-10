@@ -167,7 +167,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
           {!isRequester && (
             <View style={styles.rowActions}>
               <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleAcceptRequest(item.id)}>
-                <FontAwesome5 name="check" size={14} color="#fff" />
+                <FontAwesome5 name="check" size={14} color={colors.onPrimary} />
               </TouchableOpacity>
               <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.border }]} onPress={() => handleDeclineRequest(item.id)}>
                 <FontAwesome5 name="times" size={14} color={colors.text} />
@@ -189,10 +189,10 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
         </View>
         <View style={styles.rowActions}>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleMessage(item.userId === user?.uid ? item.friendId : item.userId)}>
-            <FontAwesome5 name="comment" size={14} color="#fff" />
+            <FontAwesome5 name="comment" size={14} color={colors.onPrimary} />
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#ff4444' }]} onPress={() => Alert.alert('Remove Friend', `Remove ${name}?`, [{ text: 'Cancel' }, { text: 'Remove', style: 'destructive', onPress: () => handleRemoveFriend(item.id) }])}>
-            <FontAwesome5 name="user-times" size={14} color="#fff" />
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.danger }]} onPress={() => Alert.alert('Remove Friend', `Remove ${name}?`, [{ text: 'Cancel' }, { text: 'Remove', style: 'destructive', onPress: () => handleRemoveFriend(item.id) }])}>
+            <FontAwesome5 name="user-times" size={14} color={colors.onPrimary} />
           </TouchableOpacity>
         </View>
       </View>
@@ -214,7 +214,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
         </View>
         {!alreadyFriend && (
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleSendRequest(item.id)}>
-            <FontAwesome5 name="user-plus" size={14} color="#fff" />
+            <FontAwesome5 name="user-plus" size={14} color={colors.onPrimary} />
           </TouchableOpacity>
         )}
         {alreadyFriend && <Text style={[styles.rowSub, { color: colors.textDim }]}>Added</Text>}
@@ -307,7 +307,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center',
     marginRight: 12,
   },
-  avatarText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
+  avatarText: { color: colors.onPrimary, fontWeight: 'bold', fontSize: 16 },
   rowInfo: { flex: 1 },
   rowName: { fontSize: 15, fontWeight: '600', color: colors.text },
   rowSub: { fontSize: 13, marginTop: 2 },

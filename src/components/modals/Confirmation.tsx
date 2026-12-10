@@ -197,7 +197,7 @@ export const ConfirmationModal = ({
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
     overlay: {
         flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        backgroundColor: colors.overlay,
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -263,7 +263,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         flex: 1,
     },
     solidButtonText: {
-        color: 'white',
+        color: colors.onPrimary,
         fontWeight: 'bold',
         fontSize: 16,
     },

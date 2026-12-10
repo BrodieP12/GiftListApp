@@ -240,7 +240,7 @@ export const ListEditScreen = () => {
             value={!isPrivate}
             onValueChange={(val) => setIsPrivate(!val)}
             trackColor={{ false: colors.border, true: colors.primary }}
-            thumbColor={'#fff'}
+            thumbColor={colors.switchThumb}
           />
         </View>
       </View>
@@ -260,7 +260,7 @@ export const ListEditScreen = () => {
             value={inheritStores}
             onValueChange={setInheritStores}
             trackColor={{ false: colors.border, true: colors.primary }}
-            thumbColor={'#fff'}
+            thumbColor={colors.switchThumb}
           />
         </View>
 
@@ -381,7 +381,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: 12,
     padding: 16,
     marginBottom: 20,
-    shadowColor: '#000',
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,

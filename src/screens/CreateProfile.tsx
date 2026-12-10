@@ -24,7 +24,7 @@ import {
   normalizeUsername,
   usernameFormatError,
 } from '../services/UserService';
-import { useAppTheme } from '../theme/ThemeContext';
+import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { CrashLogger } from '../services/LoggingService';
 import { UpdateService } from '../services/UpdateService';
 import { WhatsNewService } from '../services/WhatsNewService';
@@ -47,7 +47,9 @@ import { WhatsNewService } from '../services/WhatsNewService';
  * Local component: `Checkbox` is a small themed checkbox used for the
  * consent toggles in Step 2 (Terms, Privacy, GDPR data-processing consent).
  */
-const Checkbox = ({ value, onValueChange, label, themeColors }: any) => (
+const Checkbox = ({ value, onValueChange, label, themeColors }: any) => {
+  const styles = createStyles(themeColors);
+  return (
   <TouchableOpacity 
     style={styles.checkboxRow} 
     onPress={() => onValueChange(!value)}
@@ -57,11 +59,12 @@ const Checkbox = ({ value, onValueChange, label, themeColors }: any) => (
       styles.checkboxBase, 
       { borderColor: themeColors.border, backgroundColor: value ? themeColors.primary : 'transparent' }
     ]}>
-      {value && <FontAwesome5 name="check" size={12} color="#fff" />}
+      {value && <FontAwesome5 name="check" size={12} color={themeColors.onPrimary} />}
     </View>
     <Text style={[styles.checkboxLabel, { color: themeColors.text }]}>{label}</Text>
   </TouchableOpacity>
-);
+  );
+};
 
 /**
  * Main two-step signup form.
@@ -76,7 +79,8 @@ const Checkbox = ({ value, onValueChange, label, themeColors }: any) => (
  * `useAuth`/`RootNavigator` once registration succeeds.
  */
 export const CreateProfile = ({ navigation }: any) => {
-  const { isDark: isDarkMode, colors} = useAppTheme();
+  const { colors } = useAppTheme();
+  const styles = createStyles(colors);
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -314,7 +318,7 @@ export const CreateProfile = ({ navigation }: any) => {
                  <TextInput
                    style={[styles.input, { color: themeColors.text }]}
                    placeholder="Your public handle, e.g. jane_doe"
-                   placeholderTextColor="#888"
+                   placeholderTextColor={themeColors.placeholder}
                    value={username}
                    onChangeText={setUsername}
                    autoCapitalize="none"
@@ -329,7 +333,7 @@ export const CreateProfile = ({ navigation }: any) => {
                  <TextInput
                    style={[styles.input, { color: themeColors.text }]}
                    placeholder="Your given name"
-                   placeholderTextColor="#888"
+                   placeholderTextColor={themeColors.placeholder}
                    value={givenName}
                    onChangeText={setGivenName}
                    autoCorrect={false}
@@ -342,7 +346,7 @@ export const CreateProfile = ({ navigation }: any) => {
                  <TextInput
                    style={[styles.input, { color: themeColors.text }]}
                    placeholder="Your family name"
-                   placeholderTextColor="#888"
+                   placeholderTextColor={themeColors.placeholder}
                    value={familyName}
                    onChangeText={setFamilyName}
                    autoCorrect={false}
@@ -353,7 +357,7 @@ export const CreateProfile = ({ navigation }: any) => {
               <TouchableOpacity onPress={() => setShowDatePicker(true)} activeOpacity={0.7}>
                 <View style={[styles.inputWrapper, { backgroundColor: themeColors.card, borderColor: themeColors.border, minHeight: 48, justifyContent: 'center' }]}>
                   <FontAwesome5 name="calendar-alt" size={16} color={themeColors.subtext} style={styles.inputIcon} />
-                  <Text style={{ color: birthday ? themeColors.text : '#888', marginLeft: 12 }}>
+                  <Text style={{ color: birthday ? themeColors.text : themeColors.placeholder, marginLeft: 12 }}>
                     {birthday ? birthday.toLocaleDateString() : 'Select your birthday'}
                   </Text>
                 </View>
@@ -377,10 +381,10 @@ export const CreateProfile = ({ navigation }: any) => {
               )}
 
               {isMinor && (
-                <View style={[styles.warningBox, { backgroundColor: isDarkMode ? '#4a1c1c' : '#ffe5e5' }]}>
+                <View style={[styles.warningBox, { backgroundColor: themeColors.dangerBg }]}>
                   <View style={styles.warningHeader}>
-                    <FontAwesome5 name="exclamation-triangle" size={14} color={isDarkMode ? '#ff8888' : '#cc0000'} />
-                    <Text style={[styles.warningTitle, { color: isDarkMode ? '#ff8888' : '#cc0000' }]}>
+                    <FontAwesome5 name="exclamation-triangle" size={14} color={themeColors.dangerText} />
+                    <Text style={[styles.warningTitle, { color: themeColors.dangerText }]}>
                       Parental Consent Required
                     </Text>
                   </View>
@@ -390,7 +394,7 @@ export const CreateProfile = ({ navigation }: any) => {
                   <Text style={[styles.label, { color: themeColors.text }]}>Parent's Email Address</Text>
                   <TextInput
                     style={[styles.inputAlt, { borderColor: themeColors.border, backgroundColor: themeColors.card, color: themeColors.text }]}
-                    placeholderTextColor="#888"
+                    placeholderTextColor={themeColors.placeholder}
                     placeholder="parent@example.com"
                     value={parentEmail}
                     onChangeText={setParentEmail}
@@ -406,11 +410,11 @@ export const CreateProfile = ({ navigation }: any) => {
                 disabled={checkingUsername}
               >
                 {checkingUsername ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={colors.onPrimary} />
                 ) : (
                   <>
                     <Text style={styles.mainButtonText}>Continue</Text>
-                    <FontAwesome5 name="arrow-right" size={14} color="#fff" style={{ marginLeft: 8 }} />
+                    <FontAwesome5 name="arrow-right" size={14} color={colors.onPrimary} style={{ marginLeft: 8 }} />
                   </>
                 )}
               </TouchableOpacity>
@@ -428,7 +432,7 @@ export const CreateProfile = ({ navigation }: any) => {
                  <TextInput
                    style={[styles.input, { color: themeColors.text }]}
                    placeholder="email@example.com"
-                   placeholderTextColor="#888"
+                   placeholderTextColor={themeColors.placeholder}
                    value={email}
                    onChangeText={setEmail}
                    autoCapitalize="none"
@@ -442,7 +446,7 @@ export const CreateProfile = ({ navigation }: any) => {
                  <TextInput
                    style={[styles.input, { color: themeColors.text }]}
                    placeholder="••••••••"
-                   placeholderTextColor="#888"
+                   placeholderTextColor={themeColors.placeholder}
                    value={password}
                    onChangeText={setPassword}
                    secureTextEntry
@@ -455,7 +459,7 @@ export const CreateProfile = ({ navigation }: any) => {
                  <TextInput
                    style={[styles.input, { color: themeColors.text }]}
                    placeholder="••••••••"
-                   placeholderTextColor="#888"
+                   placeholderTextColor={themeColors.placeholder}
                    value={confirmPassword}
                    onChangeText={setConfirmPassword}
                    secureTextEntry
@@ -521,12 +525,12 @@ export const CreateProfile = ({ navigation }: any) => {
                 </TouchableOpacity>
                 
                 <TouchableOpacity 
-                  style={[styles.mainButton, { backgroundColor: isSubmitting ? '#999' : themeColors.primary, flex: 2 }]} 
+                  style={[styles.mainButton, { backgroundColor: isSubmitting ? themeColors.disabled : themeColors.primary, flex: 2 }]} 
                   onPress={handleSubmitProfile}
                   disabled={isSubmitting}
                 >
                   {isSubmitting ? (
-                    <ActivityIndicator color="#fff" />
+                    <ActivityIndicator color={colors.onPrimary} />
                   ) : (
                     <Text style={styles.mainButtonText}>Create Account</Text>
                   )}
@@ -539,14 +543,14 @@ export const CreateProfile = ({ navigation }: any) => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
   },
   progressContainer: {
     height: 4,
     width: '100%',
-    backgroundColor: '#e0e0e0',
+    backgroundColor: colors.border,
   },
   progressBar: {
     height: '100%',
@@ -608,14 +612,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
   },
   mainButtonText: {
-    color: '#ffffff',
+    color: colors.onPrimary,
     fontWeight: '700',
     fontSize: 16,
   },
@@ -642,7 +646,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     marginBottom: 24,
     borderWidth: 1,
-    borderColor: 'rgba(204, 0, 0, 0.1)',
+    borderColor: colors.dangerBorder,
   },
   warningHeader: {
     flexDirection: 'row',

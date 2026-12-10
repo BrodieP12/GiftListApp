@@ -9,6 +9,7 @@ import {
   StatusBar,
 } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
+import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 
 interface Props {
   visible: boolean;
@@ -17,6 +18,8 @@ interface Props {
 }
 
 export const ImageViewerModal = ({ visible, imageUri, onClose }: Props) => {
+  const { colors } = useAppTheme();
+  const styles = createStyles(colors);
   if (!imageUri) return null;
 
   return (
@@ -35,7 +38,7 @@ export const ImageViewerModal = ({ visible, imageUri, onClose }: Props) => {
           hitSlop={12}
           accessibilityLabel="Close image"
         >
-          <FontAwesome5 name="times" size={20} color="#fff" />
+          <FontAwesome5 name="times" size={20} color={colors.onPrimary} />
         </TouchableOpacity>
 
         <View style={styles.imageWrapper} pointerEvents="box-none">
@@ -50,10 +53,10 @@ export const ImageViewerModal = ({ visible, imageUri, onClose }: Props) => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.94)',
+    backgroundColor: colors.mediaBackdrop,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -65,7 +68,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: colors.mediaControl,
     justifyContent: 'center',
     alignItems: 'center',
   },

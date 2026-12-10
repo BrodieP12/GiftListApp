@@ -101,7 +101,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center',
     marginRight: 12,
   },
-  avatarText: { color: '#fff', fontWeight: 'bold', fontSize: 18 },
+  avatarText: { color: colors.onPrimary, fontWeight: 'bold', fontSize: 18 },
   rowInfo: { flex: 1 },
   rowName: { fontSize: 16, fontWeight: '600', color: colors.text },
   rowSub: { fontSize: 13, marginTop: 2 },

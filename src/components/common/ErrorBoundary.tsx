@@ -1,6 +1,12 @@
 import React from 'react';
 import { SafeAreaView, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { CrashLogger } from '../../services/LoggingService';
+import { darkColors } from '../../theme/ThemeContext';
+
+// This boundary wraps ThemeProvider (see App.tsx), so it can't use
+// useAppTheme() — the provider may be what crashed. It always draws with the
+// dark palette instead.
+const c = darkColors;
 
 interface Props {
   children: React.ReactNode;
@@ -36,25 +42,25 @@ export class ErrorBoundary extends React.Component<Props, State> {
     if (!error) return this.props.children;
 
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#1a1a1a' }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.card }}>
         <ScrollView contentContainerStyle={{ padding: 20 }}>
-          <Text style={{ color: '#ff6b6b', fontSize: 20, fontWeight: '700', marginBottom: 12 }}>
+          <Text style={{ color: c.danger, fontSize: 20, fontWeight: '700', marginBottom: 12 }}>
             Something crashed
           </Text>
-          <Text style={{ color: '#fff', fontSize: 15, marginBottom: 16 }}>{error.message}</Text>
+          <Text style={{ color: c.text, fontSize: 15, marginBottom: 16 }}>{error.message}</Text>
 
           {__DEV__ && (
             <>
-              <Text style={{ color: '#888', fontSize: 12, marginBottom: 4 }}>STACK</Text>
-              <Text style={{ color: '#ddd', fontSize: 11, fontFamily: 'monospace', marginBottom: 16 }}>
+              <Text style={{ color: c.placeholder, fontSize: 12, marginBottom: 4 }}>STACK</Text>
+              <Text style={{ color: c.textDim, fontSize: 11, fontFamily: 'monospace', marginBottom: 16 }}>
                 {error.stack}
               </Text>
               {componentStack && (
                 <>
-                  <Text style={{ color: '#888', fontSize: 12, marginBottom: 4 }}>
+                  <Text style={{ color: c.placeholder, fontSize: 12, marginBottom: 4 }}>
                     COMPONENT STACK (which screen/component threw)
                   </Text>
-                  <Text style={{ color: '#ddd', fontSize: 11, fontFamily: 'monospace', marginBottom: 16 }}>
+                  <Text style={{ color: c.textDim, fontSize: 11, fontFamily: 'monospace', marginBottom: 16 }}>
                     {componentStack}
                   </Text>
                 </>
@@ -64,9 +70,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
           <TouchableOpacity
             onPress={this.reset}
-            style={{ backgroundColor: '#ff6b6b', padding: 12, borderRadius: 8, alignItems: 'center' }}
+            style={{ backgroundColor: c.danger, padding: 12, borderRadius: 8, alignItems: 'center' }}
           >
-            <Text style={{ color: '#fff', fontWeight: '600' }}>Try again</Text>
+            <Text style={{ color: c.onPrimary, fontWeight: '600' }}>Try again</Text>
           </TouchableOpacity>
           <View style={{ height: 40 }} />
         </ScrollView>

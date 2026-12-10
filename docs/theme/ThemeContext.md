@@ -18,9 +18,21 @@ A precise dictionary of color roles used throughout the app.
 - `primary`: The main brand/action color (e.g., a blue button).
 - `danger`: Color used for destructive actions like delete.
 - `border`: Color for thin divider lines.
+- `onPrimary` / `onPrimaryDim`: Text and icons drawn on a saturated fill (primary/danger buttons, avatars, your own chat bubbles).
+- `placeholder`: Input placeholder text and unset values.
+- `surfaceMuted`: Muted fill for chips, input wells, empty image slots.
+- `disabled`: Fill for disabled or busy buttons.
+- `success` / `successText` / `successBg`: Positive accents and success badges.
+- `dangerText` / `dangerBg` / `dangerBorder`: Warning and error callouts.
+- `switchThumb`: Knob of a `Switch`.
+- `overlay` / `overlayStrong`: Scrims behind modals and bottom sheets.
+- `mediaBackdrop` / `mediaControl`: Full-screen image viewer (stays dark in every theme).
+- `shadow`: Drop-shadow color.
+
+Components should not hardcode hex/rgba values; add a role here instead. The only exceptions are `ProfileImage` (picks black or white text by computing contrast against a generated avatar color) and `ErrorBoundary`, which sits outside `ThemeProvider` and reads `darkColors` directly.
 
 ### `lightColors` & `darkColors`
-Two constant objects adhering to `ThemeColors` containing specific hex codes (e.g., `#FFFFFF`, `#000000`, `#007AFF`).
+Two exported constant objects adhering to `ThemeColors` containing specific hex codes (e.g., `#FFFFFF`, `#000000`, `#007AFF`).
 
 ### `ThemeContextProps`
 - `isDark`: boolean representing if dark mode is active.

@@ -7,7 +7,7 @@ import { StackScreenProps } from '@react-navigation/stack';
 import { AppStackParamList } from '../navigation/AppNavigator';
 import { useAuth } from '../hooks/useAuth';
 import { useListDetail } from '../hooks/useListDetail';
-import { useAppTheme } from '../theme/ThemeContext';
+import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { GiftItemRow } from '../components/lists/GiftItemRow';
 import { ItemDetailModal } from '../components/lists/ItemDetailModal';
@@ -51,6 +51,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   const { listId, ownerId } = route.params;
   const { user } = useAuth();
   const { colors } = useAppTheme();
+  const styles = createStyles(colors);
 
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [confirmVisible, setConfirmVisible] = useState(false);
@@ -152,7 +153,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
           style={[styles.fab, { backgroundColor: colors.primary }]}
           onPress={() => navigation.navigate('AddItem', { listId: listId })}
         >
-          <FontAwesome5 name="plus" size={20} color="#fff" style={{ marginRight: 8 }} />
+          <FontAwesome5 name="plus" size={20} color={colors.onPrimary} style={{ marginRight: 8 }} />
           <Text style={styles.fabText}>Add Item</Text>
         </TouchableOpacity>
       )}
@@ -176,7 +177,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
@@ -186,9 +187,9 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute', bottom: 30, right: 30, width: 120, height: 50, 
     borderRadius: 25, justifyContent: 'center', alignItems: 'center', 
-    flexDirection: 'row', elevation: 5, shadowColor: '#000', 
+    flexDirection: 'row', elevation: 5, shadowColor: colors.shadow, 
     shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84,
   },
-  fabText: { color: '#fff', fontWeight: 'bold', fontSize: 16 }
+  fabText: { color: colors.onPrimary, fontWeight: 'bold', fontSize: 16 }
 });
 
