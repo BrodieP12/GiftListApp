@@ -53,14 +53,15 @@ purpose. The app no longer calls them; the workflow never deletes functions.
   Change them on expo.dev → project → Environment variables when `.env` changes.
 - **Build number** comes from `android.versionCode` in `app.json`
   (`appVersionSource: local` in `eas.json`).
-- **Signing key.** EAS already holds a keystore from the 1.0.11 build. Play
-  accepted 1.0.12+ signed with `android/app/release.keystore`, so they should
-  match. If Play ever rejects an upload as "signed with the wrong key", check
-  expo.dev → project → Credentials → Android against that keystore.
+- **Signing key** — done 2026-12-10: EAS holds `android/app/release.keystore`
+  (alias `giftlist-release`, SHA1 `99:16:…`), the upload key Play expects.
+  If Play ever rejects an upload as "signed with the wrong key", compare
+  expo.dev → project → Credentials → Android with that keystore. Fallback:
+  build locally (`cd android && ./gradlew bundleRelease`) and send it with
+  `eas submit --platform android --path android/app/build/outputs/bundle/release/app-release.aab`.
 - **Play access.** EAS needs a Google service account key to upload to Play:
   in Google Cloud create a service account and a JSON key; in the Play
   Console → Users and permissions, invite that account with release rights
   for GiftList; then expo.dev → project → Credentials → Android → *Google
-  Service Account Key* → upload the JSON. Never commit the key. Without it
-  the build still succeeds; download the `.aab` from expo.dev and upload it
-  in the Play Console by hand.
+  Service Account Key* → upload the JSON. Never commit the key. Done
+  2026-12-10.
