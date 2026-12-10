@@ -3,6 +3,9 @@
     "name": "GiftListApp",
     "slug": "giftlistapp",
     "version": "1.0.16",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/splash.png",
@@ -39,6 +42,11 @@
       }
     },
     "owner": "bpasker20",
-    "ios": {}
+    "ios": {},
+    "updates": {
+      "url": "https://u.expo.dev/0e5d0093-91ec-45c8-b877-a96d82464ff4",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }
