@@ -4,8 +4,9 @@
  * Confirmation modal shown right after a list is created (or whenever the
  * user wants to view a list's join code again). Displays the short share
  * code that friends use to find and join this list, and offers a one-tap
- * "Copy Code" action (via `expo-clipboard`) so the user can paste it into a
- * message to share. The code itself is generated/persisted elsewhere
+ * "Copy Code" action (via `expo-clipboard`) plus a "Share" action that opens
+ * the system share sheet (via `ShareService`) with the code and the tester
+ * invite link, so it can go out through any app. The code itself is generated/persisted elsewhere
  * (list creation flow / Supabase) — this component only displays and
  * copies it.
  */
@@ -21,6 +22,7 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
+import { ShareService } from '../../services/ShareService';
 
 /** Props for {@link ShareCodeModal}. `shareCode` is the list's join code to
  * display and copy; `onClose` dismisses the modal (via "Done" or the
@@ -28,6 +30,8 @@ import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 interface ShareCodeModalProps {
   visible: boolean;
   shareCode: string;
+  /** The new list's title, used in the shared message when given. */
+  listTitle?: string;
   onClose: () => void;
 }
 
@@ -39,6 +43,7 @@ interface ShareCodeModalProps {
 export const ShareCodeModal = ({
   visible,
   shareCode,
+  listTitle,
   onClose,
 }: ShareCodeModalProps) => {
   const { colors } = useAppTheme();
@@ -49,6 +54,11 @@ export const ShareCodeModal = ({
   const handleCopy = async () => {
     await Clipboard.setStringAsync(shareCode);
     Alert.alert('Copied!', 'Share code copied to clipboard.');
+  };
+
+  // Opens the system share sheet with the code and the tester invite link.
+  const handleShare = () => {
+    ShareService.shareList({ shareCode, listTitle, source: 'list_created' });
   };
 
   return (
@@ -75,6 +85,18 @@ export const ShareCodeModal = ({
             <View style={styles.buttonContent}>
               <FontAwesome5 name="copy" size={18} color={colors.onPrimary} style={{ marginRight: 10 }} />
               <Text style={styles.copyButtonText}>Copy Code</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.shareButton}
+            onPress={handleShare}
+            accessibilityRole="button"
+            accessibilityLabel="Share list outside the app"
+          >
+            <View style={styles.buttonContent}>
+              <FontAwesome5 name="share-alt" size={18} color={colors.primary} style={{ marginRight: 10 }} />
+              <Text style={styles.shareButtonText}>Share</Text>
             </View>
           </TouchableOpacity>
 
@@ -145,6 +167,21 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   copyButtonText: {
     color: colors.onPrimary,
+    fontWeight: '600',
+    fontSize: 16,
+  },
+  shareButton: {
+    borderWidth: 2,
+    borderColor: colors.primary,
+    borderRadius: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    width: '100%',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  shareButtonText: {
+    color: colors.primary,
     fontWeight: '600',
     fontSize: 16,
   },

@@ -56,6 +56,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
   const [createLoading, setCreateLoading] = useState(false);
   const [shareCodeModalVisible, setShareCodeModalVisible] = useState(false);
   const [pendingShareCode, setPendingShareCode] = useState('');
+  const [pendingShareTitle, setPendingShareTitle] = useState('');
 
   const [joinModalVisible, setJoinModalVisible] = useState(false);
   const [joinLoading, setJoinLoading] = useState(false);
@@ -82,6 +83,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
       setCreateModalVisible(false);
       if (result.shareCode) {
         setPendingShareCode(result.shareCode);
+        setPendingShareTitle(name);
         setShareCodeModalVisible(true);
       }
     } catch (error) {
@@ -230,6 +232,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
       <ShareCodeModal
         visible={shareCodeModalVisible}
         shareCode={pendingShareCode}
+        listTitle={pendingShareTitle}
         onClose={() => setShareCodeModalVisible(false)}
       />
 
