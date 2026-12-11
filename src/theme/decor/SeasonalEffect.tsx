@@ -37,6 +37,10 @@ const ICONS: Record<EffectKind, string> = {
   leaves: 'leaf',
 };
 
+/** Points along one swing; sin() of them gives a smooth sway that starts and
+ * ends at the centre, so looping it is seamless. Exported for tests. */
+export const SWAY_STEPS = Array.from({ length: 17 }, (_, i) => i / 16);
+
 interface ParticleSpec {
   /** 0-1 across the screen width. */
   x: number;
@@ -109,21 +113,17 @@ const Particle = ({
     };
     run(spec.startAt);
 
+    // One 0 -> 1 pass is a full left-right-left swing (see `translateX`).
+    // Animated.loop resets the value to 0 before every pass, so the swing has
+    // to begin and end at the same place, or each reset makes the shape jump
+    // sideways.
     const swayLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(sway, {
-          toValue: 1,
-          duration: spec.swayMs,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(sway, {
-          toValue: -1,
-          duration: spec.swayMs,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ]),
+      Animated.timing(sway, {
+        toValue: 1,
+        duration: spec.swayMs * 2,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
     );
     swayLoop.start();
 
@@ -138,7 +138,10 @@ const Particle = ({
     inputRange: [0, 1],
     outputRange: [-spec.size * 2, height + spec.size * 2],
   });
-  const translateX = sway.interpolate({ inputRange: [-1, 1], outputRange: [-spec.sway, spec.sway] });
+  const translateX = sway.interpolate({
+    inputRange: SWAY_STEPS,
+    outputRange: SWAY_STEPS.map(t => Math.sin(t * 2 * Math.PI) * spec.sway),
+  });
   const rotate = fall.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${spec.spin * 360}deg`] });
 
   return (
