@@ -81,7 +81,28 @@ export const makeParticles = (
   });
 };
 
-const Particle = ({
+/**
+ * Keyframes for one looped fall. Each shape's loop value runs 0 -> 1 and then
+ * snaps back to 0 (Animated.loop), but the shape should start part-way down,
+ * at `startAt`. So the keyframes are shifted by `startAt`: from `startAt` to
+ * the end, an instant wrap back to the start (off screen; two equal input
+ * points, which Animated supports in JS and natively), then on to `startAt`
+ * again. The output is the same at 0 and 1, so the snap back is invisible.
+ * Exported for tests.
+ */
+export const fallKeyframes = (startAt: number, from: number, to: number) => {
+  const at = (t: number) => from + (to - from) * t;
+  const s = Math.min(Math.max(startAt, 0), 1);
+  const cut = 1 - s;
+  // Starting at the top (or bottom): a plain fall, no shift needed.
+  if (s <= 0 || s >= 1) return { inputRange: [0, 1], outputRange: [from, to] };
+  return {
+    inputRange: [0, cut, cut, 1],
+    outputRange: [at(s), to, from, at(s)],
+  };
+};
+
+const ParticleView = ({
   spec,
   kind,
   color,
@@ -94,71 +115,68 @@ const Particle = ({
   width: number;
   height: number;
 }) => {
-  const fall = useRef(new Animated.Value(spec.startAt)).current;
+  const fall = useRef(new Animated.Value(0)).current;
   const sway = useRef(new Animated.Value(0)).current;
 
+  // Both motions are single timings looped on the native side, so nothing
+  // hands back to JavaScript mid-animation (each hand-back re-applies the
+  // JS-side starting values to the view and makes it jump).
   useEffect(() => {
-    let stopped = false;
-    // First fall starts part-way down; after that, loop from the top.
-    const run = (from: number) => {
-      fall.setValue(from);
-      Animated.timing(fall, {
-        toValue: 1,
-        duration: spec.fallMs * (1 - from),
-        easing: Easing.linear,
-        useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (finished && !stopped) run(0);
-      });
-    };
-    run(spec.startAt);
-
-    // One 0 -> 1 pass is a full left-right-left swing (see `translateX`).
-    // Animated.loop resets the value to 0 before every pass, so the swing has
-    // to begin and end at the same place, or each reset makes the shape jump
-    // sideways.
-    const swayLoop = Animated.loop(
-      Animated.timing(sway, {
-        toValue: 1,
-        duration: spec.swayMs * 2,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      }),
-    );
-    swayLoop.start();
-
-    return () => {
-      stopped = true;
-      fall.stopAnimation();
-      swayLoop.stop();
-    };
+    const loops = [
+      Animated.loop(
+        Animated.timing(fall, {
+          toValue: 1,
+          duration: spec.fallMs,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        }),
+      ),
+      // One 0 -> 1 pass is a full left-right-left swing (see `translateX`),
+      // so it starts and ends in the centre and the loop's reset is seamless.
+      Animated.loop(
+        Animated.timing(sway, {
+          toValue: 1,
+          duration: spec.swayMs * 2,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        }),
+      ),
+    ];
+    loops.forEach(l => l.start());
+    return () => loops.forEach(l => l.stop());
   }, [fall, sway, spec]);
 
-  const translateY = fall.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-spec.size * 2, height + spec.size * 2],
-  });
-  const translateX = sway.interpolate({
-    inputRange: SWAY_STEPS,
-    outputRange: SWAY_STEPS.map(t => Math.sin(t * 2 * Math.PI) * spec.sway),
-  });
-  const rotate = fall.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${spec.spin * 360}deg`] });
+  // Built once per shape: a new interpolation on every render makes Animated
+  // detach the old one, which resets the view to its defaults for a frame.
+  const transform = useMemo(() => {
+    const y = fallKeyframes(spec.startAt, -spec.size * 2, height + spec.size * 2);
+    const turn = fallKeyframes(spec.startAt, 0, spec.spin * 360);
+    return [
+      { translateY: fall.interpolate(y) },
+      {
+        translateX: sway.interpolate({
+          inputRange: SWAY_STEPS,
+          outputRange: SWAY_STEPS.map(t => Math.sin(t * 2 * Math.PI) * spec.sway),
+        }),
+      },
+      {
+        rotate: fall.interpolate({
+          inputRange: turn.inputRange,
+          outputRange: turn.outputRange.map(d => `${d}deg`),
+        }),
+      },
+    ];
+  }, [fall, sway, spec, height]);
 
   return (
-    <Animated.View
-      style={[
-        styles.particle,
-        {
-          left: spec.x * width,
-          opacity: spec.opacity,
-          transform: [{ translateY }, { translateX }, { rotate }],
-        },
-      ]}
-    >
+    <Animated.View style={[styles.particle, { left: spec.x * width, opacity: spec.opacity, transform }]}>
       <FontAwesome5 name={ICONS[kind]} size={spec.size} color={color} solid />
     </Animated.View>
   );
 };
+
+/** Re-renders only if its own props change, so other updates can't disturb it. */
+const Particle = React.memo(ParticleView);
 
 /** True while the app is in the foreground. */
 const useAppActive = () => {
