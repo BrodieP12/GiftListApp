@@ -1,7 +1,7 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { gradientVector } from './gradientVector';
-import { makeParticles, SeasonalEffect, SWAY_STEPS } from './SeasonalEffect';
+import { fallKeyframes, makeParticles, SeasonalEffect, SWAY_STEPS } from './SeasonalEffect';
 import { ThemePattern } from './ThemePattern';
 import { ThemeGradient } from './ThemeGradient';
 import { ThemeProvider } from '../ThemeContext';
@@ -29,6 +29,42 @@ describe('sway', () => {
     expect(offsets[offsets.length - 1]).toBeCloseTo(0);
     expect(Math.max(...offsets)).toBeCloseTo(1);
     expect(Math.min(...offsets)).toBeCloseTo(-1);
+  });
+});
+
+describe('fallKeyframes', () => {
+  const lerp = ({ inputRange, outputRange }: { inputRange: number[]; outputRange: number[] }, t: number) => {
+    for (let i = 1; i < inputRange.length; i++) {
+      if (t <= inputRange[i]) {
+        const [a, b] = [inputRange[i - 1], inputRange[i]];
+        return outputRange[i - 1] + ((outputRange[i] - outputRange[i - 1]) * (t - a)) / (b - a);
+      }
+    }
+    return outputRange[outputRange.length - 1];
+  };
+
+  it.each([0, 0.0001, 0.3, 0.75, 0.9999, 1])('loops without a jump on screen (startAt %p)', startAt => {
+    const k = fallKeyframes(startAt, -20, 820);
+    // Non-decreasing input, as Animated requires.
+    k.inputRange.forEach((v, i) => i && expect(v).toBeGreaterThanOrEqual(k.inputRange[i - 1]));
+    expect(k.inputRange[0]).toBe(0);
+    expect(k.inputRange[k.inputRange.length - 1]).toBe(1);
+    // Over a loop and into the next, the shape only ever moves down, except
+    // for jumping from below the screen (y > 800) back to above it (y < 0).
+    const ts = [...Array.from({ length: 1001 }, (_, i) => i / 1000), 0];
+    let last = lerp(k, ts[0]);
+    for (const t of ts.slice(1)) {
+      const y = lerp(k, t);
+      if (y < last - 1e-9) {
+        expect(last).toBeGreaterThan(800);
+        expect(y).toBeLessThan(0);
+      }
+      last = y;
+    }
+  });
+
+  it('starts part-way down', () => {
+    expect(lerp(fallKeyframes(0.5, 0, 100), 0)).toBeCloseTo(50);
   });
 });
 
