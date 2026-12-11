@@ -1,5 +1,6 @@
 import { supabase } from '../api/supabase';
 import { CrashLogger } from './LoggingService';
+import { PASSWORD_RESET_REDIRECT_URL } from './PasswordResetLink';
 
 /**
  * Wraps Supabase Auth calls for email/password authentication and maps its
@@ -64,12 +65,41 @@ export const AuthService = {
     }
   },
 
-  /** Sends a password-reset email via Supabase Auth. */
+  /**
+   * Emails a password-reset link to `email` (ResetPasswordScreen). Tapping
+   * the link opens the app at `PASSWORD_RESET_REDIRECT_URL`, which `useAuth`
+   * turns into a recovery session (see PasswordResetLink.ts).
+   *
+   * Supabase reports success whether or not an account exists for the
+   * email, so callers must not tell the user that the account exists.
+   */
   async sendPasswordReset(email: string): Promise<void> {
     const { error } = await supabase.auth.resetPasswordForEmail(
-      email.trim().toLowerCase()
+      email.trim().toLowerCase(),
+      { redirectTo: PASSWORD_RESET_REDIRECT_URL }
     );
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapAuthError(error.message));
+  },
+
+  /**
+   * Starts a recovery session from the tokens in an opened reset link.
+   * Call this through `useAuth`, which handles opened links itself.
+   */
+  async startRecoveryFromLink(accessToken: string, refreshToken: string): Promise<void> {
+    const { error } = await supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
+    if (error) throw new Error(mapAuthError(error.message));
+  },
+
+  /**
+   * Sets a new password for the currently signed-in (or recovering) user.
+   * Call this through `useAuth().setNewPassword` during password recovery.
+   */
+  async updatePassword(password: string): Promise<void> {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw new Error(mapAuthError(error.message));
   },
 };
 
@@ -84,5 +114,14 @@ function mapAuthError(message: string): string {
   if (message.includes('User already registered')) return 'An account with this email already exists.';
   if (message.includes('Password should be at least')) return 'Password must be at least 6 characters.';
   if (message.includes('Too many requests')) return 'Too many attempts. Try again later.';
+  if (/rate limit|only request this after/i.test(message)) {
+    return 'Please wait a minute before requesting another email.';
+  }
+  if (message.includes('should be different from the old password')) {
+    return 'Your new password must be different from your old one.';
+  }
+  if (/auth session missing/i.test(message)) {
+    return 'Your reset session has expired. Request a new reset email.';
+  }
   return message;
 }

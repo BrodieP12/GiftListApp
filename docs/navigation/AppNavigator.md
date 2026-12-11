@@ -18,7 +18,7 @@ This file is the "traffic controller" for the entire React Native application. I
 
 ### `AuthStackParamList`, `AppStackParamList`, `TabParamList`
 **Description**: These types define the exact strings that represent screen routes, and what properties each route expects.
-- `AuthStackParamList`: Contains `Login` and `CreateProfile` (both `undefined` meaning no props).
+- `AuthStackParamList`: Contains `Login` and `CreateProfile` (both `undefined` meaning no props), and `ResetPassword` (optional `{ email }` to pre-fill the form).
 - `AppStackParamList`: Contains the deeply nested screens like `ListDetail` (needs `listId`, `ownerId`), `Conversation` (needs `conversationId`).
 - `TabParamList`: Defines the bottom tab routes (`ListsTab`, `FriendsTab`, etc.).
 
@@ -31,7 +31,7 @@ This file is the "traffic controller" for the entire React Native application. I
   1. Creates an `<AuthStack.Navigator>` with `headerShown: false` so the top header doesn't show by default.
   2. Defines the `Login` screen.
   3. Defines the `CreateProfile` screen, overriding options to show a header with the title 'Create Account'.
-- **Modification Guide**: To add a "Forgot Password" screen, import it, add `ForgotPassword: undefined` to `AuthStackParamList`, and add `<AuthStack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />` here.
+- **Modification Guide**: To add another signed-out screen (as was done for `ResetPassword`), import it, add it to `AuthStackParamList`, and add an `<AuthStack.Screen>` here.
 
 ### Stack Navigators (`ListsStack`, `FriendsStack`, `MessagesStack`, `ProfileStack`)
 - **Signature**: `const [Name]Stack = () => JSX.Element`
@@ -55,11 +55,11 @@ This file is the "traffic controller" for the entire React Native application. I
 - **Signature**: `export const RootNavigator = () => JSX.Element`
 - **Purpose**: The absolute top-level navigation component. It decides between `AppTabs` and `AuthNavigator`.
 - **Step-by-Step Logic**:
-  1. Calls `useAuth()` to get `user` and `loading` status.
+  1. Calls `useAuth()` to get `user`, `loading` and `isRecoveringPassword`.
   2. Calls `useAppTheme()` to get `isDark` and `colors`.
   3. **Check Loading**: If `loading` is true, returns a `View` with an `ActivityIndicator` (loading spinner).
   4. **Create navTheme**: Merges React Navigation's default themes with our custom theme colors so that built-in headers and backgrounds match our UI.
-  5. **Return**: Renders `<NavigationContainer>` wrapping a conditional statement: if `user` exists, render `<AppTabs />`, else render `<AuthNavigator />`.
+  5. **Return**: Renders `<NavigationContainer>` wrapping a conditional: during a password reset (`isRecoveringPassword`) render `<RecoveryNavigator />` (just `SetNewPasswordScreen`); otherwise `<AppTabs />` if `user` exists, else `<AuthNavigator />`. (Opening a reset link creates a Supabase session, but the user isn't signed in until the new password is saved.)
 - **Modification Guide**: If you want to add an introductory onboarding flow that only runs once, you would check a flag here (e.g., `hasSeenOnboarding`) and return an `<OnboardingNavigator />` instead of `<AuthNavigator />`.
 
 ## 5. Code Examples
@@ -81,7 +81,9 @@ export default function App() {
 ## 6. Data Flow Diagram
 ```mermaid
 graph TD
-    A[RootNavigator] --> B{user logged in?}
+    A[RootNavigator] --> R{resetting password?}
+    R -- Yes --> S[RecoveryNavigator: SetNewPassword]
+    R -- No --> B{user logged in?}
     B -- Yes --> C[AppTabs]
     B -- No --> D[AuthNavigator]
     C --> E[ListsStack]

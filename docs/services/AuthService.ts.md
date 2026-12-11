@@ -43,8 +43,19 @@ No specific interfaces are defined here, but the functions return basic primitiv
 
 ### `sendPasswordReset(email)`
 - **Signature**: `async sendPasswordReset(email: string): Promise<void>`
-- **Purpose**: Sends a reset link to the user's email.
-- **Step-by-Step Logic**: Cleans the email string and calls `supabase.auth.resetPasswordForEmail`.
+- **Purpose**: Emails a password-reset **link** that opens the app (`ResetPasswordScreen`).
+- **Step-by-Step Logic**: Cleans the email string and calls `supabase.auth.resetPasswordForEmail` with `redirectTo: PASSWORD_RESET_REDIRECT_URL` (`giftlistapp://reset-password`). Errors go through `mapAuthError` (e.g. the once-a-minute resend limit).
+- **Important (Supabase dashboard, not deployed by CI)**:
+  - `giftlistapp://reset-password` must be in Authentication → URL Configuration → Redirect URLs. Otherwise Supabase sends the user to the Site URL instead of the app.
+  - Supabase's default reset email already works: its link comes back into the app. `supabase/templates/recovery.html` is an optional nicer version, which can only be pasted in (Authentication → Emails → Reset Password) on the Pro plan or with custom SMTP.
+- **Note**: Supabase reports success whether or not the email has an account, so the UI never says the account exists.
+
+### `startRecoveryFromLink(accessToken, refreshToken)`
+- **Purpose**: Starts the recovery session from the tokens in an opened reset link (`supabase.auth.setSession`). `useAuth` calls it when the app is opened by the link, and stops the recovery session counting as a normal sign-in.
+
+### `updatePassword(password)`
+- **Signature**: `async updatePassword(password: string): Promise<void>`
+- **Purpose**: Sets a new password with `supabase.auth.updateUser`. During recovery, call it through `useAuth().setNewPassword`.
 
 ### `isEmailInUse(email)`
 - **Signature**: `async isEmailInUse(email: string): Promise<boolean>`
@@ -77,7 +88,7 @@ async function handleLoginButton() {
 ```mermaid
 flowchart TD
     A[UI Components] --> B(AuthService)
-    B -->|signIn/signUp/signOut| C[supabase.auth]
+    B -->|signIn/signUp/signOut/reset| C[supabase.auth]
     B -.->|Logs errors| D[CrashLogger]
     C --> E[(Supabase Auth)]
 ```

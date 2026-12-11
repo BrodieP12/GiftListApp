@@ -1,9 +1,12 @@
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import { Alert, Linking } from 'react-native';
 import { Session } from '@supabase/supabase-js';
 import { supabase } from '../api/supabase';
 import { User } from '../types/models';
 import { NotificationPreferences } from '../types/notifications';
 import { UserService, createDefaultUser } from '../services/UserService';
+import { AuthService } from '../services/AuthService';
+import { parseResetLink } from '../services/PasswordResetLink';
 import { CrashLogger } from '../services/LoggingService';
 import { PushNotificationService } from '../services/PushNotificationService';
 import * as Sentry from '@sentry/react-native';
@@ -33,6 +36,11 @@ import { posthog } from '../config/posthog';
  *   local `user`/`session` state happens as a side effect of the
  *   `onAuthStateChange` listener firing afterwards (see below), not
  *   directly inside `logout`.
+ * - Owns password recovery (forgot password). Opening the reset email's
+ *   link (handled here via `Linking`) gives Supabase a real session, but the user hasn't chosen a new password yet. While
+ *   recovering, the profile is not loaded and `RootNavigator` shows only
+ *   SetNewPasswordScreen. `setNewPassword` ends recovery and signs the user
+ *   in; `cancelPasswordRecovery` ends it and signs out.
  */
 
 interface AuthContextType {
@@ -43,6 +51,12 @@ interface AuthContextType {
   updateUserPreferences: (retailers: string[]) => void;
   updateNotificationPreferences: (preferences: NotificationPreferences) => void;
   updateUsername: (username: string) => void;
+  /** True from an accepted reset link until the new password is saved. */
+  isRecoveringPassword: boolean;
+  /** Saves the new password, ends recovery and signs the user in. */
+  setNewPassword: (password: string) => Promise<void>;
+  /** Abandons recovery and signs out of the recovery session, if any. */
+  cancelPasswordRecovery: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -53,6 +67,9 @@ const AuthContext = createContext<AuthContextType>({
   updateUserPreferences: () => {},
   updateNotificationPreferences: () => {},
   updateUsername: () => {},
+  isRecoveringPassword: false,
+  setNewPassword: async () => {},
+  cancelPasswordRecovery: async () => {},
 });
 
 /**
@@ -80,6 +97,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const identifiedUserId = useRef<string | null>(null);
   const hasResolvedAuthState = useRef(false);
+  const [isRecoveringPassword, setIsRecoveringPassword] = useState(false);
+  // Tells the auth listener (registered once on mount, so it can't read
+  // state) not to treat a session as a sign-in. Set *before* a recovery
+  // session is created, because Supabase emits its auth event from inside
+  // that call; `isRecoveringPassword` is set only once it has succeeded, so
+  // a rejected link doesn't flash the new-password screen.
+  const recoveringRef = useRef(false);
+  const handledLinks = useRef(new Set<string>());
+
+  const setRecovering = (value: boolean) => {
+    recoveringRef.current = value;
+    setIsRecoveringPassword(value);
+  };
+
+  /** Runs `start` (which creates a recovery session) as a recovery. */
+  const beginRecovery = async (start: () => Promise<void>) => {
+    recoveringRef.current = true;
+    try {
+      await start();
+    } catch (error) {
+      recoveringRef.current = false;
+      throw error;
+    }
+    setRecovering(true);
+  };
 
   useEffect(() => {
     // Identity is established once when the auth state gains a user. Only the
@@ -120,7 +162,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       syncPostHogIdentity(session);
       setSession(session);
-      if (session) loadProfile(session.user.id, session.user.email ?? '');
+      if (session && !recoveringRef.current) loadProfile(session.user.id, session.user.email ?? '');
       else setLoading(false);
     });
 
@@ -128,22 +170,56 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // sign-out, and silent token refresh, so `user`/`session` stay in
     // sync with Supabase Auth without any screen having to poll or
     // manually re-check auth state.
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       syncPostHogIdentity(session);
       setSession(session);
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
       if (session) {
+        // A recovery session is not a sign-in yet: leave the profile unloaded
+        // (and `loading` false, so the reset screen stays mounted) until
+        // `setNewPassword` succeeds. Covers PASSWORD_RECOVERY, USER_UPDATED
+        // and any token refresh during recovery.
+        if (recoveringRef.current) return;
         loadProfile(session.user.id, session.user.email ?? '');
       } else {
+        setRecovering(false);
         setUser(null);
         Sentry.setUser(null);
         setLoading(false);
       }
     });
 
+    // Password-reset links open the app (cold start or while running).
+    const handleUrl = (url: string | null) => {
+      if (!url || handledLinks.current.has(url)) return;
+      const link = parseResetLink(url);
+      if (!link) return;
+      handledLinks.current.add(url);
+      if (link.kind === 'error') {
+        Alert.alert('Reset Link Not Valid', link.message);
+        return;
+      }
+      beginRecovery(() => AuthService.startRecoveryFromLink(link.accessToken, link.refreshToken))
+        .catch((error) => {
+          CrashLogger.error(error, 'AuthProvider.handleResetLink');
+          Alert.alert(
+            'Reset Link Not Valid',
+            'This reset link could not be used. Request a new one from the login screen.',
+          );
+        });
+    };
+    Linking.getInitialURL()
+      .then(handleUrl)
+      .catch((error) => CrashLogger.error(error, 'AuthProvider.getInitialURL'));
+    const linkSubscription = Linking.addEventListener('url', ({ url }) => handleUrl(url));
+
     // Cleanup: unsubscribe the auth listener on unmount so we don't leak
     // it (and don't set state on an unmounted provider) if the provider
     // is ever torn down and re-created.
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      linkSubscription.remove();
+    };
   }, []);
 
   /**
@@ -183,6 +259,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await supabase.auth.signOut();
   };
 
+  const setNewPassword = async (password: string) => {
+    await AuthService.updatePassword(password);
+    setRecovering(false);
+    const { data } = await supabase.auth.getSession();
+    const current = data.session;
+    if (current) loadProfile(current.user.id, current.user.email ?? '');
+  };
+
+  const cancelPasswordRecovery = async () => {
+    if (!recoveringRef.current) return;
+    // Local sign-out needs no network, so the recovery session can't be left
+    // behind on the device. The SIGNED_OUT event also clears the flag.
+    // Like logout, first stop pushes to this phone for an account that was
+    // already signed in here.
+    await PushNotificationService.unregister();
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch (error) {
+      CrashLogger.error(error, 'AuthProvider.cancelPasswordRecovery');
+    }
+    setRecovering(false);
+  };
+
   const updateUserPreferences = (retailers: string[]) => {
     setUser((prev) => (prev ? { ...prev, preferredRetailers: retailers } : null));
   };
@@ -201,6 +300,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       value: {
         user, session, loading, logout,
         updateUserPreferences, updateNotificationPreferences, updateUsername,
+        isRecoveringPassword, setNewPassword, cancelPasswordRecovery,
       },
     },
     children

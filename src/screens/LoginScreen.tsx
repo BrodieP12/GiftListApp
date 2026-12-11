@@ -28,8 +28,8 @@ interface LoginScreenProps {
  * LoginScreen
  * ---------------------------------------------------------------------------
  * The email/password sign-in screen and entry point of the unauthenticated
- * (Auth) navigation stack. Also offers a "forgot password" reset-email flow
- * and a link into the CreateProfile signup flow.
+ * (Auth) navigation stack. Also links to ResetPasswordScreen ("Forgot
+ * password?") and into the CreateProfile signup flow.
  *
  * Navigation:
  * - Route: `AuthStackParamList['Login']`, no params.
@@ -43,9 +43,8 @@ interface LoginScreenProps {
  * - Both email and password are required before attempting login.
  * - Auth errors from Supabase are translated to user-friendly copy by
  *   `AuthService.login` (via `mapAuthError`) and shown verbatim in an Alert.
- * - "Forgot password" requires an email to already be typed in the email
- *   field (no separate prompt) before it will send a reset email via
- *   `AuthService.sendPasswordReset`.
+ * - "Forgot password?" opens ResetPasswordScreen, pre-filled with whatever
+ *   is in the email field.
  */
 export const LoginScreen = ({ navigation }: LoginScreenProps) => {
   const [email, setEmail] = useState('');
@@ -128,15 +127,7 @@ export const LoginScreen = ({ navigation }: LoginScreenProps) => {
         </TouchableOpacity>
 
         <TouchableOpacity
-          onPress={async () => {
-            if (!email) { Alert.alert('Enter your email first'); return; }
-            try {
-              await AuthService.sendPasswordReset(email);
-              Alert.alert('Email Sent', 'Check your inbox for a password reset link.');
-            } catch (e: any) {
-              Alert.alert('Error', e.message);
-            }
-          }}
+          onPress={() => navigation.navigate('ResetPassword', { email: email.trim() })}
           style={styles.switchContainer}
         >
           <Text style={styles.switchText}>Forgot password?</Text>

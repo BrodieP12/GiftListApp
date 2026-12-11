@@ -1,0 +1,26 @@
+<!--
+  Supabase "Reset Password" email template (optional).
+
+  Supabase's default reset email already works with the app: its link goes
+  through Supabase back into the app (giftlistapp://reset-password). This
+  version only changes the wording and adds a button.
+
+  Templates can only be edited on the Pro plan or with custom SMTP set up
+  (Authentication > Emails > Set up SMTP). When available, paste this into
+  Authentication > Emails > Reset Password. It is NOT deployed by CI.
+  Subject: Reset your GiftList password
+-->
+<h2>Reset your GiftList password</h2>
+
+<p>Open this email on your phone and tap the button to choose a new password in the GiftList app.</p>
+
+<p>
+  <a href="{{ .ConfirmationURL }}"
+     style="display: inline-block; padding: 12px 24px; border-radius: 8px; background: #007AFF; color: #ffffff; text-decoration: none; font-weight: bold;">
+    Reset password in the app
+  </a>
+</p>
+
+<p>The link works once and expires after a short time.</p>
+
+<p>If you didn't ask to reset your password, you can ignore this email. Your password won't change.</p>
