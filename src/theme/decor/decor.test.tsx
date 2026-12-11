@@ -1,7 +1,7 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { gradientVector } from './gradientVector';
-import { makeParticles, SeasonalEffect } from './SeasonalEffect';
+import { makeParticles, SeasonalEffect, SWAY_STEPS } from './SeasonalEffect';
 import { ThemePattern } from './ThemePattern';
 import { ThemeGradient } from './ThemeGradient';
 import { ThemeProvider } from '../ThemeContext';
@@ -15,6 +15,20 @@ describe('gradientVector', () => {
   });
   it('0deg runs bottom to top', () => {
     expect(gradientVector(0)).toEqual({ x1: 0.5, y1: 1, x2: 0.5, y2: 0 });
+  });
+});
+
+describe('sway', () => {
+  // Animated.loop snaps the value back to the start of each pass, so the
+  // swing must start and end in the centre or every shape jumps sideways.
+  it('starts and ends each swing in the centre', () => {
+    const offsets = SWAY_STEPS.map(t => Math.sin(t * 2 * Math.PI));
+    expect(SWAY_STEPS[0]).toBe(0);
+    expect(SWAY_STEPS[SWAY_STEPS.length - 1]).toBe(1);
+    expect(offsets[0]).toBeCloseTo(0);
+    expect(offsets[offsets.length - 1]).toBeCloseTo(0);
+    expect(Math.max(...offsets)).toBeCloseTo(1);
+    expect(Math.min(...offsets)).toBeCloseTo(-1);
   });
 });
 
