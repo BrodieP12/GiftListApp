@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import {
   NotificationService,
@@ -10,6 +10,7 @@ import {
   NOTIFICATION_CATEGORIES,
   createDefaultNotificationPreferences,
 } from '../constants/notifications';
+import { PushNotificationService } from './PushNotificationService';
 
 describe('NotificationService', () => {
   beforeEach(() => {
@@ -166,6 +167,59 @@ describe('NotificationService', () => {
         }),
         trigger: { channelId: ANDROID_CHANNEL_IDS.urgent },
       });
+    });
+  });
+
+  describe('push notifications', () => {
+    const dispatchMessage = () =>
+      NotificationService.dispatchNotification({
+        eventType: 'new_message',
+        variables: { senderName: 'Sam', messagePreview: 'Hello' },
+        data: { eventType: 'new_message', conversationId: 'c1' },
+        preferences: createDefaultNotificationPreferences(),
+      });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+      (AppState as any).currentState = 'active';
+    });
+
+    it('hides pushes that arrive while the app is open (the realtime listener shows them)', async () => {
+      let handler: any;
+      jest.isolateModules(() => {
+        const Isolated = require('expo-notifications');
+        const { ensureNotificationHandlerConfigured } = require('./NotificationService');
+        ensureNotificationHandlerConfigured();
+        handler = (Isolated.setNotificationHandler as jest.Mock).mock.calls.at(-1)[0];
+      });
+      const asNotification = (data: Record<string, unknown>) => ({ request: { content: { data } } });
+
+      await expect(
+        handler.handleNotification(asNotification({ source: 'push', notificationKind: 'urgent' })),
+      ).resolves.toEqual(expect.objectContaining({ shouldShowBanner: false, shouldShowList: false }));
+      await expect(
+        handler.handleNotification(asNotification({ notificationKind: 'urgent' })),
+      ).resolves.toEqual(expect.objectContaining({ shouldShowBanner: true }));
+    });
+
+    it('leaves background alerts to push once this device is registered', async () => {
+      jest.spyOn(PushNotificationService, 'isRegistered').mockReturnValue(true);
+      (AppState as any).currentState = 'background';
+      await expect(dispatchMessage()).resolves.toBeNull();
+      expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+    });
+
+    it('still shows background alerts itself when push is not set up', async () => {
+      jest.spyOn(PushNotificationService, 'isRegistered').mockReturnValue(false);
+      (AppState as any).currentState = 'background';
+      await dispatchMessage();
+      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalled();
+    });
+
+    it('shows alerts while the app is open even with push registered', async () => {
+      jest.spyOn(PushNotificationService, 'isRegistered').mockReturnValue(true);
+      await dispatchMessage();
+      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalled();
     });
   });
 });

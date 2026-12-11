@@ -9,6 +9,9 @@ Three workflows in `.github/workflows/`:
 | `supabase-deploy.yml` | `supabase/` changes on `main`, by hand, or as step 2 of a release | lists the migrations it will run, applies them and deploys Edge Functions |
 
 All run in the GitHub `production` environment, which holds the secrets.
+
+Push notifications need one-time Firebase/EAS setup before release builds can
+receive them: see `PUSH_NOTIFICATIONS.md`.
 It has no required reviewers, so runs go straight through. To make every run
 wait for your OK, add yourself under repo → Settings → Environments →
 production → *Required reviewers*.

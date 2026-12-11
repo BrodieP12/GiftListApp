@@ -1,0 +1,115 @@
+import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import * as Device from 'expo-device';
+import Constants from 'expo-constants';
+import { supabase } from '../api/supabase';
+import { CrashLogger } from './LoggingService';
+
+/**
+ * Push notifications: alerts that arrive while the app is in the background
+ * or closed.
+ *
+ * This module only registers the device. It gets the Expo push token and
+ * saves it for the signed-in user with the `register_push_token` database
+ * function. The database decides who to notify and sends pushes through
+ * Expo itself (supabase/migrations/011_push_notifications.sql).
+ *
+ * Division of work with the realtime listener (notificationListener.ts):
+ * - App open: the listener shows notifications, and NotificationService's
+ *   handler hides incoming pushes (`data.source === 'push'`), so nothing
+ *   shows twice.
+ * - App in the background or closed: pushes do the job, and the listener
+ *   stops showing OS notifications (see `isRegistered`).
+ *
+ * On Android, Expo delivers pushes through Firebase Cloud Messaging, so the
+ * build needs google-services.json (app.config.js) and an FCM key uploaded
+ * to EAS. Without them, registration fails quietly (logged) and the app
+ * keeps its in-app notifications.
+ */
+
+let currentToken: string | null = null;
+let tokenListener: { remove: () => void } | null = null;
+let registering: Promise<string | null> | null = null;
+
+function getProjectId(): string | undefined {
+  return (
+    (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ??
+    (Constants as { easConfig?: { projectId?: string } }).easConfig?.projectId
+  );
+}
+
+async function registerNow(): Promise<string | null> {
+  // Emulators and simulators can't receive pushes.
+  if (!Device.isDevice) return null;
+
+  const permissions = await Notifications.getPermissionsAsync();
+  if (!permissions.granted) return null;
+
+  const projectId = getProjectId();
+  if (!projectId) {
+    CrashLogger.error(new Error('No EAS projectId in app config'), 'PushNotificationService.register');
+    return null;
+  }
+
+  try {
+    const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+    const { error } = await supabase.rpc('register_push_token', {
+      p_token: token,
+      p_platform: Platform.OS,
+    });
+    if (error) throw error;
+    currentToken = token;
+
+    // Android can rotate the underlying FCM token; save the new one.
+    if (!tokenListener) {
+      tokenListener = Notifications.addPushTokenListener(() => {
+        PushNotificationService.register().catch(() => {});
+      });
+    }
+    return token;
+  } catch (error) {
+    CrashLogger.error(error, 'PushNotificationService.register');
+    return null;
+  }
+}
+
+export const PushNotificationService = {
+  /**
+   * Saves this device's push token for the signed-in user. Needs
+   * notification permission already granted (NotificationService asks).
+   * Never throws; returns the token, or null if push isn't available.
+   */
+  register(): Promise<string | null> {
+    if (!registering) {
+      registering = registerNow().finally(() => {
+        registering = null;
+      });
+    }
+    return registering;
+  },
+
+  /**
+   * Stops pushes to this device for the current user. Call before signing
+   * out, while the session can still prove who owns the token.
+   */
+  async unregister(): Promise<void> {
+    const token = currentToken;
+    currentToken = null;
+    tokenListener?.remove();
+    tokenListener = null;
+    if (!token) return;
+    try {
+      const { error } = await supabase.rpc('unregister_push_token', { p_token: token });
+      if (error) throw error;
+    } catch (error) {
+      // The token stays linked to this account until another account signs
+      // in on the device or Expo reports it dead.
+      CrashLogger.error(error, 'PushNotificationService.unregister');
+    }
+  },
+
+  /** True once this device is set up to receive pushes this session. */
+  isRegistered(): boolean {
+    return currentToken !== null;
+  },
+};
