@@ -25,6 +25,7 @@ import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { CrashLogger } from "../services/LoggingService";
 import { SUPPORTED_RETAILERS, DEFAULT_PREFERRED_RETAILERS } from '../constants/retailers';
 import { posthog } from '../config/posthog';
+import { ShareService, sharerNameFor } from '../services/ShareService';
 
 /**
  * ListEditScreen
@@ -196,6 +197,19 @@ export const ListEditScreen = () => {
     }
   };
 
+  // Opens the system share sheet so the code (plus the tester invite link)
+  // can be sent through any app, not just in-app messages.
+  const shareList = () => {
+    if (list?.shareCode) {
+      ShareService.shareList({
+        shareCode: list.shareCode,
+        listTitle: list.title,
+        sharerName: sharerNameFor(user),
+        source: 'list_edit',
+      });
+    }
+  };
+
   if (loading) {
     return (
       <View style={styles.center}>
@@ -312,12 +326,30 @@ export const ListEditScreen = () => {
           <Text style={styles.label}>Share Code</Text>
           <View style={styles.shareCodeContainer}>
             <Text style={styles.shareCodeText}>{list.shareCode}</Text>
-            <TouchableOpacity onPress={copyToClipboard} style={styles.copyButton}>
-              <FontAwesome5 name="copy" size={18} color={colors.primary} />
-              <Text style={styles.copyText}>Copy</Text>
-            </TouchableOpacity>
+            <View style={styles.codeActions}>
+              <TouchableOpacity
+                onPress={copyToClipboard}
+                style={styles.copyButton}
+                accessibilityRole="button"
+                accessibilityLabel="Copy share code"
+              >
+                <FontAwesome5 name="copy" size={18} color={colors.primary} />
+                <Text style={styles.copyText}>Copy</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={shareList}
+                style={styles.copyButton}
+                accessibilityRole="button"
+                accessibilityLabel="Share list outside the app"
+              >
+                <FontAwesome5 name="share-alt" size={18} color={colors.primary} />
+                <Text style={styles.copyText}>Share</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-          <Text style={styles.hint}>Share this code with friends so they can view your list.</Text>
+          <Text style={styles.hint}>
+            Share this code with friends so they can view your list. Shared messages include a link to join the testers and get the app.
+          </Text>
         </View>
       )}
 
@@ -436,6 +468,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontWeight: 'bold',
     letterSpacing: 2,
     color: colors.text,
+  },
+  codeActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   copyButton: {
     flexDirection: 'row',

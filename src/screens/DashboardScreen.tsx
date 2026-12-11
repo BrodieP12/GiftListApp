@@ -11,6 +11,7 @@ import { AppStackParamList } from '../navigation/AppNavigator';
 import { Button } from '../components/common/Button';
 import { CreateListModal } from '../components/modals/CreateList';
 import { ShareCodeModal } from '../components/modals/ShareCodeModal';
+import { sharerNameFor } from '../services/ShareService';
 import { JoinListModal } from '../components/modals/JoinListModal';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { GiftListRow } from '../components/lists/GiftListRow';
@@ -56,6 +57,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
   const [createLoading, setCreateLoading] = useState(false);
   const [shareCodeModalVisible, setShareCodeModalVisible] = useState(false);
   const [pendingShareCode, setPendingShareCode] = useState('');
+  const [pendingShareTitle, setPendingShareTitle] = useState('');
 
   const [joinModalVisible, setJoinModalVisible] = useState(false);
   const [joinLoading, setJoinLoading] = useState(false);
@@ -82,6 +84,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
       setCreateModalVisible(false);
       if (result.shareCode) {
         setPendingShareCode(result.shareCode);
+        setPendingShareTitle(name);
         setShareCodeModalVisible(true);
       }
     } catch (error) {
@@ -230,6 +233,8 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
       <ShareCodeModal
         visible={shareCodeModalVisible}
         shareCode={pendingShareCode}
+        listTitle={pendingShareTitle}
+        sharerName={sharerNameFor(user)}
         onClose={() => setShareCodeModalVisible(false)}
       />
 
