@@ -124,10 +124,14 @@ export const AddItemScreen = () => {
   };
 
   /**
-   * Opens the device photo library so the user can attach a picture to the
-   * item. Requires media-library permission (requested inline); if the user
-   * declines, we show an explanatory alert and leave `imageUri` untouched
-   * rather than silently failing.
+   * Opens the system photo picker so the user can attach a picture to the
+   * item.
+   *
+   * No permission is requested first: the picker (Android's Photo Picker,
+   * iOS's PHPicker) hands back only the photo the user chooses, so it needs
+   * no storage or photo-library permission. Asking anyway broke uploads on
+   * Android 12 and older, because the app blocks the storage permissions
+   * that request depends on, so it always came back "denied".
    *
    * The picked image is only stored locally as a `file://` URI in component
    * state at this point — it's compressed and uploaded (with NSFW
@@ -136,22 +140,21 @@ export const AddItemScreen = () => {
    * the user might immediately replace or discard.
    */
   const handlePickImage = async() => {
-    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-    if(!permissionResult.granted){
+    let result: ImagePicker.ImagePickerResult;
+    try {
+      result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8
+      });
+    } catch (err) {
       Alert.alert(
-        "Permission Required",
-        "You need to grant photo library access to upload an image."
+        'Could not open photos',
+        err instanceof Error ? err.message : 'Please try again.'
       );
       return;
     }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8
-    });
 
     if(!result.canceled){
       setImageUri(result.assets[0].uri);
