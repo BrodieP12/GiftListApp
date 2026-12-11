@@ -18,6 +18,10 @@ Defines the shape of the data provided by the AuthContext.
 - `session`: `Session | null` - The raw Supabase session data containing access tokens.
 - `loading`: `boolean` - Indicates if the auth state or user profile is currently being loaded.
 - `logout`: `() => Promise<void>` - Function to sign the user out.
+- `isRecoveringPassword`: `boolean` - True between a verified reset code and the new password being saved.
+- `verifyRecoveryCode`: `(email, code) => Promise<void>` - Checks a reset code and starts a recovery session.
+- `setNewPassword`: `(password) => Promise<void>` - Saves the new password, ends recovery and loads the profile (signs the user in).
+- `cancelPasswordRecovery`: `() => Promise<void>` - Ends recovery and signs the recovery session out on this device.
 
 ## 4. Deep-Dive: Methods & Functions
 
@@ -54,6 +58,16 @@ Defines the shape of the data provided by the AuthContext.
   1. Awaits the resolution of `supabase.auth.signOut()`.
 - **Error Handling**: Does not catch errors internally. If the sign out fails, the error will bubble up to the caller.
 - **Modification Guide**: To clear local cache or storage upon logout, add those clear functions here before or after the Supabase sign out call.
+
+### Password recovery (`verifyRecoveryCode`, `setNewPassword`, `cancelPasswordRecovery`)
+- **Purpose**: Lets `ResetPasswordScreen` reset a forgotten password without the recovery session acting like a normal sign-in.
+- **Why it's here**: `supabase.auth.verifyOtp({ type: 'recovery' })` creates a real session and emits `PASSWORD_RECOVERY`. Without special handling the listener would load the profile, `RootNavigator` would show a spinner (unmounting the reset screen) and then the app tabs, before the user had chosen a new password.
+- **Step-by-Step Logic**:
+  1. `verifyRecoveryCode` sets `recoveringRef`/`isRecoveringPassword` **before** calling `AuthService.verifyPasswordResetCode`, because the event fires from inside `verifyOtp`. If the code is rejected, the flag is cleared and the error rethrown.
+  2. While the flag is set, the auth listener stores the session but skips `loadProfile` (covers `PASSWORD_RECOVERY`, `USER_UPDATED` and token refreshes). `loading` stays false, so the reset screen stays mounted.
+  3. `setNewPassword` calls `AuthService.updatePassword`; on success it clears the flag and loads the profile, which signs the user in. On failure the flag stays set so the user can try another password (the code is single-use).
+  4. `cancelPasswordRecovery` signs out with `scope: 'local'` (no network needed) and clears the flag. A `SIGNED_OUT` event also clears it.
+- **Note**: If the app is killed mid-recovery, the persisted session is restored as a normal sign-in on the next launch, as with Supabase's standard link flow.
 
 ### `useAuth`
 - **Signature**: `export const useAuth = () => AuthContextType`

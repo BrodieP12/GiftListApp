@@ -4,6 +4,7 @@ import { supabase } from '../api/supabase';
 import { User } from '../types/models';
 import { NotificationPreferences } from '../types/notifications';
 import { UserService, createDefaultUser } from '../services/UserService';
+import { AuthService } from '../services/AuthService';
 import { CrashLogger } from '../services/LoggingService';
 import * as Sentry from '@sentry/react-native';
 import { posthog } from '../config/posthog';
@@ -32,6 +33,12 @@ import { posthog } from '../config/posthog';
  *   local `user`/`session` state happens as a side effect of the
  *   `onAuthStateChange` listener firing afterwards (see below), not
  *   directly inside `logout`.
+ * - Owns password recovery (forgot password). Verifying a reset code gives
+ *   Supabase a real session, but the user hasn't chosen a new password yet,
+ *   so while `isRecoveringPassword` is true the profile is not loaded and
+ *   `RootNavigator` keeps showing the signed-out stack (ResetPasswordScreen).
+ *   `setNewPassword` ends recovery and signs the user in;
+ *   `cancelPasswordRecovery` ends it and signs out.
  */
 
 interface AuthContextType {
@@ -42,6 +49,14 @@ interface AuthContextType {
   updateUserPreferences: (retailers: string[]) => void;
   updateNotificationPreferences: (preferences: NotificationPreferences) => void;
   updateUsername: (username: string) => void;
+  /** True between a verified reset code and the new password being saved. */
+  isRecoveringPassword: boolean;
+  /** Checks a reset code and starts a recovery session. Throws on a bad code. */
+  verifyRecoveryCode: (email: string, code: string) => Promise<void>;
+  /** Saves the new password, ends recovery and signs the user in. */
+  setNewPassword: (password: string) => Promise<void>;
+  /** Abandons recovery and signs out of the recovery session, if any. */
+  cancelPasswordRecovery: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -52,6 +67,10 @@ const AuthContext = createContext<AuthContextType>({
   updateUserPreferences: () => {},
   updateNotificationPreferences: () => {},
   updateUsername: () => {},
+  isRecoveringPassword: false,
+  verifyRecoveryCode: async () => {},
+  setNewPassword: async () => {},
+  cancelPasswordRecovery: async () => {},
 });
 
 /**
@@ -79,6 +98,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const identifiedUserId = useRef<string | null>(null);
   const hasResolvedAuthState = useRef(false);
+  const [isRecoveringPassword, setIsRecoveringPassword] = useState(false);
+  // Read inside the auth listener, which is registered once on mount and
+  // would otherwise see a stale `isRecoveringPassword`.
+  const recoveringRef = useRef(false);
+
+  const setRecovering = (value: boolean) => {
+    recoveringRef.current = value;
+    setIsRecoveringPassword(value);
+  };
 
   useEffect(() => {
     // Identity is established once when the auth state gains a user. Only the
@@ -127,12 +155,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // sign-out, and silent token refresh, so `user`/`session` stay in
     // sync with Supabase Auth without any screen having to poll or
     // manually re-check auth state.
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       syncPostHogIdentity(session);
       setSession(session);
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
       if (session) {
+        // A recovery session is not a sign-in yet: leave the profile unloaded
+        // (and `loading` false, so the reset screen stays mounted) until
+        // `setNewPassword` succeeds. Covers PASSWORD_RECOVERY, USER_UPDATED
+        // and any token refresh during recovery.
+        if (recoveringRef.current) return;
         loadProfile(session.user.id, session.user.email ?? '');
       } else {
+        setRecovering(false);
         setUser(null);
         Sentry.setUser(null);
         setLoading(false);
@@ -180,6 +215,38 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await supabase.auth.signOut();
   };
 
+  const verifyRecoveryCode = async (email: string, code: string) => {
+    // Set before verifying: Supabase emits PASSWORD_RECOVERY from inside
+    // verifyOtp, and the listener must already know not to sign the user in.
+    setRecovering(true);
+    try {
+      await AuthService.verifyPasswordResetCode(email, code);
+    } catch (error) {
+      setRecovering(false);
+      throw error;
+    }
+  };
+
+  const setNewPassword = async (password: string) => {
+    await AuthService.updatePassword(password);
+    setRecovering(false);
+    const { data } = await supabase.auth.getSession();
+    const current = data.session;
+    if (current) loadProfile(current.user.id, current.user.email ?? '');
+  };
+
+  const cancelPasswordRecovery = async () => {
+    if (!recoveringRef.current) return;
+    // Local sign-out needs no network, so the recovery session can't be left
+    // behind on the device. The SIGNED_OUT event also clears the flag.
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch (error) {
+      CrashLogger.error(error, 'AuthProvider.cancelPasswordRecovery');
+    }
+    setRecovering(false);
+  };
+
   const updateUserPreferences = (retailers: string[]) => {
     setUser((prev) => (prev ? { ...prev, preferredRetailers: retailers } : null));
   };
@@ -198,6 +265,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       value: {
         user, session, loading, logout,
         updateUserPreferences, updateNotificationPreferences, updateUsername,
+        isRecoveringPassword, verifyRecoveryCode, setNewPassword, cancelPasswordRecovery,
       },
     },
     children

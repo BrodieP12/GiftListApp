@@ -64,12 +64,47 @@ export const AuthService = {
     }
   },
 
-  /** Sends a password-reset email via Supabase Auth. */
+  /**
+   * Emails a one-time password-reset code to `email` (step 1 of the reset
+   * flow on ResetPasswordScreen).
+   *
+   * The app has no deep-link handling, so the flow is code-based rather than
+   * link-based: the Supabase "Reset Password" email template must include
+   * `{{ .Token }}` (see supabase/templates/recovery.html).
+   *
+   * Supabase reports success whether or not an account exists for the
+   * email, so callers must not tell the user that the account exists.
+   */
   async sendPasswordReset(email: string): Promise<void> {
     const { error } = await supabase.auth.resetPasswordForEmail(
       email.trim().toLowerCase()
     );
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapAuthError(error.message));
+  },
+
+  /**
+   * Checks the code from the reset email (step 2). On success Supabase
+   * starts a short-lived recovery session for the account and emits
+   * `PASSWORD_RECOVERY`, which lets `updatePassword` set the new password.
+   * Call this through `useAuth().verifyRecoveryCode`, not directly, so the
+   * app does not treat the recovery session as a normal sign-in.
+   */
+  async verifyPasswordResetCode(email: string, code: string): Promise<void> {
+    const { error } = await supabase.auth.verifyOtp({
+      email: email.trim().toLowerCase(),
+      token: code.replace(/\s/g, ''),
+      type: 'recovery',
+    });
+    if (error) throw new Error(mapAuthError(error.message));
+  },
+
+  /**
+   * Sets a new password for the currently signed-in (or recovering) user.
+   * Call this through `useAuth().setNewPassword` during password recovery.
+   */
+  async updatePassword(password: string): Promise<void> {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw new Error(mapAuthError(error.message));
   },
 };
 
@@ -84,5 +119,17 @@ function mapAuthError(message: string): string {
   if (message.includes('User already registered')) return 'An account with this email already exists.';
   if (message.includes('Password should be at least')) return 'Password must be at least 6 characters.';
   if (message.includes('Too many requests')) return 'Too many attempts. Try again later.';
+  if (/rate limit|only request this after/i.test(message)) {
+    return 'Please wait a minute before requesting another code.';
+  }
+  if (/token has expired or is invalid|otp.*(expired|invalid)/i.test(message)) {
+    return 'That code is incorrect or has expired. Request a new one.';
+  }
+  if (message.includes('should be different from the old password')) {
+    return 'Your new password must be different from your old one.';
+  }
+  if (/auth session missing/i.test(message)) {
+    return 'Your reset session has expired. Request a new code.';
+  }
   return message;
 }

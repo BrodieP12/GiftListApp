@@ -45,14 +45,8 @@ interface LoginScreenProps {
   6. In `finally`, resets `loading` to `false`.
 - **Modification Guide**: To add a "Remember Me" toggle, add a state variable, pass it into a modified `AuthService.login` signature, and update the backend service to set a persistent token.
 
-### Inline Password Reset Handler
-- **Signature**: `onPress={async () => { ... }}` on the "Forgot password?" `TouchableOpacity`.
-- **Purpose**: Sends a reset email if the email field is populated.
-- **Step-by-Step Logic**:
-  1. Checks if the `email` field is filled out. If not, alerts the user to enter it first.
-  2. Calls `AuthService.sendPasswordReset(email)`.
-  3. On success, alerts the user to check their inbox.
-  4. On failure, catches the error and displays an alert with the error message.
+### "Forgot password?" link
+- **Purpose**: Opens `ResetPasswordScreen` (see `docs/screens/ResetPasswordScreen.md`), passing whatever is in the email field as `route.params.email` so the user doesn't retype it.
 
 ### `createStyles(colors)`
 - **Signature**: `const createStyles = (colors: ThemeColors) => StyleSheet.create({ ... })`
@@ -68,6 +62,5 @@ graph TD
     B --> C{AuthService.login}
     C -- Success --> D[AppNavigator handles state change]
     C -- Failure --> E[Show Error Alert]
-    A --> F[AuthService.sendPasswordReset]
-    F --> G[Email sent to User]
+    A --> F[ResetPasswordScreen]
 ```

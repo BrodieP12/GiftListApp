@@ -43,8 +43,19 @@ No specific interfaces are defined here, but the functions return basic primitiv
 
 ### `sendPasswordReset(email)`
 - **Signature**: `async sendPasswordReset(email: string): Promise<void>`
-- **Purpose**: Sends a reset link to the user's email.
-- **Step-by-Step Logic**: Cleans the email string and calls `supabase.auth.resetPasswordForEmail`.
+- **Purpose**: Emails a one-time password-reset **code** (step 1 of `ResetPasswordScreen`).
+- **Step-by-Step Logic**: Cleans the email string and calls `supabase.auth.resetPasswordForEmail`. Errors go through `mapAuthError` (e.g. the once-a-minute resend limit).
+- **Important**: The app has no deep-link handling, so the reset email must contain the code. The Supabase "Reset Password" email template has to include `{{ .Token }}`; the template to paste into the dashboard (Authentication → Emails → Reset Password) is `supabase/templates/recovery.html`. It is not deployed by CI.
+- **Note**: Supabase reports success whether or not the email has an account, so the UI never says the account exists.
+
+### `verifyPasswordResetCode(email, code)`
+- **Signature**: `async verifyPasswordResetCode(email: string, code: string): Promise<void>`
+- **Purpose**: Checks the emailed code with `supabase.auth.verifyOtp({ type: 'recovery' })`. On success Supabase starts a recovery session and emits `PASSWORD_RECOVERY`.
+- **Usage**: Call it through `useAuth().verifyRecoveryCode`, which stops the recovery session counting as a normal sign-in.
+
+### `updatePassword(password)`
+- **Signature**: `async updatePassword(password: string): Promise<void>`
+- **Purpose**: Sets a new password with `supabase.auth.updateUser`. During recovery, call it through `useAuth().setNewPassword`.
 
 ### `isEmailInUse(email)`
 - **Signature**: `async isEmailInUse(email: string): Promise<boolean>`
@@ -77,7 +88,7 @@ async function handleLoginButton() {
 ```mermaid
 flowchart TD
     A[UI Components] --> B(AuthService)
-    B -->|signIn/signUp/signOut| C[supabase.auth]
+    B -->|signIn/signUp/signOut/reset| C[supabase.auth]
     B -.->|Logs errors| D[CrashLogger]
     C --> E[(Supabase Auth)]
 ```

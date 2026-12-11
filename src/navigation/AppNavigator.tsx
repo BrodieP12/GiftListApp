@@ -3,7 +3,7 @@
  *
  * Defines the entire app's navigation structure and is the single place
  * that auth-gates routes: {@link RootNavigator} renders either the
- * unauthenticated {@link AuthNavigator} (Login / CreateProfile) or the
+ * unauthenticated {@link AuthNavigator} (Login / CreateProfile / ResetPassword) or the
  * authenticated {@link AppTabs} bottom-tab navigator, based on `useAuth()`'s
  * `user` state, showing a loading spinner while that state is being
  * resolved. There is no per-screen auth check elsewhere — being inside
@@ -32,6 +32,7 @@ import { useThemedHeaderOptions } from '../theme/decor/useThemedHeaderOptions';
 import { navigationIntegration } from '../services/sentry';
 import { LoginScreen } from '../screens/LoginScreen';
 import { CreateProfile } from '../screens/CreateProfile';
+import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import { ListDetailScreen } from '../screens/ListDetailScreen';
 import { AddItemScreen } from '../screens/AddItemScreen';
@@ -48,6 +49,8 @@ import { posthog } from '../config/posthog';
 export type AuthStackParamList = {
   Login: undefined;
   CreateProfile: undefined;
+  /** `email` pre-fills the form with whatever was typed on Login. */
+  ResetPassword: { email?: string } | undefined;
 };
 
 /** Screens available once the user is signed in, with their route params.
@@ -80,9 +83,9 @@ const AuthStack = createStackNavigator<AuthStackParamList>();
 const AppStack = createStackNavigator<AppStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
-/** Stack shown to signed-out users: Login, then CreateProfile for new
- * sign-ups (header shown only on CreateProfile since Login has its own
- * custom header-less design). */
+/** Stack shown to signed-out users: Login, CreateProfile for new sign-ups
+ * and ResetPassword for forgotten passwords (headers shown on those two;
+ * Login has its own custom header-less design). */
 const AuthNavigator = () => {
   const headerOptions = useThemedHeaderOptions();
   return (
@@ -92,6 +95,11 @@ const AuthNavigator = () => {
         name="CreateProfile"
         component={CreateProfile}
         options={{ headerShown: true, title: 'Create Account' }}
+      />
+      <AuthStack.Screen
+        name="ResetPassword"
+        component={ResetPasswordScreen}
+        options={{ headerShown: true, title: 'Reset Password' }}
       />
     </AuthStack.Navigator>
   );
@@ -226,7 +234,7 @@ const AppTabs = () => {
  * this single branch is the entire routing-level auth guard for the app.
  */
 export const RootNavigator = () => {
-  const { user, loading } = useAuth();
+  const { user, loading, isRecoveringPassword } = useAuth();
   const { isDark, colors } = useAppTheme();
   const navigationRef = React.useRef<any>(null);
 
@@ -256,7 +264,9 @@ export const RootNavigator = () => {
 
   const navigation = (
     <NotificationProvider navigationRef={navigationRef}>
-      {user ? <AppTabs /> : <AuthNavigator />}
+      {/* During password recovery Supabase holds a session, but the user
+          stays on ResetPasswordScreen until the new password is saved. */}
+      {user && !isRecoveringPassword ? <AppTabs /> : <AuthNavigator />}
     </NotificationProvider>
   );
 

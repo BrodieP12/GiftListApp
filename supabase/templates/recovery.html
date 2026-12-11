@@ -1,0 +1,20 @@
+<!--
+  Supabase "Reset Password" email template.
+
+  The app resets passwords with a code typed into ResetPasswordScreen (it has
+  no deep-link handling), so this email must show {{ .Token }}. Supabase's
+  default template only has a link, which opens nothing useful on a phone.
+
+  This file is NOT deployed automatically. Paste it into the Supabase
+  dashboard: Authentication > Emails > Reset Password (subject below).
+  Subject: Your GiftList password reset code
+-->
+<h2>Reset your GiftList password</h2>
+
+<p>Enter this code in the GiftList app to choose a new password:</p>
+
+<p style="font-size: 28px; font-weight: bold; letter-spacing: 6px;">{{ .Token }}</p>
+
+<p>The code works once and expires after a short time.</p>
+
+<p>If you didn't ask to reset your password, you can ignore this email. Your password won't change.</p>
