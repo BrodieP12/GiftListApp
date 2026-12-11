@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import {
   ANDROID_CHANNEL_IDS,
@@ -17,6 +17,7 @@ import {
   NotificationPreferences,
 } from '../types/notifications';
 import { CrashLogger } from './LoggingService';
+import { PushNotificationService } from './PushNotificationService';
 
 const MAX_VAR_LENGTH = 140;
 
@@ -32,6 +33,17 @@ export function ensureNotificationHandlerConfigured(): void {
 
   Notifications.setNotificationHandler({
     handleNotification: async (notification) => {
+      // Pushes are for when the app is in the background. This handler only
+      // runs while the app is open, where the realtime listener has already
+      // shown the same event, so hide the push.
+      if (notification.request.content.data?.source === 'push') {
+        return {
+          shouldShowBanner: false,
+          shouldShowList: false,
+          shouldPlaySound: false,
+          shouldSetBadge: false,
+        };
+      }
       const kind = notification.request.content.data?.notificationKind as NotificationKind | undefined;
       if (kind === 'in_app') {
         return {
@@ -327,6 +339,12 @@ export const NotificationService = {
         data,
       });
       return 'in_app';
+    }
+
+    // In the background a push covers this event; showing it here too would
+    // double up. Without push (not set up on this device), keep showing it.
+    if (AppState.currentState !== 'active' && PushNotificationService.isRegistered()) {
+      return null;
     }
 
     await this.initializeNotifications(false);

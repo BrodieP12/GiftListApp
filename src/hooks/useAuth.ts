@@ -8,6 +8,7 @@ import { UserService, createDefaultUser } from '../services/UserService';
 import { AuthService } from '../services/AuthService';
 import { parseResetLink } from '../services/PasswordResetLink';
 import { CrashLogger } from '../services/LoggingService';
+import { PushNotificationService } from '../services/PushNotificationService';
 import * as Sentry from '@sentry/react-native';
 import { posthog } from '../config/posthog';
 
@@ -253,6 +254,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // whether it was triggered by this call or by an external event (e.g.
   // token invalidated, signed out in another tab).
   const logout = async () => {
+    // Stop pushes to this phone first: removing the token needs the session.
+    await PushNotificationService.unregister();
     await supabase.auth.signOut();
   };
 

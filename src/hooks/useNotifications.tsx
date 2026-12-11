@@ -11,6 +11,7 @@ import { mergeNotificationPreferences } from '../constants/notifications';
 import { NotificationBanner } from '../components/common/NotificationBanner';
 import { NotificationService } from '../services/NotificationService';
 import { startNotificationListener } from '../services/notificationListener';
+import { PushNotificationService } from '../services/PushNotificationService';
 import { UserService } from '../services/UserService';
 import { CrashLogger } from '../services/LoggingService';
 import { useAuth } from './useAuth';
@@ -129,11 +130,17 @@ export const NotificationProvider = ({ navigationRef, children }: NotificationPr
 
     let isCancelled = false;
 
-    NotificationService.initializeNotifications(true).catch((err) => {
-      if (!isCancelled) {
-        CrashLogger.error(err, 'NotificationProvider.initialize');
-      }
-    });
+    NotificationService.initializeNotifications(true)
+      .then((granted) => {
+        // Push (background/closed alerts) needs the permission just asked for.
+        if (granted && !isCancelled) return PushNotificationService.register();
+        return null;
+      })
+      .catch((err) => {
+        if (!isCancelled) {
+          CrashLogger.error(err, 'NotificationProvider.initialize');
+        }
+      });
 
     const stopListener = startNotificationListener({
       userId: user.uid,
