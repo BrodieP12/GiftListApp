@@ -150,7 +150,8 @@ after signing out.
 `colorMode` and `seasonalThemes` are independent: each season has light and
 dark variants, so any combination works. The phone's Reduce Motion setting
 (`useReduceMotion`) always hides the falling effect; while it's on, the
-Appearance screen greys out the animations switch, shows it as off and says
+Appearance screen greys out the animations switch (a sub-setting under
+Seasonal themes, shown only while they're on), shows it as off and says
 "Reduced motion is on in your phone's settings." The user's saved choice is
 kept and applies again if Reduce Motion is turned off.
 

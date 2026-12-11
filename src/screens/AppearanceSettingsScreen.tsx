@@ -11,8 +11,9 @@ import { useReduceMotion } from '../theme/useReduceMotion';
  * Three settings, each applied and saved on this phone as soon as it changes:
  * - Light / dark mode: System (follow the phone), Light or Dark.
  * - Seasonal themes: on/off. Independent of light/dark.
- * - Themed animations: on/off for a seasonal theme's falling shapes. Greyed
- *   out, and shown as off, while the phone's Reduce Motion setting is on.
+ *   - Animations: a sub-setting shown under it only while seasonal themes are
+ *     on, for the falling shapes. Greyed out, and shown as off, while the
+ *     phone's Reduce Motion setting is on.
  */
 
 const COLOR_MODE_OPTIONS: { mode: ColorMode; label: string; icon: string }[] = [
@@ -41,9 +42,7 @@ export const AppearanceSettingsScreen = () => {
 
   const animationsHint = reduceMotion
     ? "Reduced motion is on in your phone's settings."
-    : appearance.seasonalThemes
-      ? 'Falling snow, hearts or leaves during seasonal themes.'
-      : 'Shows when seasonal themes are on.';
+    : 'Falling snow, hearts or leaves.';
 
   const switchColors = (on: boolean) => ({
     trackColor: { false: colors.border, true: colors.primary + '80' },
@@ -92,24 +91,24 @@ export const AppearanceSettingsScreen = () => {
             {...switchColors(appearance.seasonalThemes)}
           />
         </View>
-      </View>
 
-      <View style={[styles.card, reduceMotion && styles.cardDisabled]}>
-        <View style={styles.row}>
-          <View style={styles.rowText}>
-            <Text style={styles.title}>Themed animations</Text>
-            <Text style={styles.subtitle}>{animationsHint}</Text>
+        {appearance.seasonalThemes && (
+          <View style={[styles.subRow, reduceMotion && styles.disabled]}>
+            <View style={styles.rowText}>
+              <Text style={styles.subTitle}>Animations</Text>
+              <Text style={styles.subtitle}>{animationsHint}</Text>
+            </View>
+            <Switch
+              value={animationsOn}
+              disabled={reduceMotion}
+              onValueChange={setThemedAnimations}
+              accessibilityLabel="Seasonal animations"
+              accessibilityHint={reduceMotion ? "Reduced motion is on in your phone's settings." : undefined}
+              testID="themed-animations-switch"
+              {...switchColors(animationsOn)}
+            />
           </View>
-          <Switch
-            value={animationsOn}
-            disabled={reduceMotion}
-            onValueChange={setThemedAnimations}
-            accessibilityLabel="Themed animations"
-            accessibilityHint={reduceMotion ? "Reduced motion is on in your phone's settings." : undefined}
-            testID="themed-animations-switch"
-            {...switchColors(animationsOn)}
-          />
-        </View>
+        )}
       </View>
     </ScrollView>
   );
@@ -127,9 +126,20 @@ const createStyles = (colors: ThemeColors) =>
       padding: 16,
       marginBottom: 16,
     },
-    cardDisabled: { opacity: 0.5 },
+    disabled: { opacity: 0.5 },
     row: { flexDirection: 'row', alignItems: 'center' },
     rowText: { flex: 1, marginRight: 12 },
+    // Sub-setting inside a card: divider above, indented under its parent.
+    subRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 14,
+      paddingTop: 14,
+      paddingLeft: 14,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+    },
+    subTitle: { fontSize: 15, fontWeight: '600', color: colors.text, marginBottom: 4 },
     title: { fontSize: 16, fontWeight: '700', color: colors.text, marginBottom: 4 },
     subtitle: { fontSize: 13, color: colors.textDim, lineHeight: 18 },
     segment: {

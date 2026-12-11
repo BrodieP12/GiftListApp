@@ -168,6 +168,16 @@ describe('AppearanceSettingsScreen', () => {
     act(() => tree.unmount());
   });
 
+  it('shows the animations sub-setting only while seasonal themes are on', async () => {
+    const { tree, theme } = await renderTheme(<AppearanceSettingsScreen />);
+    expect(animationsSwitch(tree)).toBeDefined();
+    await act(async () => theme().setSeasonalThemes(false));
+    expect(animationsSwitch(tree)).toBeUndefined();
+    await act(async () => theme().setSeasonalThemes(true));
+    expect(animationsSwitch(tree)).toBeDefined();
+    act(() => tree.unmount());
+  });
+
   it('lets the user switch modes and toggles', async () => {
     const { tree, theme } = await renderTheme(<AppearanceSettingsScreen />);
     expect(animationsSwitch(tree).props.disabled).toBe(false);
