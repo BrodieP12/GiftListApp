@@ -42,6 +42,7 @@ import { ListEditScreen } from '../screens/ListEditScreen';
 import { UserProfileScreen } from '../screens/UserProfileScreen';
 import { AccountSettingsScreen } from '../screens/AccountSettingsScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
+import { AppearanceSettingsScreen } from '../screens/AppearanceSettingsScreen';
 import { FriendsScreen } from '../screens/FriendsScreen';
 import { ConversationsScreen } from '../screens/ConversationsScreen';
 import { ConversationScreen } from '../screens/ConversationScreen';
@@ -73,6 +74,7 @@ export type AppStackParamList = {
   UserProfileScreen: undefined;
   AccountSettings: undefined;
   NotificationSettings: undefined;
+  AppearanceSettings: undefined;
   Friends: undefined;
   Conversations: undefined;
   Conversation: { conversationId: string };
@@ -183,6 +185,11 @@ const ProfileStack = () => {
         component={NotificationSettingsScreen}
         options={{ title: 'Notification Preferences' }}
       />
+      <AppStack.Screen
+        name="AppearanceSettings"
+        component={AppearanceSettingsScreen}
+        options={{ title: 'Appearance' }}
+      />
     </AppStack.Navigator>
   );
 };
@@ -239,7 +246,9 @@ const AppTabs = () => {
           return {
             tabBarLabel: 'Profile',
             tabBarStyle:
-              routeName === 'AccountSettings' || routeName === 'NotificationSettings'
+              routeName === 'AccountSettings' ||
+              routeName === 'NotificationSettings' ||
+              routeName === 'AppearanceSettings'
                 ? { display: 'none' }
                 : { backgroundColor: colors.card, borderTopColor: colors.border },
           };

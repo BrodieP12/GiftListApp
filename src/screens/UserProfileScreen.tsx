@@ -124,8 +124,8 @@ export const UserProfileScreen = () => {
         <Text style={styles.sectionTitle}>Preferences</Text>
         <Text style={styles.description}>
           {notificationsEnabled
-            ? 'Customize your store extractor links and choose which events notify you.'
-            : 'Customize your store extractor links.'}
+            ? 'Customize your store extractor links, the app’s look, and which events notify you.'
+            : 'Customize your store extractor links and the app’s look.'}
         </Text>
         <Button
           title="Store Preferences"
@@ -133,6 +133,13 @@ export const UserProfileScreen = () => {
           onPress={() => navigation.navigate('AccountSettings')}
           icon="sliders-h"
           style={styles.button}
+        />
+        <Button
+          title="Appearance"
+          variant="secondary"
+          onPress={() => navigation.navigate('AppearanceSettings')}
+          icon="palette"
+          style={[styles.button, { marginTop: 10 }]}
         />
         {notificationsEnabled && (
           <Button

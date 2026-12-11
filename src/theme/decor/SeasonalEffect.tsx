@@ -8,13 +8,13 @@
  * Uses React Native's built-in Animated API with the native driver, so the
  * motion runs off the JS thread and needs no extra native module (it ships
  * over the air). It renders nothing when:
- * - the theme has no effect,
+ * - the theme has no effect (seasonal themes off, or no season today),
+ * - the user turned off themed animations (Profile → Appearance),
  * - the phone's Reduce Motion accessibility setting is on,
  * - the app is in the background (stops the animations to save battery).
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AccessibilityInfo,
   Animated,
   AppState,
   Easing,
@@ -25,6 +25,7 @@ import {
 import { FontAwesome5 } from '@expo/vector-icons';
 import { EffectKind } from '../palettes';
 import { useAppTheme } from '../ThemeContext';
+import { useReduceMotion } from '../useReduceMotion';
 
 const MAX_COUNT = 40;
 /** Seconds for a shape to fall the full screen height at speed 1. */
@@ -156,23 +157,6 @@ const Particle = ({
   );
 };
 
-/** True while the OS "Reduce Motion" accessibility setting is on. */
-const useReduceMotion = () => {
-  const [reduce, setReduce] = useState(false);
-  useEffect(() => {
-    let mounted = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then(v => mounted && setReduce(v))
-      .catch(() => {});
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
-    return () => {
-      mounted = false;
-      sub.remove();
-    };
-  }, []);
-  return reduce;
-};
-
 /** True while the app is in the foreground. */
 const useAppActive = () => {
   const [active, setActive] = useState(AppState.currentState === 'active');
@@ -184,8 +168,8 @@ const useAppActive = () => {
 };
 
 export const SeasonalEffect = () => {
-  const { decor } = useAppTheme();
-  const effect = decor.effect;
+  const { decor, appearance } = useAppTheme();
+  const effect = appearance.themedAnimations ? decor.effect : undefined;
   const reduceMotion = useReduceMotion();
   const active = useAppActive();
   const { width, height } = useWindowDimensions();
