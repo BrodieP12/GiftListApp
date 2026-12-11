@@ -6,7 +6,6 @@ jest.mock('../api/supabase', () => ({
   supabase: {
     auth: {
       resetPasswordForEmail: jest.fn(),
-      verifyOtp: jest.fn(),
       updateUser: jest.fn(),
       setSession: jest.fn(),
     },
@@ -20,7 +19,7 @@ const auth = supabase.auth as unknown as Record<string, jest.Mock>;
 describe('AuthService password reset', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  test('sends the reset code to the normalized email', async () => {
+  test('sends the reset link to the normalized email', async () => {
     auth.resetPasswordForEmail.mockResolvedValue({ error: null });
     await AuthService.sendPasswordReset('  Jane@Example.COM ');
     // The link in the email must come back into the app.
@@ -34,24 +33,7 @@ describe('AuthService password reset', () => {
       error: { message: 'For security purposes, you can only request this after 42 seconds.' },
     });
     await expect(AuthService.sendPasswordReset('a@b.co')).rejects.toThrow(
-      'Please wait a minute before requesting another code.',
-    );
-  });
-
-  test('verifies the code as a recovery code', async () => {
-    auth.verifyOtp.mockResolvedValue({ error: null });
-    await AuthService.verifyPasswordResetCode(' Jane@Example.com', '123 456');
-    expect(auth.verifyOtp).toHaveBeenCalledWith({
-      email: 'jane@example.com',
-      token: '123456',
-      type: 'recovery',
-    });
-  });
-
-  test('turns a bad or expired code into a friendly message', async () => {
-    auth.verifyOtp.mockResolvedValue({ error: { message: 'Token has expired or is invalid' } });
-    await expect(AuthService.verifyPasswordResetCode('a@b.co', '000000')).rejects.toThrow(
-      'That code is incorrect or has expired. Request a new one.',
+      'Please wait a minute before requesting another email.',
     );
   });
 

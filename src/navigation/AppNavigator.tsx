@@ -114,7 +114,7 @@ const AuthNavigator = () => {
 };
 
 /** Shown while `useAuth().isRecoveringPassword` is true: the user opened a
- * password-reset link (or entered its code) and must choose a new password
+ * password-reset link and must choose a new password
  * before being signed in. Back/cancel is handled by the screen itself. */
 const RecoveryNavigator = () => {
   const headerOptions = useThemedHeaderOptions();

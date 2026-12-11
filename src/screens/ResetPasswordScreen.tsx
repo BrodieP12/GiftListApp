@@ -15,7 +15,6 @@ import { StackScreenProps } from '@react-navigation/stack';
 import { AuthStackParamList } from '../navigation/AppNavigator';
 import { AuthService } from '../services/AuthService';
 import { CrashLogger } from '../services/LoggingService';
-import { useAuth } from '../hooks/useAuth';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 
 type Props = StackScreenProps<AuthStackParamList, 'ResetPassword'>;
@@ -33,20 +32,13 @@ const RESEND_COOLDOWN_SECONDS = 60;
  *    reset link.
  * 2. Tapping the link on this phone opens the app (`useAuth` handles the
  *    link) and `RootNavigator` shows SetNewPasswordScreen.
- *
- * Fallback: someone reading the email on another device can enter the
- * email's code here instead ("Have a code?"); `useAuth().verifyRecoveryCode`
- * then leads to the same SetNewPasswordScreen.
  */
 export const ResetPasswordScreen = ({ route }: Props) => {
-  const { verifyRecoveryCode } = useAuth();
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
 
   const [step, setStep] = useState<'request' | 'sent'>('request');
   const [email, setEmail] = useState(route.params?.email ?? '');
-  const [showCode, setShowCode] = useState(false);
-  const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [cooldown, setCooldown] = useState(0);
 
@@ -76,27 +68,8 @@ export const ResetPasswordScreen = ({ route }: Props) => {
     }
   };
 
-  const submitCode = async () => {
-    const trimmedCode = code.replace(/\s/g, '');
-    if (!/^\d{6,10}$/.test(trimmedCode)) {
-      Alert.alert('Error', 'Enter the code from the email.');
-      return;
-    }
-    setLoading(true);
-    try {
-      await verifyRecoveryCode(email.trim(), trimmedCode);
-      // The navigator now shows SetNewPasswordScreen.
-    } catch (error: any) {
-      CrashLogger.error(error, 'ResetPasswordScreen.submitCode');
-      Alert.alert('Code Not Accepted', error.message);
-      setLoading(false);
-    }
-  };
-
   const changeEmail = () => {
     setStep('request');
-    setShowCode(false);
-    setCode('');
     setCooldown(0);
   };
 
@@ -158,39 +131,6 @@ export const ResetPasswordScreen = ({ route }: Props) => {
           If an account exists for {email.trim()}, we've sent it a password reset link.
           Open the email on this phone and tap the link to choose a new password in the app.
         </Text>
-
-        {showCode ? (
-          <>
-            <View style={styles.inputWrapper}>
-              <FontAwesome5 name="key" size={18} color={colors.textDim} style={styles.inputIcon} />
-              <TextInput
-                style={styles.input}
-                placeholder="Code from email"
-                placeholderTextColor={colors.textDim}
-                value={code}
-                onChangeText={setCode}
-                keyboardType="number-pad"
-                autoComplete="one-time-code"
-                textContentType="oneTimeCode"
-                maxLength={10}
-                autoFocus
-                returnKeyType="done"
-                onSubmitEditing={submitCode}
-              />
-            </View>
-            <TouchableOpacity style={styles.button} onPress={submitCode} disabled={loading}>
-              {loading ? (
-                <ActivityIndicator color={colors.onPrimary} />
-              ) : (
-                <Text style={styles.buttonText}>Continue</Text>
-              )}
-            </TouchableOpacity>
-          </>
-        ) : (
-          <TouchableOpacity onPress={() => setShowCode(true)} style={styles.linkContainer}>
-            <Text style={styles.linkText}>Reading the email on another device? Enter its code</Text>
-          </TouchableOpacity>
-        )}
 
         <TouchableOpacity
           onPress={sendLink}

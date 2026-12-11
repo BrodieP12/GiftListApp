@@ -68,9 +68,7 @@ export const AuthService = {
   /**
    * Emails a password-reset link to `email` (ResetPasswordScreen). Tapping
    * the link opens the app at `PASSWORD_RESET_REDIRECT_URL`, which `useAuth`
-   * turns into a recovery session (see PasswordResetLink.ts). The email also
-   * carries a code for people reading it on another device
-   * (supabase/templates/recovery.html).
+   * turns into a recovery session (see PasswordResetLink.ts).
    *
    * Supabase reports success whether or not an account exists for the
    * email, so callers must not tell the user that the account exists.
@@ -91,23 +89,6 @@ export const AuthService = {
     const { error } = await supabase.auth.setSession({
       access_token: accessToken,
       refresh_token: refreshToken,
-    });
-    if (error) throw new Error(mapAuthError(error.message));
-  },
-
-  /**
-   * Checks the code from the reset email (the fallback for people reading
-   * the email on another device). On success Supabase
-   * starts a short-lived recovery session for the account and emits
-   * `PASSWORD_RECOVERY`, which lets `updatePassword` set the new password.
-   * Call this through `useAuth().verifyRecoveryCode`, not directly, so the
-   * app does not treat the recovery session as a normal sign-in.
-   */
-  async verifyPasswordResetCode(email: string, code: string): Promise<void> {
-    const { error } = await supabase.auth.verifyOtp({
-      email: email.trim().toLowerCase(),
-      token: code.replace(/\s/g, ''),
-      type: 'recovery',
     });
     if (error) throw new Error(mapAuthError(error.message));
   },
@@ -134,16 +115,13 @@ function mapAuthError(message: string): string {
   if (message.includes('Password should be at least')) return 'Password must be at least 6 characters.';
   if (message.includes('Too many requests')) return 'Too many attempts. Try again later.';
   if (/rate limit|only request this after/i.test(message)) {
-    return 'Please wait a minute before requesting another code.';
-  }
-  if (/token has expired or is invalid|otp.*(expired|invalid)/i.test(message)) {
-    return 'That code is incorrect or has expired. Request a new one.';
+    return 'Please wait a minute before requesting another email.';
   }
   if (message.includes('should be different from the old password')) {
     return 'Your new password must be different from your old one.';
   }
   if (/auth session missing/i.test(message)) {
-    return 'Your reset session has expired. Request a new code.';
+    return 'Your reset session has expired. Request a new reset email.';
   }
   return message;
 }

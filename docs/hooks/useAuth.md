@@ -18,8 +18,7 @@ Defines the shape of the data provided by the AuthContext.
 - `session`: `Session | null` - The raw Supabase session data containing access tokens.
 - `loading`: `boolean` - Indicates if the auth state or user profile is currently being loaded.
 - `logout`: `() => Promise<void>` - Function to sign the user out.
-- `isRecoveringPassword`: `boolean` - True from an accepted reset link or code until the new password is saved.
-- `verifyRecoveryCode`: `(email, code) => Promise<void>` - Checks a reset code and starts a recovery session.
+- `isRecoveringPassword`: `boolean` - True from an accepted reset link until the new password is saved.
 - `setNewPassword`: `(password) => Promise<void>` - Saves the new password, ends recovery and loads the profile (signs the user in).
 - `cancelPasswordRecovery`: `() => Promise<void>` - Ends recovery and signs the recovery session out on this device.
 
@@ -59,12 +58,12 @@ Defines the shape of the data provided by the AuthContext.
 - **Error Handling**: Does not catch errors internally. If the sign out fails, the error will bubble up to the caller.
 - **Modification Guide**: To clear local cache or storage upon logout, add those clear functions here before or after the Supabase sign out call.
 
-### Password recovery (reset links, `verifyRecoveryCode`, `setNewPassword`, `cancelPasswordRecovery`)
+### Password recovery (reset links, `setNewPassword`, `cancelPasswordRecovery`)
 - **Purpose**: Lets the user reset a forgotten password in the app without the recovery session acting like a normal sign-in.
-- **Why it's here**: Both ways into a reset create a real Supabase session: opening the email's link (`setSession` with the link's tokens, which emits `SIGNED_IN`) and entering its code (`verifyOtp`, which emits `PASSWORD_RECOVERY`). Without special handling the listener would load the profile and `RootNavigator` would show the app tabs before the user had chosen a new password.
+- **Why it's here**: Opening the email's link creates a real Supabase session (`setSession` with the link's tokens, which emits `SIGNED_IN`). Without special handling the listener would load the profile and `RootNavigator` would show the app tabs before the user had chosen a new password.
 - **Reset links**: On mount the provider reads `Linking.getInitialURL()` (the app was launched by the link) and listens for `Linking` `url` events (the app was already running). `parseResetLink` (`src/services/PasswordResetLink.ts`) decides whether a URL is a reset link. Each URL is handled once. An error link (expired or already used) shows an alert.
 - **Step-by-Step Logic**:
-  1. `beginRecovery` sets `recoveringRef` **before** creating the session, because Supabase emits its auth event from inside that call. It sets `isRecoveringPassword` only after the call succeeds, so a rejected code never flashes the new-password screen. On failure the ref is cleared.
+  1. `beginRecovery` sets `recoveringRef` **before** creating the session, because Supabase emits its auth event from inside that call. It sets `isRecoveringPassword` only after the call succeeds, so a rejected link never flashes the new-password screen. On failure the ref is cleared.
   2. While `recoveringRef` is set, the auth listener (and the initial `getSession`) store the session but skip `loadProfile`. This covers `SIGNED_IN`, `PASSWORD_RECOVERY`, `USER_UPDATED` and token refreshes.
   3. `RootNavigator` shows `SetNewPasswordScreen` while `isRecoveringPassword` is true.
   4. `setNewPassword` calls `AuthService.updatePassword`; on success it clears recovery and loads the profile, which signs the user in. On failure recovery stays on so the user can try another password.

@@ -47,16 +47,11 @@ No specific interfaces are defined here, but the functions return basic primitiv
 - **Step-by-Step Logic**: Cleans the email string and calls `supabase.auth.resetPasswordForEmail` with `redirectTo: PASSWORD_RESET_REDIRECT_URL` (`giftlistapp://reset-password`). Errors go through `mapAuthError` (e.g. the once-a-minute resend limit).
 - **Important (Supabase dashboard, not deployed by CI)**:
   - `giftlistapp://reset-password` must be in Authentication → URL Configuration → Redirect URLs. Otherwise Supabase sends the user to the Site URL instead of the app.
-  - The email template in `supabase/templates/recovery.html` (button link plus a fallback code) goes in Authentication → Emails → Reset Password. Supabase's default template has the link but no code.
+  - Supabase's default reset email already works: its link comes back into the app. `supabase/templates/recovery.html` is an optional nicer version, which can only be pasted in (Authentication → Emails → Reset Password) on the Pro plan or with custom SMTP.
 - **Note**: Supabase reports success whether or not the email has an account, so the UI never says the account exists.
 
 ### `startRecoveryFromLink(accessToken, refreshToken)`
-- **Purpose**: Starts the recovery session from the tokens in an opened reset link (`supabase.auth.setSession`). `useAuth` calls it when the app is opened by the link.
-
-### `verifyPasswordResetCode(email, code)`
-- **Signature**: `async verifyPasswordResetCode(email: string, code: string): Promise<void>`
-- **Purpose**: Fallback for reading the email on another device. Checks the emailed code with `supabase.auth.verifyOtp({ type: 'recovery' })`. On success Supabase starts a recovery session and emits `PASSWORD_RECOVERY`.
-- **Usage**: Call it through `useAuth().verifyRecoveryCode`, which stops the recovery session counting as a normal sign-in.
+- **Purpose**: Starts the recovery session from the tokens in an opened reset link (`supabase.auth.setSession`). `useAuth` calls it when the app is opened by the link, and stops the recovery session counting as a normal sign-in.
 
 ### `updatePassword(password)`
 - **Signature**: `async updatePassword(password: string): Promise<void>`

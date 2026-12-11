@@ -59,7 +59,7 @@ This file is the "traffic controller" for the entire React Native application. I
   2. Calls `useAppTheme()` to get `isDark` and `colors`.
   3. **Check Loading**: If `loading` is true, returns a `View` with an `ActivityIndicator` (loading spinner).
   4. **Create navTheme**: Merges React Navigation's default themes with our custom theme colors so that built-in headers and backgrounds match our UI.
-  5. **Return**: Renders `<NavigationContainer>` wrapping a conditional: during a password reset (`isRecoveringPassword`) render `<RecoveryNavigator />` (just `SetNewPasswordScreen`); otherwise `<AppTabs />` if `user` exists, else `<AuthNavigator />`. (Opening a reset link or entering its code creates a Supabase session, but the user isn't signed in until the new password is saved.)
+  5. **Return**: Renders `<NavigationContainer>` wrapping a conditional: during a password reset (`isRecoveringPassword`) render `<RecoveryNavigator />` (just `SetNewPasswordScreen`); otherwise `<AppTabs />` if `user` exists, else `<AuthNavigator />`. (Opening a reset link creates a Supabase session, but the user isn't signed in until the new password is saved.)
 - **Modification Guide**: If you want to add an introductory onboarding flow that only runs once, you would check a flag here (e.g., `hasSeenOnboarding`) and return an `<OnboardingNavigator />` instead of `<AuthNavigator />`.
 
 ## 5. Code Examples

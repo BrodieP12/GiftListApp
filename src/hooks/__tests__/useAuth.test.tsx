@@ -14,7 +14,6 @@ jest.mock('../../api/supabase', () => ({
     auth: {
       getSession: jest.fn(),
       onAuthStateChange: jest.fn(),
-      verifyOtp: jest.fn(),
       updateUser: jest.fn(),
       setSession: jest.fn(),
       signOut: jest.fn(),
@@ -73,12 +72,6 @@ describe('AuthProvider password recovery', () => {
       listener = cb;
       return { data: { subscription: { unsubscribe: jest.fn() } } };
     });
-    // Mirrors auth-js: verifyOtp saves the session, then emits PASSWORD_RECOVERY.
-    auth.verifyOtp.mockImplementation(async () => {
-      currentSession = recoverySession;
-      listener('PASSWORD_RECOVERY', recoverySession);
-      return { error: null };
-    });
     auth.updateUser.mockImplementation(async () => {
       listener('USER_UPDATED', recoverySession);
       return { error: null };
@@ -91,43 +84,27 @@ describe('AuthProvider password recovery', () => {
     (UserService.getUserProfile as jest.Mock).mockResolvedValue(profile);
   });
 
-  test('a verified code does not sign the user in until the password is saved', async () => {
-    const get = await renderProvider();
+  const resetLink =
+    'giftlistapp://reset-password#access_token=acc&expires_in=3600&refresh_token=ref&token_type=bearer&type=recovery';
 
+  const openResetLink = async () => {
     await act(async () => {
-      await get().verifyRecoveryCode('jane@example.com', '123456');
+      urlListener!({ url: resetLink });
     });
-    expect(get().isRecoveringPassword).toBe(true);
-    expect(get().user).toBeNull();
-    expect(get().loading).toBe(false);
+  };
+
+  test('a reset link that Supabase rejects leaves recovery off', async () => {
+    auth.setSession.mockResolvedValue({ error: { message: 'Invalid Refresh Token' } });
+    const get = await renderProvider();
+    await openResetLink();
+    expect(Alert.alert).toHaveBeenCalledWith('Reset Link Not Valid', expect.any(String));
+    expect(get().isRecoveringPassword).toBe(false);
     expect(UserService.getUserProfile).not.toHaveBeenCalled();
-
-    await act(async () => {
-      await get().setNewPassword('new-secret');
-    });
-    expect(auth.updateUser).toHaveBeenCalledWith({ password: 'new-secret' });
-    expect(get().isRecoveringPassword).toBe(false);
-    expect(UserService.getUserProfile).toHaveBeenCalledWith('uid-1');
-    expect(get().user).toEqual(profile);
-  });
-
-  test('a rejected code leaves recovery off', async () => {
-    auth.verifyOtp.mockResolvedValue({ error: { message: 'Token has expired or is invalid' } });
-    const get = await renderProvider();
-
-    await act(async () => {
-      await expect(get().verifyRecoveryCode('jane@example.com', '000000')).rejects.toThrow(
-        'That code is incorrect or has expired.',
-      );
-    });
-    expect(get().isRecoveringPassword).toBe(false);
   });
 
   test('a failed password save keeps recovery on so the user can retry', async () => {
     const get = await renderProvider();
-    await act(async () => {
-      await get().verifyRecoveryCode('jane@example.com', '123456');
-    });
+    await openResetLink();
     auth.updateUser.mockResolvedValueOnce({
       error: { message: 'New password should be different from the old password.' },
     });
@@ -141,9 +118,7 @@ describe('AuthProvider password recovery', () => {
 
   test('cancelling recovery signs out of the recovery session on this device', async () => {
     const get = await renderProvider();
-    await act(async () => {
-      await get().verifyRecoveryCode('jane@example.com', '123456');
-    });
+    await openResetLink();
 
     await act(async () => {
       await get().cancelPasswordRecovery();
@@ -153,9 +128,6 @@ describe('AuthProvider password recovery', () => {
     expect(get().session).toBeNull();
     expect(UserService.getUserProfile).not.toHaveBeenCalled();
   });
-
-  const resetLink =
-    'giftlistapp://reset-password#access_token=acc&expires_in=3600&refresh_token=ref&token_type=bearer&type=recovery';
 
   test('opening the reset link at launch asks for a new password before signing in', async () => {
     initialUrl = resetLink;

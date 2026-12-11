@@ -36,8 +36,7 @@ import { posthog } from '../config/posthog';
  *   `onAuthStateChange` listener firing afterwards (see below), not
  *   directly inside `logout`.
  * - Owns password recovery (forgot password). Opening the reset email's
- *   link (handled here via `Linking`) or entering its code gives Supabase a
- *   real session, but the user hasn't chosen a new password yet. While
+ *   link (handled here via `Linking`) gives Supabase a real session, but the user hasn't chosen a new password yet. While
  *   recovering, the profile is not loaded and `RootNavigator` shows only
  *   SetNewPasswordScreen. `setNewPassword` ends recovery and signs the user
  *   in; `cancelPasswordRecovery` ends it and signs out.
@@ -51,10 +50,8 @@ interface AuthContextType {
   updateUserPreferences: (retailers: string[]) => void;
   updateNotificationPreferences: (preferences: NotificationPreferences) => void;
   updateUsername: (username: string) => void;
-  /** True from an accepted reset link or code until the new password is saved. */
+  /** True from an accepted reset link until the new password is saved. */
   isRecoveringPassword: boolean;
-  /** Checks a reset code and starts a recovery session. Throws on a bad code. */
-  verifyRecoveryCode: (email: string, code: string) => Promise<void>;
   /** Saves the new password, ends recovery and signs the user in. */
   setNewPassword: (password: string) => Promise<void>;
   /** Abandons recovery and signs out of the recovery session, if any. */
@@ -70,7 +67,6 @@ const AuthContext = createContext<AuthContextType>({
   updateNotificationPreferences: () => {},
   updateUsername: () => {},
   isRecoveringPassword: false,
-  verifyRecoveryCode: async () => {},
   setNewPassword: async () => {},
   cancelPasswordRecovery: async () => {},
 });
@@ -105,7 +101,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // state) not to treat a session as a sign-in. Set *before* a recovery
   // session is created, because Supabase emits its auth event from inside
   // that call; `isRecoveringPassword` is set only once it has succeeded, so
-  // a rejected code doesn't flash the new-password screen.
+  // a rejected link doesn't flash the new-password screen.
   const recoveringRef = useRef(false);
   const handledLinks = useRef(new Set<string>());
 
@@ -260,9 +256,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await supabase.auth.signOut();
   };
 
-  const verifyRecoveryCode = (email: string, code: string) =>
-    beginRecovery(() => AuthService.verifyPasswordResetCode(email, code));
-
   const setNewPassword = async (password: string) => {
     await AuthService.updatePassword(password);
     setRecovering(false);
@@ -301,7 +294,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       value: {
         user, session, loading, logout,
         updateUserPreferences, updateNotificationPreferences, updateUsername,
-        isRecoveringPassword, verifyRecoveryCode, setNewPassword, cancelPasswordRecovery,
+        isRecoveringPassword, setNewPassword, cancelPasswordRecovery,
       },
     },
     children

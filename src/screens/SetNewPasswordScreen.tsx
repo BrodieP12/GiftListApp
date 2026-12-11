@@ -35,7 +35,7 @@ export function newPasswordError(password: string, confirm: string): string | nu
  * The last step of a forgotten-password reset. `RootNavigator` shows this
  * screen (and only this screen) while `useAuth().isRecoveringPassword` is
  * true, which happens when the user taps the link in the reset email (the
- * link opens the app) or enters the email's code on ResetPasswordScreen.
+ * link opens the app).
  *
  * Saving calls `useAuth().setNewPassword`, which signs the user in;
  * `RootNavigator` then shows the app tabs. Cancelling (button or Android

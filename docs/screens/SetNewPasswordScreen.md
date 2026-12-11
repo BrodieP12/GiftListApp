@@ -1,7 +1,7 @@
 # `src/screens/SetNewPasswordScreen.tsx`
 
 ## 1. Overview & Role
-The last step of a forgotten-password reset. `RootNavigator` shows this screen, alone in `RecoveryNavigator`, while `useAuth().isRecoveringPassword` is true. That happens after the user taps the reset link in the email (it opens the app) or enters the email's code on `ResetPasswordScreen`.
+The last step of a forgotten-password reset. `RootNavigator` shows this screen, alone in `RecoveryNavigator`, while `useAuth().isRecoveringPassword` is true. That happens after the user taps the reset link in the email, which opens the app.
 
 ## 2. Behaviour
 - The user types the new password twice. `newPasswordError` requires at least 6 characters (Supabase's minimum, as on `CreateProfile`) and matching fields.
