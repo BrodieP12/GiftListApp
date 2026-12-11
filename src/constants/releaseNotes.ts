@@ -21,7 +21,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     title: 'Reset your password',
     highlights: [
       'Forgot your password? Tap “Forgot password?” on the sign-in screen and we’ll email you a link. It opens GiftList so you can choose a new password and get straight back to your lists.',
-      'New Appearance settings in Profile: choose light, dark or match your phone, and turn seasonal themes and their animations on or off.',
+      'Profile has a new Settings page, with Appearance settings: choose light, dark or match your phone, and turn seasonal themes and their animations on or off.',
       'Getting ready for notifications that reach you even when GiftList is closed.',
     ],
   },

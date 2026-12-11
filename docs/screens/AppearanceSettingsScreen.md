@@ -1,6 +1,6 @@
 # `src/screens/AppearanceSettingsScreen.tsx`
 
-Profile → **Appearance**. Lets the user choose how the app looks on this phone.
+Profile → Settings → **Appearance**. Lets the user choose how the app looks on this phone.
 Changes apply immediately; there's no Save button.
 
 | Card | Control | Notes |

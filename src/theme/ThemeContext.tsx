@@ -12,7 +12,7 @@
  * On top of light/dark, a seasonal theme (see `seasons.ts`) is layered on
  * automatically by date, e.g. evergreen accents through December.
  *
- * The user's appearance settings (Profile → Appearance, saved by
+ * The user's appearance settings (Profile → Settings → Appearance, saved by
  * `appearanceSettings.ts`) decide both independently: `colorMode` picks
  * light, dark or the phone's setting, and `seasonalThemes` turns the seasonal
  * layer on or off. `themedAnimations` is read by `SeasonalEffect`.

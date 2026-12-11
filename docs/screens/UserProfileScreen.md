@@ -28,7 +28,8 @@ The `UserProfileScreen` is a simple settings and profile viewing page. It displa
   3. Calculates `fullName` by combining `givenName` and `familyName`. Falls back to `displayName` or 'User'.
   4. Retrieves `appVersion` from `Constants.expoConfig?.version`.
   5. Renders a `ScrollView` containing:
-     - Header: Displays `ProfileImage` and name/email.
+     - Header: Displays `ProfileImage` and name/email. The gear icon at the top right opens `Settings`.
+     - Settings Section: one "Settings" button that opens the Settings grid (`SettingsScreen`), which holds Store Preferences, Appearance and (behind the `notifications` flag) Notifications. Settings pages don't get their own buttons here.
      - Account Section: Renders the Logout `<Button variant="danger">`. Pressing this calls `logout()`, which clears local auth state, causing `AppNavigator` to automatically route back to the Login screen.
      - Support Section: Renders a Send Feedback `<Button>`. Pressing this opens the global feedback modal.
      - Footer: Displays the current App Version.

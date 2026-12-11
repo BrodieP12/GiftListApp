@@ -6,7 +6,7 @@ import { useAppTheme, ThemeColors, ColorMode } from '../theme/ThemeContext';
 import { useReduceMotion } from '../theme/useReduceMotion';
 
 /**
- * AppearanceSettingsScreen (Profile → Appearance)
+ * AppearanceSettingsScreen (Profile → Settings → Appearance)
  * ---------------------------------------------------------------------------
  * Three settings, each applied and saved on this phone as soon as it changes:
  * - Light / dark mode: System (follow the phone), Light or Dark.

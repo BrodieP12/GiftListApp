@@ -1,7 +1,7 @@
 /**
  * appearanceSettings.ts
  *
- * The user's appearance choices (Profile → Appearance), saved on this phone in
+ * The user's appearance choices (Profile → Settings → Appearance), saved on this phone in
  * AsyncStorage. They are device settings, not account settings: they don't
  * sync between phones and survive signing out.
  *

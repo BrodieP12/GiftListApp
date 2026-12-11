@@ -136,7 +136,7 @@ the first child of another screen's root view to give it the pattern.
 
 ## Appearance settings (`src/theme/appearanceSettings.ts`)
 
-Profile → **Appearance** (`AppearanceSettingsScreen`) has three settings. Each
+Profile → Settings → **Appearance** (`AppearanceSettingsScreen`) has three settings. Each
 applies at once and is saved on the phone in AsyncStorage under
 `@giftlist_appearance_settings`, so it isn't synced between phones and stays
 after signing out.

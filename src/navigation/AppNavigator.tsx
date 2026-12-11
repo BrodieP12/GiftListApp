@@ -43,6 +43,7 @@ import { UserProfileScreen } from '../screens/UserProfileScreen';
 import { AccountSettingsScreen } from '../screens/AccountSettingsScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
 import { AppearanceSettingsScreen } from '../screens/AppearanceSettingsScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
 import { FriendsScreen } from '../screens/FriendsScreen';
 import { ConversationsScreen } from '../screens/ConversationsScreen';
 import { ConversationScreen } from '../screens/ConversationScreen';
@@ -75,6 +76,7 @@ export type AppStackParamList = {
   AccountSettings: undefined;
   NotificationSettings: undefined;
   AppearanceSettings: undefined;
+  Settings: undefined;
   Friends: undefined;
   Conversations: undefined;
   Conversation: { conversationId: string };
@@ -175,6 +177,7 @@ const ProfileStack = () => {
   return (
     <AppStack.Navigator screenOptions={headerOptions}>
       <AppStack.Screen name="UserProfileScreen" component={UserProfileScreen} options={{ title: 'Profile' }} />
+      <AppStack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Settings' }} />
       <AppStack.Screen
         name="AccountSettings"
         component={AccountSettingsScreen}
@@ -246,6 +249,7 @@ const AppTabs = () => {
           return {
             tabBarLabel: 'Profile',
             tabBarStyle:
+              routeName === 'Settings' ||
               routeName === 'AccountSettings' ||
               routeName === 'NotificationSettings' ||
               routeName === 'AppearanceSettings'

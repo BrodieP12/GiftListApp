@@ -9,7 +9,7 @@
  * motion runs off the JS thread and needs no extra native module (it ships
  * over the air). It renders nothing when:
  * - the theme has no effect (seasonal themes off, or no season today),
- * - the user turned off themed animations (Profile → Appearance),
+ * - the user turned off themed animations (Profile → Settings → Appearance),
  * - the phone's Reduce Motion accessibility setting is on,
  * - the app is in the background (stops the animations to save battery).
  */

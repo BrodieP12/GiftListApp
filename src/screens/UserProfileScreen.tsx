@@ -63,14 +63,14 @@ export const UserProfileScreen = () => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
 
-  // Top-right gear icon in the header for account & store settings
+  // Top-right gear icon in the header opens the Settings grid
   useLayoutEffect(() => {
     navigation.setOptions({
       headerRight: () => (
         <TouchableOpacity
-          onPress={() => navigation.navigate('AccountSettings')}
+          onPress={() => navigation.navigate('Settings')}
           style={{ marginRight: 16, padding: 6 }}
-          accessibilityLabel="Account and Store Settings"
+          accessibilityLabel="Settings"
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <FontAwesome5 name="cog" size={20} color={colors.text} />
@@ -121,35 +121,19 @@ export const UserProfileScreen = () => {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Preferences</Text>
+        <Text style={styles.sectionTitle}>Settings</Text>
         <Text style={styles.description}>
           {notificationsEnabled
-            ? 'Customize your store extractor links, the app’s look, and which events notify you.'
-            : 'Customize your store extractor links and the app’s look.'}
+            ? 'Store links, appearance and notifications.'
+            : 'Store links and appearance.'}
         </Text>
         <Button
-          title="Store Preferences"
+          title="Settings"
           variant="secondary"
-          onPress={() => navigation.navigate('AccountSettings')}
-          icon="sliders-h"
+          onPress={() => navigation.navigate('Settings')}
+          icon="cog"
           style={styles.button}
         />
-        <Button
-          title="Appearance"
-          variant="secondary"
-          onPress={() => navigation.navigate('AppearanceSettings')}
-          icon="palette"
-          style={[styles.button, { marginTop: 10 }]}
-        />
-        {notificationsEnabled && (
-          <Button
-            title="Notification Preferences"
-            variant="secondary"
-            onPress={() => navigation.navigate('NotificationSettings')}
-            icon="bell"
-            style={[styles.button, { marginTop: 10 }]}
-          />
-        )}
       </View>
 
       <View style={styles.section}>
