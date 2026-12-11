@@ -15,25 +15,40 @@ import { Share } from 'react-native';
 import { TESTER_INVITE_URL } from '../constants/share';
 import { posthog } from '../config/posthog';
 import { CrashLogger } from './LoggingService';
+import type { User } from '../types/models';
 
 export interface ShareListOptions {
   shareCode: string;
   /** The list's title, shown in the message when known. */
   listTitle?: string;
+  /** Who is sharing, shown as "<name> invited you…". */
+  sharerName?: string;
   /** Where the share started, for analytics (e.g. 'list_edit'). */
   source: string;
 }
+
+/**
+ * The name to show for the person sharing: their first name if they gave
+ * one, otherwise their username. Undefined when neither is set.
+ */
+export const sharerNameFor = (
+  user: Pick<User, 'givenName' | 'displayName'> | null | undefined,
+): string | undefined =>
+  user?.givenName?.trim() || user?.displayName?.trim() || undefined;
 
 /** Builds the text that goes into the share sheet. Exported for tests. */
 export const buildListShareMessage = (
   shareCode: string,
   listTitle?: string,
   inviteUrl: string = TESTER_INVITE_URL,
+  sharerName?: string,
 ): string => {
   const title = listTitle?.trim();
-  const opener = title
-    ? `🎁 Join my gift list "${title}" on GiftList!`
-    : '🎁 Join my gift list on GiftList!';
+  const name = sharerName?.trim();
+  const list = title ? `gift list "${title}"` : 'gift list';
+  const opener = name
+    ? `🎁 ${name} invited you to their ${list} on GiftList!`
+    : `🎁 Join my ${list} on GiftList!`;
 
   return [
     opener,
@@ -52,12 +67,17 @@ export const ShareService = {
    * to (iOS reports dismissals; Android always reports "shared"), `false` if
    * they dismissed it or it failed.
    */
-  async shareList({ shareCode, listTitle, source }: ShareListOptions): Promise<boolean> {
-    const message = buildListShareMessage(shareCode, listTitle);
+  async shareList({ shareCode, listTitle, sharerName, source }: ShareListOptions): Promise<boolean> {
+    const message = buildListShareMessage(shareCode, listTitle, TESTER_INVITE_URL, sharerName);
     try {
       const result = await Share.share(
         { message, title: 'Join my gift list' },
-        { dialogTitle: 'Share your list', subject: 'Join my gift list on GiftList' },
+        {
+          dialogTitle: 'Share your list',
+          subject: sharerName
+            ? `${sharerName.trim()} invited you to a gift list on GiftList`
+            : 'Join my gift list on GiftList',
+        },
       );
       const shared = result.action === Share.sharedAction;
       posthog?.capture(shared ? 'list_shared_external' : 'list_share_dismissed', {

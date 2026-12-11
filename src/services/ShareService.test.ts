@@ -1,5 +1,5 @@
 import { Share } from 'react-native';
-import { ShareService, buildListShareMessage } from './ShareService';
+import { ShareService, buildListShareMessage, sharerNameFor } from './ShareService';
 import { TESTER_INVITE_URL } from '../constants/share';
 
 jest.mock('../config/posthog', () => ({ posthog: { capture: jest.fn() } }));
@@ -20,6 +20,11 @@ describe('buildListShareMessage', () => {
   it('leaves the title out when there is none', () => {
     const msg = buildListShareMessage('ABC1234', '  ');
     expect(msg.split('\n')[0]).toBe('🎁 Join my gift list on GiftList!');
+  });
+
+  it('names the person sharing when known', () => {
+    const msg = buildListShareMessage('ABC1234', 'Christmas', 'https://x.test', 'Sam');
+    expect(msg.split('\n')[0]).toBe('🎁 Sam invited you to their gift list "Christmas" on GiftList!');
   });
 
   it('uses the configured tester link by default', () => {
@@ -62,5 +67,14 @@ describe('ShareService.shareList', () => {
     jest.spyOn(Share, 'share').mockRejectedValue(new Error('boom'));
     await expect(ShareService.shareList({ shareCode: 'X', source: 'list_edit' })).resolves.toBe(false);
     expect(CrashLogger.error).toHaveBeenCalled();
+  });
+});
+
+describe('sharerNameFor', () => {
+  it('prefers the first name, then the username', () => {
+    expect(sharerNameFor({ givenName: 'Sam', displayName: 'sammy' })).toBe('Sam');
+    expect(sharerNameFor({ givenName: ' ', displayName: 'sammy' })).toBe('sammy');
+    expect(sharerNameFor({ givenName: '', displayName: '' })).toBeUndefined();
+    expect(sharerNameFor(null)).toBeUndefined();
   });
 });

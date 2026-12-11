@@ -11,6 +11,7 @@ import { AppStackParamList } from '../navigation/AppNavigator';
 import { Button } from '../components/common/Button';
 import { CreateListModal } from '../components/modals/CreateList';
 import { ShareCodeModal } from '../components/modals/ShareCodeModal';
+import { sharerNameFor } from '../services/ShareService';
 import { JoinListModal } from '../components/modals/JoinListModal';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { GiftListRow } from '../components/lists/GiftListRow';
@@ -233,6 +234,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
         visible={shareCodeModalVisible}
         shareCode={pendingShareCode}
         listTitle={pendingShareTitle}
+        sharerName={sharerNameFor(user)}
         onClose={() => setShareCodeModalVisible(false)}
       />
 

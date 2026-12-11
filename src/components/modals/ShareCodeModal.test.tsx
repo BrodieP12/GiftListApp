@@ -11,7 +11,7 @@ it('shares the code and list title from the Share button', () => {
   let tree!: renderer.ReactTestRenderer;
   act(() => {
     tree = renderer.create(
-      <ShareCodeModal visible shareCode="ABC1234" listTitle="Christmas" onClose={jest.fn()} />,
+      <ShareCodeModal visible shareCode="ABC1234" listTitle="Christmas" sharerName="Sam" onClose={jest.fn()} />,
     );
   });
 
@@ -23,6 +23,7 @@ it('shares the code and list title from the Share button', () => {
   expect(ShareService.shareList).toHaveBeenCalledWith({
     shareCode: 'ABC1234',
     listTitle: 'Christmas',
+    sharerName: 'Sam',
     source: 'list_created',
   });
   act(() => tree.unmount());

@@ -32,6 +32,8 @@ interface ShareCodeModalProps {
   shareCode: string;
   /** The new list's title, used in the shared message when given. */
   listTitle?: string;
+  /** The sharer's name, shown as "<name> invited you…" in the message. */
+  sharerName?: string;
   onClose: () => void;
 }
 
@@ -44,6 +46,7 @@ export const ShareCodeModal = ({
   visible,
   shareCode,
   listTitle,
+  sharerName,
   onClose,
 }: ShareCodeModalProps) => {
   const { colors } = useAppTheme();
@@ -58,7 +61,7 @@ export const ShareCodeModal = ({
 
   // Opens the system share sheet with the code and the tester invite link.
   const handleShare = () => {
-    ShareService.shareList({ shareCode, listTitle, source: 'list_created' });
+    ShareService.shareList({ shareCode, listTitle, sharerName, source: 'list_created' });
   };
 
   return (
