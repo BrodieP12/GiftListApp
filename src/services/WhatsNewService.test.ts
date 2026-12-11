@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { RELEASE_NOTES, ReleaseNote } from '../constants/releaseNotes';
-import { WhatsNewService, noteToShowOnLaunch } from './WhatsNewService';
+import { RELEASE_NOTES, ReleaseNote, noteKey } from '../constants/releaseNotes';
+import { WhatsNewService, notesToShowOnLaunch, latestKeyFor } from './WhatsNewService';
 
 const appJson = require('../../app.json');
 
@@ -16,21 +16,48 @@ const compareVersions = (a: string, b: string) => {
   return 0;
 };
 
-describe('noteToShowOnLaunch', () => {
+const titles = (shown: ReleaseNote[]) => shown.map((note) => note.title);
+
+describe('notesToShowOnLaunch', () => {
   it('shows the installed version once after an update', () => {
-    expect(noteToShowOnLaunch('1.0.15', '1.0.14', notes)?.title).toBe('New');
+    expect(titles(notesToShowOnLaunch('1.0.15', '1.0.14', notes))).toEqual(['New']);
   });
 
   it('shows it to someone upgrading from a version that never stored a seen version', () => {
-    expect(noteToShowOnLaunch('1.0.15', null, notes)?.title).toBe('New');
+    expect(titles(notesToShowOnLaunch('1.0.15', null, notes))).toEqual(['New']);
   });
 
   it('does not show again once seen', () => {
-    expect(noteToShowOnLaunch('1.0.15', '1.0.15', notes)).toBeNull();
+    expect(notesToShowOnLaunch('1.0.15', '1.0.15', notes)).toEqual([]);
   });
 
   it('shows nothing for a version without notes', () => {
-    expect(noteToShowOnLaunch('1.0.16', '1.0.15', notes)).toBeNull();
+    expect(notesToShowOnLaunch('1.0.16', '1.0.15', notes)).toEqual([]);
+  });
+
+  describe('with an over-the-air update entry', () => {
+    const withUpdate: ReleaseNote[] = [
+      { version: '1.0.15', update: 1, date: '2026-12-10', title: 'OTA', highlights: ['c'] },
+      ...notes,
+    ];
+
+    it('shows only the new entry to someone who saw the version already', () => {
+      expect(titles(notesToShowOnLaunch('1.0.15', '1.0.15', withUpdate))).toEqual(['OTA']);
+    });
+
+    it('shows every entry for the version to someone arriving from an older one', () => {
+      expect(titles(notesToShowOnLaunch('1.0.15', '1.0.14', withUpdate))).toEqual(['OTA', 'New']);
+    });
+
+    it('shows nothing once the update entry was seen', () => {
+      expect(notesToShowOnLaunch('1.0.15', '1.0.15#1', withUpdate)).toEqual([]);
+    });
+
+    it('marks the newest entry as seen', () => {
+      expect(latestKeyFor('1.0.15', withUpdate)).toBe('1.0.15#1');
+      expect(latestKeyFor('1.0.14', withUpdate)).toBe('1.0.14');
+      expect(latestKeyFor('9.9.9', withUpdate)).toBe('9.9.9');
+    });
   });
 });
 
@@ -49,14 +76,18 @@ describe('RELEASE_NOTES', () => {
     expect(RELEASE_NOTES.some((note) => note.version === appJson.expo.version)).toBe(true);
   });
 
-  it('is newest first with unique versions, real dates and at least one highlight each', () => {
+  it('is newest first with unique entries, real dates and at least one highlight each', () => {
+    expect(new Set(RELEASE_NOTES.map(noteKey)).size).toBe(RELEASE_NOTES.length);
     RELEASE_NOTES.forEach((note, i) => {
       expect(note.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(Number.isNaN(new Date(note.date).getTime())).toBe(false);
       expect(note.highlights.length).toBeGreaterThan(0);
       if (i > 0) {
         const prev = RELEASE_NOTES[i - 1];
-        expect(compareVersions(prev.version, note.version)).toBeGreaterThan(0);
+        const byVersion = compareVersions(prev.version, note.version);
+        // Same version: the over-the-air update entry comes first, numbered up from 1.
+        if (byVersion === 0) expect((prev.update ?? 0) - (note.update ?? 0)).toBe(1);
+        else expect(byVersion).toBeGreaterThan(0);
         expect(prev.date >= note.date).toBe(true);
       }
     });

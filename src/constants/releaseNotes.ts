@@ -5,16 +5,38 @@
  * in app.json for that build. Users who open that version for the first time
  * see its entry once; the full list is always available by tapping the version
  * number on the Profile tab. Write for users, not developers.
+ *
+ * An over-the-air update keeps the same `version`, so to announce one add
+ * another entry at the top with that version and the next `update` number
+ * (1, 2, …). Users who already saw the version's earlier entries are shown
+ * only the new one.
  */
 export interface ReleaseNote {
   version: string;
+  /** Set on entries for over-the-air updates to an existing version: 1, 2, … */
+  update?: number;
   /** Release date, YYYY-MM-DD. */
   date: string;
   title: string;
   highlights: string[];
 }
 
+/** Identifies a note: its version, plus "#<update>" for an over-the-air update's entry. */
+export function noteKey(note: ReleaseNote): string {
+  return note.update ? `${note.version}#${note.update}` : note.version;
+}
+
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '1.0.18',
+    update: 1,
+    date: '2026-12-11',
+    title: 'Share your lists anywhere',
+    highlights: [
+      'Tap Share next to a list’s code to send it by text, WhatsApp, email or any other app. The message tells your friends how to join, with your name on the invite.',
+      'Friends who don’t have GiftList yet get a link to join the testers and install it.',
+    ],
+  },
   {
     version: '1.0.18',
     date: '2026-12-11',

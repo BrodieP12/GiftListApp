@@ -10,7 +10,7 @@ import { Modal, View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'rea
 import { FontAwesome5 } from '@expo/vector-icons';
 import { Button } from './Button';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
-import { ReleaseNote } from '../../constants/releaseNotes';
+import { ReleaseNote, noteKey } from '../../constants/releaseNotes';
 
 interface WhatsNewModalProps {
   visible: boolean;
@@ -51,7 +51,7 @@ export const WhatsNewModal = ({ visible, notes, onClose, onShowAll }: WhatsNewMo
           >
             {notes.map((note, index) => (
               <View
-                key={note.version}
+                key={noteKey(note)}
                 style={[styles.release, index > 0 && styles.releaseDivider]}
                 accessible
               >

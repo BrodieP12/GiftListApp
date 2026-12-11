@@ -27,7 +27,7 @@ import {
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { CrashLogger } from '../services/LoggingService';
 import { UpdateService } from '../services/UpdateService';
-import { WhatsNewService } from '../services/WhatsNewService';
+import { WhatsNewService, latestKeyFor } from '../services/WhatsNewService';
 
 /**
  * CreateProfile
@@ -271,7 +271,7 @@ export const CreateProfile = ({ navigation }: any) => {
 
       await UserService.createUserProfile(newUser);
       // New accounts start on the current version: no "What's new" for them.
-      await WhatsNewService.markSeen(UpdateService.getCurrentVersion());
+      await WhatsNewService.markSeen(latestKeyFor(UpdateService.getCurrentVersion()));
       Alert.alert('Success', 'Account created successfully!');
     } catch (error: any) {
       CrashLogger.error(error);
