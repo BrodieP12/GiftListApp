@@ -16,6 +16,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '1.0.18',
+    date: '2026-12-11',
+    title: 'Reset your password',
+    highlights: [
+      'Forgot your password? Tap “Forgot password?” on the sign-in screen and we’ll email you a link. It opens GiftList so you can choose a new password and get straight back to your lists.',
+      'Getting ready for notifications that reach you even when GiftList is closed.',
+    ],
+  },
+  {
     version: '1.0.17',
     date: '2026-12-10',
     title: 'Seasonal themes',

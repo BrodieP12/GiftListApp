@@ -3,7 +3,7 @@
     "name": "GiftListApp",
     "slug": "giftlistapp",
     "scheme": "giftlistapp",
-    "version": "1.0.17",
+    "version": "1.0.18",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "com.brodiepasker.giftlistapp",
-      "versionCode": 18,
+      "versionCode": 19,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
