@@ -271,6 +271,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (!recoveringRef.current) return;
     // Local sign-out needs no network, so the recovery session can't be left
     // behind on the device. The SIGNED_OUT event also clears the flag.
+    // Like logout, first stop pushes to this phone for an account that was
+    // already signed in here.
+    await PushNotificationService.unregister();
     try {
       await supabase.auth.signOut({ scope: 'local' });
     } catch (error) {

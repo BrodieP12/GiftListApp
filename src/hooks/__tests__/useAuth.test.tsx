@@ -21,6 +21,9 @@ jest.mock('../../api/supabase', () => ({
   },
 }));
 jest.mock('../../config/posthog', () => ({ posthog: null }));
+jest.mock('../../services/PushNotificationService', () => ({
+  PushNotificationService: { unregister: jest.fn().mockResolvedValue(undefined) },
+}));
 jest.mock('../../services/LoggingService', () => ({ CrashLogger: { error: jest.fn() } }));
 jest.mock('../../services/UserService', () => ({
   UserService: {
@@ -32,6 +35,7 @@ jest.mock('../../services/UserService', () => ({
 
 import { supabase } from '../../api/supabase';
 import { UserService } from '../../services/UserService';
+import { PushNotificationService } from '../../services/PushNotificationService';
 
 const auth = supabase.auth as unknown as Record<string, jest.Mock>;
 const recoverySession = { user: { id: 'uid-1', email: 'jane@example.com' } };
@@ -123,6 +127,7 @@ describe('AuthProvider password recovery', () => {
     await act(async () => {
       await get().cancelPasswordRecovery();
     });
+    expect(PushNotificationService.unregister).toHaveBeenCalled();
     expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
     expect(get().isRecoveringPassword).toBe(false);
     expect(get().session).toBeNull();
