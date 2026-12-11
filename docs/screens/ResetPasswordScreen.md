@@ -1,34 +1,27 @@
-# `src/screens/ResetPasswordScreen.tsx`
+# `src/screens/ResetPasswordScreen.tsx` ("Forgot password")
 
 ## 1. Overview & Role
-Lets a signed-out user reset a forgotten password. Reached from `LoginScreen`'s "Forgot password?" link (route `ResetPassword`, optional `{ email }` param that pre-fills the form).
-
-The flow uses a **code** typed into the app, not a link, because the app has no deep-link handling. The Supabase "Reset Password" email template must therefore include `{{ .Token }}`. The template is kept in `supabase/templates/recovery.html` and has to be pasted into the dashboard (Authentication → Emails → Reset Password) by hand.
+Starts a forgotten-password reset. Reached from `LoginScreen`'s "Forgot password?" link (route `ResetPassword`, optional `{ email }` param that pre-fills the form). The new password itself is chosen on `SetNewPasswordScreen`.
 
 ## 2. Flow
-1. **Request step**: the user enters their email. `AuthService.sendPasswordReset` asks Supabase to email a code. The next step says "If an account exists for …" because Supabase doesn't reveal whether the account exists.
-2. **Reset step**: the user enters the code, a new password and a confirmation.
-   - `newPasswordError` checks the passwords first (at least 6 characters, matching), so a typo never uses up the single-use code.
-   - `useAuth().verifyRecoveryCode(email, code)` checks the code and starts a recovery session. `RootNavigator` keeps this screen showing.
-   - `useAuth().setNewPassword(password)` saves the password and loads the profile. `RootNavigator` then swaps to the app tabs; the screen doesn't navigate itself.
-3. If the code was accepted but saving failed (e.g. the new password matches the old one), the code field is hidden and the user only retries the password.
-4. "Resend code" is disabled for 60 seconds after each send (Supabase's per-email limit). "Use a different email" returns to step 1.
+1. **Request step**: the user enters their email. `AuthService.sendPasswordReset` asks Supabase to email a reset link that comes back to `giftlistapp://reset-password`.
+2. **Sent step**: "Check your email". The text says "If an account exists for …" because Supabase doesn't reveal whether the account exists.
+3. Tapping the link on the phone opens the app. `useAuth` handles the link and `RootNavigator` switches to `SetNewPasswordScreen`. This works whether the app was closed or already open.
+4. **Fallback code**: someone reading the email on a computer taps "Reading the email on another device? Enter its code" and types the code from the email. `useAuth().verifyRecoveryCode` then leads to the same `SetNewPasswordScreen`.
+5. "Resend email" is disabled for 60 seconds after each send (Supabase's per-email limit). "Use a different email" returns to step 1.
 
-## 3. Leaving mid-flow
-A `beforeRemove` listener calls `cancelPasswordRecovery()` if the user backs out after the code was accepted but before the password was saved, so a half-finished recovery session is not left signed in.
+## 3. Setup outside the app (Supabase dashboard)
+- Authentication → URL Configuration → Redirect URLs: add `giftlistapp://reset-password`.
+- Authentication → Emails → Reset Password: paste `supabase/templates/recovery.html` (link button plus fallback code).
+- The `giftlistapp` scheme is registered in `app.json`. It's native config, so it takes a new app build, not an over-the-air update.
 
-## 4. Exports
-- `ResetPasswordScreen`: the screen component.
-- `newPasswordError(password, confirm)`: returns an error message or `null`. Tested in `ResetPasswordScreen.test.ts`.
-- `MIN_PASSWORD_LENGTH`: 6, matching Supabase Auth and `CreateProfile`.
-
-## 5. Data Flow Diagram
+## 4. Data Flow Diagram
 ```mermaid
 graph TD
     L[LoginScreen: Forgot password?] --> A[Request step]
-    A -->|AuthService.sendPasswordReset| E[Email with code]
-    E --> B[Reset step: code + new password]
-    B -->|useAuth.verifyRecoveryCode| R[Recovery session, still on auth stack]
-    R -->|useAuth.setNewPassword| S[Signed in: AppTabs]
-    R -->|back out| C[useAuth.cancelPasswordRecovery: signed out]
+    A -->|AuthService.sendPasswordReset| E[Email with link + code]
+    E -->|tap link on phone| O[App opens: useAuth handles giftlistapp://reset-password]
+    E -->|type code| C[useAuth.verifyRecoveryCode]
+    O --> S[SetNewPasswordScreen]
+    C --> S
 ```

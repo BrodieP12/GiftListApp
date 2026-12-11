@@ -3,7 +3,8 @@
  *
  * Defines the entire app's navigation structure and is the single place
  * that auth-gates routes: {@link RootNavigator} renders either the
- * unauthenticated {@link AuthNavigator} (Login / CreateProfile / ResetPassword) or the
+ * unauthenticated {@link AuthNavigator} (Login / CreateProfile / ResetPassword),
+ * the {@link RecoveryNavigator} (SetNewPassword) during a password reset, or the
  * authenticated {@link AppTabs} bottom-tab navigator, based on `useAuth()`'s
  * `user` state, showing a loading spinner while that state is being
  * resolved. There is no per-screen auth check elsewhere — being inside
@@ -33,6 +34,7 @@ import { navigationIntegration } from '../services/sentry';
 import { LoginScreen } from '../screens/LoginScreen';
 import { CreateProfile } from '../screens/CreateProfile';
 import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
+import { SetNewPasswordScreen } from '../screens/SetNewPasswordScreen';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import { ListDetailScreen } from '../screens/ListDetailScreen';
 import { AddItemScreen } from '../screens/AddItemScreen';
@@ -51,6 +53,11 @@ export type AuthStackParamList = {
   CreateProfile: undefined;
   /** `email` pre-fills the form with whatever was typed on Login. */
   ResetPassword: { email?: string } | undefined;
+};
+
+/** The single screen shown while a password reset is in progress. */
+export type RecoveryStackParamList = {
+  SetNewPassword: undefined;
 };
 
 /** Screens available once the user is signed in, with their route params.
@@ -81,6 +88,7 @@ export type TabParamList = {
 
 const AuthStack = createStackNavigator<AuthStackParamList>();
 const AppStack = createStackNavigator<AppStackParamList>();
+const RecoveryStack = createStackNavigator<RecoveryStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
 /** Stack shown to signed-out users: Login, CreateProfile for new sign-ups
@@ -102,6 +110,22 @@ const AuthNavigator = () => {
         options={{ headerShown: true, title: 'Reset Password' }}
       />
     </AuthStack.Navigator>
+  );
+};
+
+/** Shown while `useAuth().isRecoveringPassword` is true: the user opened a
+ * password-reset link (or entered its code) and must choose a new password
+ * before being signed in. Back/cancel is handled by the screen itself. */
+const RecoveryNavigator = () => {
+  const headerOptions = useThemedHeaderOptions();
+  return (
+    <RecoveryStack.Navigator screenOptions={headerOptions}>
+      <RecoveryStack.Screen
+        name="SetNewPassword"
+        component={SetNewPasswordScreen}
+        options={{ title: 'Reset Password', headerLeft: () => null }}
+      />
+    </RecoveryStack.Navigator>
   );
 };
 
@@ -265,8 +289,8 @@ export const RootNavigator = () => {
   const navigation = (
     <NotificationProvider navigationRef={navigationRef}>
       {/* During password recovery Supabase holds a session, but the user
-          stays on ResetPasswordScreen until the new password is saved. */}
-      {user && !isRecoveringPassword ? <AppTabs /> : <AuthNavigator />}
+          isn't signed in until the new password is saved. */}
+      {isRecoveringPassword ? <RecoveryNavigator /> : user ? <AppTabs /> : <AuthNavigator />}
     </NotificationProvider>
   );
 

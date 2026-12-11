@@ -43,14 +43,19 @@ No specific interfaces are defined here, but the functions return basic primitiv
 
 ### `sendPasswordReset(email)`
 - **Signature**: `async sendPasswordReset(email: string): Promise<void>`
-- **Purpose**: Emails a one-time password-reset **code** (step 1 of `ResetPasswordScreen`).
-- **Step-by-Step Logic**: Cleans the email string and calls `supabase.auth.resetPasswordForEmail`. Errors go through `mapAuthError` (e.g. the once-a-minute resend limit).
-- **Important**: The app has no deep-link handling, so the reset email must contain the code. The Supabase "Reset Password" email template has to include `{{ .Token }}`; the template to paste into the dashboard (Authentication → Emails → Reset Password) is `supabase/templates/recovery.html`. It is not deployed by CI.
+- **Purpose**: Emails a password-reset **link** that opens the app (`ResetPasswordScreen`).
+- **Step-by-Step Logic**: Cleans the email string and calls `supabase.auth.resetPasswordForEmail` with `redirectTo: PASSWORD_RESET_REDIRECT_URL` (`giftlistapp://reset-password`). Errors go through `mapAuthError` (e.g. the once-a-minute resend limit).
+- **Important (Supabase dashboard, not deployed by CI)**:
+  - `giftlistapp://reset-password` must be in Authentication → URL Configuration → Redirect URLs. Otherwise Supabase sends the user to the Site URL instead of the app.
+  - The email template in `supabase/templates/recovery.html` (button link plus a fallback code) goes in Authentication → Emails → Reset Password. Supabase's default template has the link but no code.
 - **Note**: Supabase reports success whether or not the email has an account, so the UI never says the account exists.
+
+### `startRecoveryFromLink(accessToken, refreshToken)`
+- **Purpose**: Starts the recovery session from the tokens in an opened reset link (`supabase.auth.setSession`). `useAuth` calls it when the app is opened by the link.
 
 ### `verifyPasswordResetCode(email, code)`
 - **Signature**: `async verifyPasswordResetCode(email: string, code: string): Promise<void>`
-- **Purpose**: Checks the emailed code with `supabase.auth.verifyOtp({ type: 'recovery' })`. On success Supabase starts a recovery session and emits `PASSWORD_RECOVERY`.
+- **Purpose**: Fallback for reading the email on another device. Checks the emailed code with `supabase.auth.verifyOtp({ type: 'recovery' })`. On success Supabase starts a recovery session and emits `PASSWORD_RECOVERY`.
 - **Usage**: Call it through `useAuth().verifyRecoveryCode`, which stops the recovery session counting as a normal sign-in.
 
 ### `updatePassword(password)`

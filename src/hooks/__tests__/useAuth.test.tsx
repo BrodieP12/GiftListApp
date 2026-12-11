@@ -1,10 +1,13 @@
 import React from 'react';
 import { create, act } from 'react-test-renderer';
+import { Alert, Linking } from 'react-native';
 import { AuthProvider, useAuth } from '../useAuth';
 
 type Listener = (event: string, session: any) => void;
 let listener: Listener;
 let currentSession: any = null;
+let urlListener: ((event: { url: string }) => void) | undefined;
+let initialUrl: string | null = null;
 
 jest.mock('../../api/supabase', () => ({
   supabase: {
@@ -13,6 +16,7 @@ jest.mock('../../api/supabase', () => ({
       onAuthStateChange: jest.fn(),
       verifyOtp: jest.fn(),
       updateUser: jest.fn(),
+      setSession: jest.fn(),
       signOut: jest.fn(),
     },
   },
@@ -50,6 +54,20 @@ describe('AuthProvider password recovery', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     currentSession = null;
+    initialUrl = null;
+    urlListener = undefined;
+    jest.spyOn(Linking, 'getInitialURL').mockImplementation(async () => initialUrl);
+    jest.spyOn(Linking, 'addEventListener').mockImplementation(((_type: string, cb: any) => {
+      urlListener = cb;
+      return { remove: jest.fn() };
+    }) as any);
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    // Mirrors auth-js: setSession saves the session, then emits SIGNED_IN.
+    auth.setSession.mockImplementation(async () => {
+      currentSession = recoverySession;
+      listener('SIGNED_IN', recoverySession);
+      return { error: null };
+    });
     auth.getSession.mockImplementation(async () => ({ data: { session: currentSession } }));
     auth.onAuthStateChange.mockImplementation((cb: Listener) => {
       listener = cb;
@@ -134,5 +152,52 @@ describe('AuthProvider password recovery', () => {
     expect(get().isRecoveringPassword).toBe(false);
     expect(get().session).toBeNull();
     expect(UserService.getUserProfile).not.toHaveBeenCalled();
+  });
+
+  const resetLink =
+    'giftlistapp://reset-password#access_token=acc&expires_in=3600&refresh_token=ref&token_type=bearer&type=recovery';
+
+  test('opening the reset link at launch asks for a new password before signing in', async () => {
+    initialUrl = resetLink;
+    const get = await renderProvider();
+
+    expect(auth.setSession).toHaveBeenCalledWith({ access_token: 'acc', refresh_token: 'ref' });
+    expect(get().isRecoveringPassword).toBe(true);
+    expect(get().user).toBeNull();
+    expect(get().loading).toBe(false);
+    expect(UserService.getUserProfile).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await get().setNewPassword('new-secret');
+    });
+    expect(get().isRecoveringPassword).toBe(false);
+    expect(get().user).toEqual(profile);
+  });
+
+  test('opening the reset link while the app is running starts recovery once', async () => {
+    const get = await renderProvider();
+    await act(async () => {
+      urlListener!({ url: resetLink });
+      urlListener!({ url: resetLink });
+    });
+    expect(auth.setSession).toHaveBeenCalledTimes(1);
+    expect(get().isRecoveringPassword).toBe(true);
+  });
+
+  test('an expired reset link explains itself and does not start recovery', async () => {
+    initialUrl =
+      'giftlistapp://reset-password#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired';
+    const get = await renderProvider();
+    expect(Alert.alert).toHaveBeenCalledWith('Reset Link Not Valid', expect.stringMatching(/expired/));
+    expect(auth.setSession).not.toHaveBeenCalled();
+    expect(get().isRecoveringPassword).toBe(false);
+  });
+
+  test('other links are ignored', async () => {
+    initialUrl = 'giftlistapp://something-else';
+    const get = await renderProvider();
+    expect(auth.setSession).not.toHaveBeenCalled();
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(get().isRecoveringPassword).toBe(false);
   });
 });

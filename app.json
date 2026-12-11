@@ -2,6 +2,7 @@
   "expo": {
     "name": "GiftListApp",
     "slug": "giftlistapp",
+    "scheme": "giftlistapp",
     "version": "1.0.17",
     "runtimeVersion": {
       "policy": "appVersion"

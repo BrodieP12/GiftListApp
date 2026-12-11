@@ -1,5 +1,6 @@
 import { supabase } from '../api/supabase';
 import { CrashLogger } from './LoggingService';
+import { PASSWORD_RESET_REDIRECT_URL } from './PasswordResetLink';
 
 /**
  * Wraps Supabase Auth calls for email/password authentication and maps its
@@ -65,25 +66,38 @@ export const AuthService = {
   },
 
   /**
-   * Emails a one-time password-reset code to `email` (step 1 of the reset
-   * flow on ResetPasswordScreen).
-   *
-   * The app has no deep-link handling, so the flow is code-based rather than
-   * link-based: the Supabase "Reset Password" email template must include
-   * `{{ .Token }}` (see supabase/templates/recovery.html).
+   * Emails a password-reset link to `email` (ResetPasswordScreen). Tapping
+   * the link opens the app at `PASSWORD_RESET_REDIRECT_URL`, which `useAuth`
+   * turns into a recovery session (see PasswordResetLink.ts). The email also
+   * carries a code for people reading it on another device
+   * (supabase/templates/recovery.html).
    *
    * Supabase reports success whether or not an account exists for the
    * email, so callers must not tell the user that the account exists.
    */
   async sendPasswordReset(email: string): Promise<void> {
     const { error } = await supabase.auth.resetPasswordForEmail(
-      email.trim().toLowerCase()
+      email.trim().toLowerCase(),
+      { redirectTo: PASSWORD_RESET_REDIRECT_URL }
     );
     if (error) throw new Error(mapAuthError(error.message));
   },
 
   /**
-   * Checks the code from the reset email (step 2). On success Supabase
+   * Starts a recovery session from the tokens in an opened reset link.
+   * Call this through `useAuth`, which handles opened links itself.
+   */
+  async startRecoveryFromLink(accessToken: string, refreshToken: string): Promise<void> {
+    const { error } = await supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
+    if (error) throw new Error(mapAuthError(error.message));
+  },
+
+  /**
+   * Checks the code from the reset email (the fallback for people reading
+   * the email on another device). On success Supabase
    * starts a short-lived recovery session for the account and emits
    * `PASSWORD_RECOVERY`, which lets `updatePassword` set the new password.
    * Call this through `useAuth().verifyRecoveryCode`, not directly, so the

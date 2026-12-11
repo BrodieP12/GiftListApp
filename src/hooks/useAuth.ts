@@ -1,10 +1,12 @@
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import { Alert, Linking } from 'react-native';
 import { Session } from '@supabase/supabase-js';
 import { supabase } from '../api/supabase';
 import { User } from '../types/models';
 import { NotificationPreferences } from '../types/notifications';
 import { UserService, createDefaultUser } from '../services/UserService';
 import { AuthService } from '../services/AuthService';
+import { parseResetLink } from '../services/PasswordResetLink';
 import { CrashLogger } from '../services/LoggingService';
 import * as Sentry from '@sentry/react-native';
 import { posthog } from '../config/posthog';
@@ -33,12 +35,12 @@ import { posthog } from '../config/posthog';
  *   local `user`/`session` state happens as a side effect of the
  *   `onAuthStateChange` listener firing afterwards (see below), not
  *   directly inside `logout`.
- * - Owns password recovery (forgot password). Verifying a reset code gives
- *   Supabase a real session, but the user hasn't chosen a new password yet,
- *   so while `isRecoveringPassword` is true the profile is not loaded and
- *   `RootNavigator` keeps showing the signed-out stack (ResetPasswordScreen).
- *   `setNewPassword` ends recovery and signs the user in;
- *   `cancelPasswordRecovery` ends it and signs out.
+ * - Owns password recovery (forgot password). Opening the reset email's
+ *   link (handled here via `Linking`) or entering its code gives Supabase a
+ *   real session, but the user hasn't chosen a new password yet. While
+ *   recovering, the profile is not loaded and `RootNavigator` shows only
+ *   SetNewPasswordScreen. `setNewPassword` ends recovery and signs the user
+ *   in; `cancelPasswordRecovery` ends it and signs out.
  */
 
 interface AuthContextType {
@@ -49,7 +51,7 @@ interface AuthContextType {
   updateUserPreferences: (retailers: string[]) => void;
   updateNotificationPreferences: (preferences: NotificationPreferences) => void;
   updateUsername: (username: string) => void;
-  /** True between a verified reset code and the new password being saved. */
+  /** True from an accepted reset link or code until the new password is saved. */
   isRecoveringPassword: boolean;
   /** Checks a reset code and starts a recovery session. Throws on a bad code. */
   verifyRecoveryCode: (email: string, code: string) => Promise<void>;
@@ -99,13 +101,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const identifiedUserId = useRef<string | null>(null);
   const hasResolvedAuthState = useRef(false);
   const [isRecoveringPassword, setIsRecoveringPassword] = useState(false);
-  // Read inside the auth listener, which is registered once on mount and
-  // would otherwise see a stale `isRecoveringPassword`.
+  // Tells the auth listener (registered once on mount, so it can't read
+  // state) not to treat a session as a sign-in. Set *before* a recovery
+  // session is created, because Supabase emits its auth event from inside
+  // that call; `isRecoveringPassword` is set only once it has succeeded, so
+  // a rejected code doesn't flash the new-password screen.
   const recoveringRef = useRef(false);
+  const handledLinks = useRef(new Set<string>());
 
   const setRecovering = (value: boolean) => {
     recoveringRef.current = value;
     setIsRecoveringPassword(value);
+  };
+
+  /** Runs `start` (which creates a recovery session) as a recovery. */
+  const beginRecovery = async (start: () => Promise<void>) => {
+    recoveringRef.current = true;
+    try {
+      await start();
+    } catch (error) {
+      recoveringRef.current = false;
+      throw error;
+    }
+    setRecovering(true);
   };
 
   useEffect(() => {
@@ -147,7 +165,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       syncPostHogIdentity(session);
       setSession(session);
-      if (session) loadProfile(session.user.id, session.user.email ?? '');
+      if (session && !recoveringRef.current) loadProfile(session.user.id, session.user.email ?? '');
       else setLoading(false);
     });
 
@@ -174,10 +192,37 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     });
 
+    // Password-reset links open the app (cold start or while running).
+    const handleUrl = (url: string | null) => {
+      if (!url || handledLinks.current.has(url)) return;
+      const link = parseResetLink(url);
+      if (!link) return;
+      handledLinks.current.add(url);
+      if (link.kind === 'error') {
+        Alert.alert('Reset Link Not Valid', link.message);
+        return;
+      }
+      beginRecovery(() => AuthService.startRecoveryFromLink(link.accessToken, link.refreshToken))
+        .catch((error) => {
+          CrashLogger.error(error, 'AuthProvider.handleResetLink');
+          Alert.alert(
+            'Reset Link Not Valid',
+            'This reset link could not be used. Request a new one from the login screen.',
+          );
+        });
+    };
+    Linking.getInitialURL()
+      .then(handleUrl)
+      .catch((error) => CrashLogger.error(error, 'AuthProvider.getInitialURL'));
+    const linkSubscription = Linking.addEventListener('url', ({ url }) => handleUrl(url));
+
     // Cleanup: unsubscribe the auth listener on unmount so we don't leak
     // it (and don't set state on an unmounted provider) if the provider
     // is ever torn down and re-created.
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      linkSubscription.remove();
+    };
   }, []);
 
   /**
@@ -215,17 +260,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await supabase.auth.signOut();
   };
 
-  const verifyRecoveryCode = async (email: string, code: string) => {
-    // Set before verifying: Supabase emits PASSWORD_RECOVERY from inside
-    // verifyOtp, and the listener must already know not to sign the user in.
-    setRecovering(true);
-    try {
-      await AuthService.verifyPasswordResetCode(email, code);
-    } catch (error) {
-      setRecovering(false);
-      throw error;
-    }
-  };
+  const verifyRecoveryCode = (email: string, code: string) =>
+    beginRecovery(() => AuthService.verifyPasswordResetCode(email, code));
 
   const setNewPassword = async (password: string) => {
     await AuthService.updatePassword(password);

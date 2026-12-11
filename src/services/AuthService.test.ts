@@ -8,6 +8,7 @@ jest.mock('../api/supabase', () => ({
       resetPasswordForEmail: jest.fn(),
       verifyOtp: jest.fn(),
       updateUser: jest.fn(),
+      setSession: jest.fn(),
     },
   },
 }));
@@ -22,7 +23,10 @@ describe('AuthService password reset', () => {
   test('sends the reset code to the normalized email', async () => {
     auth.resetPasswordForEmail.mockResolvedValue({ error: null });
     await AuthService.sendPasswordReset('  Jane@Example.COM ');
-    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('jane@example.com');
+    // The link in the email must come back into the app.
+    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('jane@example.com', {
+      redirectTo: 'giftlistapp://reset-password',
+    });
   });
 
   test('explains the resend rate limit', async () => {
@@ -62,5 +66,11 @@ describe('AuthService password reset', () => {
     await expect(AuthService.updatePassword('same')).rejects.toThrow(
       'Your new password must be different from your old one.',
     );
+  });
+
+  test('starts a recovery session from the tokens in a reset link', async () => {
+    auth.setSession.mockResolvedValue({ error: null });
+    await AuthService.startRecoveryFromLink('access', 'refresh');
+    expect(auth.setSession).toHaveBeenCalledWith({ access_token: 'access', refresh_token: 'refresh' });
   });
 });
