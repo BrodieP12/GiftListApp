@@ -37,7 +37,12 @@ Two exported constant objects adhering to `ThemeColors` containing specific hex 
 ### `ThemeContextProps`
 - `isDark`: boolean representing if dark mode is active.
 - `colors`: The current active `ThemeColors` object.
-- `toggleTheme`: A manual override function.
+- `season`: the seasonal theme layered on now, or `null` (no season today, or the user turned seasonal themes off).
+- `currentSeason`: today's season whether or not seasonal themes are on (used by the Appearance screen).
+- `decor`: gradient, pattern and falling effect for the current theme.
+- `appearance`: the user's saved settings: `{ colorMode, seasonalThemes, themedAnimations }`.
+- `setColorMode('system' | 'light' | 'dark')`, `setSeasonalThemes(bool)`, `setThemedAnimations(bool)`: change and save one setting.
+- `toggleTheme`: switches to the opposite of what's showing (saved as `light` or `dark`).
 
 ## 4. Deep-Dive: Methods & Functions
 
@@ -100,7 +105,7 @@ All colors and decorations are in `src/theme/tokens.json`, read through
 
 ## Seasonal themes (`src/theme/seasons.ts`)
 
-There is no theme picker. A seasonal theme is layered on top of light/dark automatically by date:
+A seasonal theme is layered on top of light/dark automatically by date, unless the user has turned seasonal themes off (see *Appearance settings* below):
 
 | Season | Dates (inclusive) | Accent | Header gradient | Pattern | Falling effect |
 |---|---|---|---|---|---|
@@ -123,8 +128,31 @@ the regular theme's (normally none).
 |---|---|---|
 | `useThemedHeaderOptions` + `ThemeGradient` | Every stack header | Gradient behind the header; title, back button and status bar use `gradient.text` |
 | `ThemePattern` | Behind Dashboard, List Detail, Friends, Messages | Faint repeating SVG shapes; cards stay opaque on top |
-| `SeasonalEffect` | Over the whole app (mounted in `App.tsx`) | Snow/hearts/leaves drifting down. Never blocks touches. Hidden when Reduce Motion is on or the app is in the background |
+| `SeasonalEffect` | Over the whole app (mounted in `App.tsx`) | Snow/hearts/leaves drifting down. Never blocks touches. Hidden when the user turned off themed animations, Reduce Motion is on, or the app is in the background |
 
 All three use `react-native-svg` and React Native's built-in `Animated`
 (native driver), so changes ship over the air. Add `<ThemePattern />` as
 the first child of another screen's root view to give it the pattern.
+
+## Appearance settings (`src/theme/appearanceSettings.ts`)
+
+Profile → Settings → **Appearance** (`AppearanceSettingsScreen`) has three settings. Each
+applies at once and is saved on the phone in AsyncStorage under
+`@giftlist_appearance_settings`, so it isn't synced between phones and stays
+after signing out.
+
+| Setting | Values (default first) | Effect |
+|---|---|---|
+| `colorMode` | `system`, `light`, `dark` | `system` follows the phone's light/dark setting live; the others pin the app |
+| `seasonalThemes` | `true`, `false` | Off: `season` is `null`, so the regular colors and no decorations |
+| `themedAnimations` | `true`, `false` | Off: `SeasonalEffect` renders nothing |
+
+`colorMode` and `seasonalThemes` are independent: each season has light and
+dark variants, so any combination works. The phone's Reduce Motion setting
+(`useReduceMotion`) always hides the falling effect; while it's on, the
+Appearance screen greys out the animations switch, shows it as off and says
+"Reduced motion is on in your phone's settings." The user's saved choice is
+kept and applies again if Reduce Motion is turned off.
+
+Saved values are read with `normalizeAppearance`, so a missing or damaged
+value falls back to the defaults.
