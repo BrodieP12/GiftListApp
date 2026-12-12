@@ -24,7 +24,7 @@ export const AuthService = {
       email: email.trim().toLowerCase(),
       password,
     });
-    if (error) throw new Error(mapAuthError(error.message));
+    if (error) throw new Error(mapAuthError(error));
   },
 
   /**
@@ -42,7 +42,7 @@ export const AuthService = {
       email: email.trim().toLowerCase(),
       password,
     });
-    if (error) throw new Error(mapAuthError(error.message));
+    if (error) throw new Error(mapAuthError(error));
     if (!data.user) throw new Error('Sign up did not return a user.');
     // With email confirmation on, Supabase hides "already registered" and
     // returns a user with no identities instead of an error.
@@ -78,7 +78,7 @@ export const AuthService = {
       email.trim().toLowerCase(),
       { redirectTo: PASSWORD_RESET_REDIRECT_URL }
     );
-    if (error) throw new Error(mapAuthError(error.message));
+    if (error) throw new Error(mapAuthError(error, 'email'));
   },
 
   /**
@@ -90,7 +90,7 @@ export const AuthService = {
       access_token: accessToken,
       refresh_token: refreshToken,
     });
-    if (error) throw new Error(mapAuthError(error.message));
+    if (error) throw new Error(mapAuthError(error));
   },
 
   /**
@@ -99,22 +99,36 @@ export const AuthService = {
    */
   async updatePassword(password: string): Promise<void> {
     const { error } = await supabase.auth.updateUser({ password });
-    if (error) throw new Error(mapAuthError(error.message));
+    if (error) throw new Error(mapAuthError(error));
   },
 };
 
+/** The parts of a Supabase Auth error that `mapAuthError` reads. */
+interface AuthErrorLike {
+  message?: string;
+  status?: number;
+  code?: string;
+  name?: string;
+}
+
 /**
- * Translates raw Supabase Auth error messages into copy suitable for
- * display to end users. Unrecognized messages are passed through as-is so
- * new/unexpected Supabase errors are never silently swallowed.
+ * Translates raw Supabase Auth errors into copy suitable for display to end
+ * users. Unrecognized short messages are passed through as-is so new
+ * Supabase errors are never silently swallowed, but server failures and
+ * unreadable messages get a plain explanation instead: for a 5xx, supabase-js
+ * puts the whole HTTP response, headers and all, into `message`.
+ *
+ * `context` 'email' words server failures for actions that send an email.
  */
-function mapAuthError(message: string): string {
+export function mapAuthError(error: AuthErrorLike | string, context?: 'email'): string {
+  const { message = '', status, code, name } = typeof error === 'string' ? { message: error } : error;
+
   if (message.includes('Invalid login credentials')) return 'Invalid email or password.';
   if (message.includes('Email not confirmed')) return 'Please confirm your email before logging in.';
   if (message.includes('User already registered')) return 'An account with this email already exists.';
   if (message.includes('Password should be at least')) return 'Password must be at least 6 characters.';
   if (message.includes('Too many requests')) return 'Too many attempts. Try again later.';
-  if (/rate limit|only request this after/i.test(message)) {
+  if (/rate limit|only request this after/i.test(message) || code === 'over_email_send_rate_limit') {
     return 'Please wait a minute before requesting another email.';
   }
   if (message.includes('should be different from the old password')) {
@@ -123,5 +137,23 @@ function mapAuthError(message: string): string {
   if (/auth session missing/i.test(message)) {
     return 'Your reset session has expired. Request a new reset email.';
   }
+
+  // No response at all: offline, or the request never reached Supabase.
+  if (/network request failed|failed to fetch|load failed/i.test(message) || (name === 'AuthRetryableFetchError' && !status)) {
+    return "Couldn't connect. Check your internet connection and try again.";
+  }
+
+  const serverFailure = (status ?? 0) >= 500 || message.trimStart().startsWith('{') || message.length > 200;
+  if (serverFailure) {
+    // Logged without the message, which can hold the raw response headers.
+    CrashLogger.error(
+      new Error(`Supabase Auth server error (status ${status ?? 'unknown'}, code ${code ?? 'none'})`),
+      context === 'email' ? 'AuthService.sendEmail' : 'AuthService',
+    );
+    return context === 'email'
+      ? "We couldn't send the email right now. Please try again in a few minutes."
+      : 'Something went wrong on our end. Please try again in a few minutes.';
+  }
+
   return message;
 }

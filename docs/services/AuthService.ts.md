@@ -65,10 +65,15 @@ No specific interfaces are defined here, but the functions return basic primitiv
   2. Uses `.maybeSingle()` which returns 0 or 1 row without throwing an error if 0 are found.
   3. Returns `true` if `data !== null`.
 
-### `mapAuthError(message)` (Internal Helper)
-- **Signature**: `function mapAuthError(message: string): string`
-- **Purpose**: Translates confusing Supabase error strings into user-friendly messages.
-- **Step-by-Step Logic**: A series of `if` statements checking if the raw message includes specific keywords (like "Invalid login"). Returns friendly text.
+### `mapAuthError(error, context?)`
+- **Signature**: `export function mapAuthError(error: { message?, status?, code?, name? } | string, context?: 'email'): string`
+- **Purpose**: Translates Supabase Auth errors into user-friendly messages.
+- **Step-by-Step Logic**:
+  1. Known messages (wrong password, rate limits, reused password, expired reset session…) get their own copy.
+  2. No connection (`Network request failed`, or a retryable fetch error with no status): "Couldn't connect. Check your internet connection and try again."
+  3. Server failures, meaning status 500 or higher, a message that is raw JSON, or a message over 200 characters: a plain "try again in a few minutes" message. With `context: 'email'` (used by `sendPasswordReset`) it says the email couldn't be sent. These are reported to `CrashLogger` with only the status and code. For a 5xx, supabase-js puts the whole HTTP response, headers and cookies included, in `message`, so it is never shown or logged.
+  4. Anything else short is passed through unchanged.
+- **Seen in practice**: when the custom SMTP provider rejects a reset email, `/auth/v1/recover` returns 500 `unexpected_failure`. The actual reason (e.g. an unverified sending domain) is only in the Supabase Auth logs.
 
 ## 5. Code Examples
 ```typescript
