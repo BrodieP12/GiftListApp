@@ -1,4 +1,5 @@
-import { AuthService } from './AuthService';
+import { AuthService, mapAuthError } from './AuthService';
+import { CrashLogger } from './LoggingService';
 
 jest.mock('./LoggingService', () => ({ CrashLogger: { error: jest.fn() } }));
 
@@ -54,5 +55,64 @@ describe('AuthService password reset', () => {
     auth.setSession.mockResolvedValue({ error: null });
     await AuthService.startRecoveryFromLink('access', 'refresh');
     expect(auth.setSession).toHaveBeenCalledWith({ access_token: 'access', refresh_token: 'refresh' });
+  });
+});
+
+describe('mapAuthError', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  // What supabase-js reports when the email provider rejects a reset email:
+  // status 500 with the whole HTTP response stringified into the message.
+  const rawResponse = JSON.stringify({
+    type: 'default',
+    status: 500,
+    ok: false,
+    headers: { map: { 'x-sb-error-code': 'unexpected_failure', 'set-cookie': '__cf_bm=abc' } },
+    url: 'https://example.supabase.co/auth/v1/recover',
+  });
+
+  test('a failed reset email gets a plain message, not the raw response', async () => {
+    auth.resetPasswordForEmail.mockResolvedValue({
+      error: { name: 'AuthRetryableFetchError', status: 500, message: rawResponse },
+    });
+    await expect(AuthService.sendPasswordReset('a@b.co')).rejects.toThrow(
+      "We couldn't send the email right now. Please try again in a few minutes.",
+    );
+    // Reported, without the raw response (it carries headers and cookies).
+    expect(CrashLogger.error).toHaveBeenCalledTimes(1);
+    const [logged] = (CrashLogger.error as jest.Mock).mock.calls[0];
+    expect(String(logged.message)).toContain('status 500');
+    expect(String(logged.message)).not.toContain('cookie');
+  });
+
+  test('other server failures get a general message', () => {
+    expect(mapAuthError({ status: 502, message: 'Bad gateway' })).toBe(
+      'Something went wrong on our end. Please try again in a few minutes.',
+    );
+    expect(mapAuthError(rawResponse)).toBe('Something went wrong on our end. Please try again in a few minutes.');
+  });
+
+  test('explains when the built-in email sender refuses an address', () => {
+    expect(
+      mapAuthError({
+        status: 400,
+        code: 'email_address_not_authorized',
+        message: 'Email address "x@y.co" cannot be used as it is not authorized',
+      }),
+    ).toBe("We can't send email to this address right now. Please try again later or contact support.");
+  });
+
+  test('explains being offline', () => {
+    expect(mapAuthError({ name: 'AuthRetryableFetchError', status: 0, message: 'Network request failed' })).toBe(
+      "Couldn't connect. Check your internet connection and try again.",
+    );
+  });
+
+  test('passes short unknown messages through and keeps known ones', () => {
+    expect(mapAuthError({ status: 422, message: 'Signups not allowed for this instance' })).toBe(
+      'Signups not allowed for this instance',
+    );
+    expect(mapAuthError({ status: 400, message: 'Invalid login credentials' })).toBe('Invalid email or password.');
+    expect(CrashLogger.error).not.toHaveBeenCalled();
   });
 });
