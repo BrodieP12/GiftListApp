@@ -138,6 +138,12 @@ export function mapAuthError(error: AuthErrorLike | string, context?: 'email'): 
     return 'Your reset session has expired. Request a new reset email.';
   }
 
+  // Supabase's built-in email sender only delivers to the project team's
+  // addresses; custom SMTP lifts this.
+  if (code === 'email_address_not_authorized' || /email address .*not authorized/i.test(message)) {
+    return "We can't send email to this address right now. Please try again later or contact support.";
+  }
+
   // No response at all: offline, or the request never reached Supabase.
   if (/network request failed|failed to fetch|load failed/i.test(message) || (name === 'AuthRetryableFetchError' && !status)) {
     return "Couldn't connect. Check your internet connection and try again.";

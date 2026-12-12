@@ -92,6 +92,16 @@ describe('mapAuthError', () => {
     expect(mapAuthError(rawResponse)).toBe('Something went wrong on our end. Please try again in a few minutes.');
   });
 
+  test('explains when the built-in email sender refuses an address', () => {
+    expect(
+      mapAuthError({
+        status: 400,
+        code: 'email_address_not_authorized',
+        message: 'Email address "x@y.co" cannot be used as it is not authorized',
+      }),
+    ).toBe("We can't send email to this address right now. Please try again later or contact support.");
+  });
+
   test('explains being offline', () => {
     expect(mapAuthError({ name: 'AuthRetryableFetchError', status: 0, message: 'Network request failed' })).toBe(
       "Couldn't connect. Check your internet connection and try again.",
