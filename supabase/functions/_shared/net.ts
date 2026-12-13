@@ -37,3 +37,21 @@ export function isPublicHttpUrl(raw: string): boolean {
   }
   return true;
 }
+
+/**
+ * fetch() for URLs that come from users or search results. Follows up to 5
+ * redirects by hand and checks every hop with isPublicHttpUrl, so a public
+ * link can't redirect us to an internal address. Throws on a blocked hop.
+ */
+export async function fetchPublic(raw: string, init: RequestInit = {}): Promise<Response> {
+  let url = raw;
+  for (let hop = 0; hop <= 5; hop++) {
+    if (!isPublicHttpUrl(url)) throw new Error(`Blocked non-public URL: ${url}`);
+    const res = await fetch(url, { ...init, redirect: 'manual' });
+    const location = res.headers.get('location');
+    if (res.status < 300 || res.status >= 400 || !location) return res;
+    await res.body?.cancel();
+    url = new URL(location, url).href;
+  }
+  throw new Error('Too many redirects');
+}

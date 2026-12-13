@@ -1,6 +1,6 @@
 import * as cheerio from 'npm:cheerio@1.0.0';
 import { getUser } from '../_shared/supabase.ts';
-import { isPublicHttpUrl } from '../_shared/net.ts';
+import { fetchPublic, isPublicHttpUrl } from '../_shared/net.ts';
 import { captureGeminiGeneration } from '../_shared/aiObservability.ts';
 
 const corsHeaders = {
@@ -143,7 +143,7 @@ Deno.serve(async (req) => {
 
     // 1. Try direct fetch first (fastest, $0)
     try {
-      const pageRes = await fetch(url, {
+      const pageRes = await fetchPublic(url, {
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',

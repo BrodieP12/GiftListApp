@@ -1,6 +1,6 @@
 import * as cheerio from 'npm:cheerio@1.0.0';
 import { getUser } from '../_shared/supabase.ts';
-import { isPublicHttpUrl } from '../_shared/net.ts';
+import { fetchPublic, isPublicHttpUrl } from '../_shared/net.ts';
 import { captureGeminiGeneration } from '../_shared/aiObservability.ts';
 
 const corsHeaders = {
@@ -89,7 +89,7 @@ async function fetchImageAsBase64(
   imageUrl: string
 ): Promise<{ base64: string; mimeType: string } | null> {
   try {
-    const res = await fetch(imageUrl, { signal: AbortSignal.timeout(5000) });
+    const res = await fetchPublic(imageUrl, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) return null;
     const mimeType = res.headers.get('content-type')?.split(';')[0] || 'image/jpeg';
     const bytes = new Uint8Array(await res.arrayBuffer());
@@ -278,7 +278,7 @@ async function extractMetadataFromUrl(url: string): Promise<{
 }> {
   const empty = { title: null, price: null, description: null, image: null };
   try {
-    const res = await fetch(url, {
+    const res = await fetchPublic(url, {
       headers: {
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
