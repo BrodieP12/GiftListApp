@@ -31,9 +31,19 @@ graph LR
 - **Housekeeping:** Expo reports phones that uninstalled the app
   (`DeviceNotRegistered`); those tokens are deleted the next time a push is
   sent.
+- **Mutes** (migration 012): people can mute one chat (chats are 1:1, so
+  that's one person's messages) or one list, from the bell in its header or
+  under People and Lists in Settings → Notifications. Mutes are saved in
+  `profiles.notification_preferences` (`mutedConversationIds`,
+  `mutedListIds`); the app checks them for in-app alerts and `send_push`
+  checks them (`push_muted`) before sending. A mute covers messages, new
+  items, members joining and claims; friend requests aren't tied to a chat or
+  list, so they only follow the Friend Requests switch.
 - **Rollout:** push is behind the same PostHog `notifications` feature flag
   as the rest of notifications. Only people with the flag on are asked for
-  permission, so only they register for push.
+  permission, so only they register for push. If the flag is later turned off for
+  someone, the app removes all their devices on next launch
+  (`unregister_my_push_tokens`, migration 012).
 
 Pushes never include an email address, because they can appear on a locked
 screen. Without a username or full name, the person shows as "Someone".
@@ -86,12 +96,13 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
 
 - App: `PushNotificationService.test.ts` and the push cases in
   `NotificationService.test.ts` (run with `npm test`).
-- Database: `supabase/tests/push_notifications/run.sh` runs 40 checks of the
+- Database: `supabase/tests/push_notifications/run.sh` applies 011 and 012 and runs the checks of the
   triggers against a local Postgres 16+. They cover who gets each alert, the
-  wording, preferences, permissions, dead tokens and batching. CI doesn't run
+  wording, preferences, mutes, permissions, dead tokens and batching. CI doesn't run
   them; run them after changing the migration.
 
 ## Undo
 
-`supabase/rollbacks/011_rollback.sql` stops all pushes and deletes saved
-tokens. The app keeps working and its in-app notifications are unaffected.
+`supabase/rollbacks/012_rollback.sql` makes pushes ignore mutes again (run it
+first if undoing both). `supabase/rollbacks/011_rollback.sql` stops all pushes
+and deletes saved tokens. The app keeps working and its in-app notifications are unaffected.

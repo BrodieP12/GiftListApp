@@ -17,6 +17,7 @@ import { GiftItemUI, ItemClaim } from '../types/models';
 import { ConfirmationModal } from '../components/modals/Confirmation';
 import { ListService } from '../services/ListService';
 import { posthog } from '../config/posthog';
+import { MuteButton } from '../components/common/MuteButton';
 
 /**
  * ListDetailScreen
@@ -126,30 +127,33 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
       });
     }
   };
-  // Header button: "Edit" for the owner, "Leave" for someone the list was
-  // shared with.
+  // Header: a mute bell for everyone, plus "Edit" for the owner or "Leave"
+  // for someone the list was shared with.
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        isOwner ? (
-          <TouchableOpacity
-            onPress={() => navigation.navigate('ListEdit', { listId })}
-            style={{ marginRight: 15 }}
-            accessibilityRole="button"
-            accessibilityLabel="Edit list"
-          >
-            <FontAwesome5 name="edit" size={18} color={colors.primary} />
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            onPress={() => setLeaveVisible(true)}
-            style={{ marginRight: 15 }}
-            accessibilityRole="button"
-            accessibilityLabel="Leave list"
-          >
-            <FontAwesome5 name="sign-out-alt" size={18} color={colors.danger} />
-          </TouchableOpacity>
-        )
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <MuteButton target="list" id={listId} />
+          {isOwner ? (
+            <TouchableOpacity
+              onPress={() => navigation.navigate('ListEdit', { listId })}
+              style={{ marginRight: 15 }}
+              accessibilityRole="button"
+              accessibilityLabel="Edit list"
+            >
+              <FontAwesome5 name="edit" size={18} color={colors.primary} />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={() => setLeaveVisible(true)}
+              style={{ marginRight: 15 }}
+              accessibilityRole="button"
+              accessibilityLabel="Leave list"
+            >
+              <FontAwesome5 name="sign-out-alt" size={18} color={colors.danger} />
+            </TouchableOpacity>
+          )}
+        </View>
       ),
     });
   }, [listId, isOwner, navigation, colors.primary, colors.danger]);

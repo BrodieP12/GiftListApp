@@ -9,6 +9,7 @@ import {
   ANDROID_CHANNEL_IDS,
   NOTIFICATION_CATEGORIES,
   createDefaultNotificationPreferences,
+  mergeNotificationPreferences,
 } from '../constants/notifications';
 import { PushNotificationService } from './PushNotificationService';
 
@@ -167,6 +168,47 @@ describe('NotificationService', () => {
         }),
         trigger: { channelId: ANDROID_CHANNEL_IDS.urgent },
       });
+    });
+
+    it('skips muted chats and lists but still notifies for others', async () => {
+      const prefs = createDefaultNotificationPreferences();
+      prefs.mutedConversationIds = ['c1'];
+      prefs.mutedListIds = ['list-1'];
+
+      await expect(
+        NotificationService.dispatchNotification({
+          eventType: 'new_message',
+          variables: { senderName: 'Sam', messagePreview: 'Hello' },
+          data: { eventType: 'new_message', conversationId: 'c1' },
+          preferences: prefs,
+        })
+      ).resolves.toBeNull();
+      await expect(
+        NotificationService.dispatchNotification({
+          eventType: 'shared_list_item_added',
+          variables: { senderName: 'Sam', listTitle: 'Xmas', itemName: 'Socks' },
+          data: { eventType: 'shared_list_item_added', listId: 'list-1', ownerId: 'o1' },
+          preferences: prefs,
+        })
+      ).resolves.toBeNull();
+      expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+
+      await NotificationService.dispatchNotification({
+        eventType: 'new_message',
+        variables: { senderName: 'Sam', messagePreview: 'Hello' },
+        data: { eventType: 'new_message', conversationId: 'c2' },
+        preferences: prefs,
+      });
+      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps saved mutes and drops anything that is not an id', () => {
+      const merged = mergeNotificationPreferences({
+        mutedListIds: ['list-1', 42, null],
+        mutedConversationIds: 'c1',
+      } as any);
+      expect(merged.mutedListIds).toEqual(['list-1']);
+      expect(merged.mutedConversationIds).toEqual([]);
     });
   });
 

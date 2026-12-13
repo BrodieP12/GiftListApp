@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, FlatList,
   StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert
@@ -12,6 +12,7 @@ import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { Message } from '../types/models';
 import { posthog } from '../config/posthog';
 import { MAX_MESSAGE_LENGTH, MESSAGING_NOT_ALLOWED } from '../services/MessageService';
+import { MuteButton } from '../components/common/MuteButton';
 
 /**
  * ConversationScreen
@@ -42,8 +43,14 @@ import { MAX_MESSAGE_LENGTH, MESSAGING_NOT_ALLOWED } from '../services/MessageSe
 type Props = StackScreenProps<AppStackParamList, 'Conversation'>;
 
 /** A single chat thread with a message composer. */
-export const ConversationScreen = ({ route }: Props) => {
+export const ConversationScreen = ({ route, navigation }: Props) => {
   const { conversationId } = route.params;
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => <MuteButton target="conversation" id={conversationId} />,
+    });
+  }, [navigation, conversationId]);
   const { user } = useAuth();
   const { colors } = useAppTheme();
   const styles = createStyles(colors);

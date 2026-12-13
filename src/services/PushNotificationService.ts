@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
@@ -31,6 +32,9 @@ let currentToken: string | null = null;
 let tokenListener: { remove: () => void } | null = null;
 let registering: Promise<string | null> | null = null;
 
+/** Set once this device has saved a token, so flag-off cleanup only calls the server when needed. */
+const REGISTERED_KEY = 'push_token_registered';
+
 /** The EAS project id Expo needs to issue a push token. */
 function getProjectId(): string | undefined {
   return (
@@ -61,6 +65,7 @@ async function registerNow(): Promise<string | null> {
     });
     if (error) throw error;
     currentToken = token;
+    await AsyncStorage.setItem(REGISTERED_KEY, '1');
 
     // Android can rotate the underlying FCM token; save the new one.
     if (!tokenListener) {
@@ -108,6 +113,26 @@ export const PushNotificationService = {
       // The token stays linked to this account until another account signs
       // in on the device or Expo reports it dead.
       CrashLogger.error(error, 'PushNotificationService.unregister');
+    }
+  },
+
+  /**
+   * Removes every device of the signed-in user (unregister_my_push_tokens,
+   * migration 012). Called when the `notifications` flag is off for them, so
+   * the server stops pushing to phones that registered while it was on.
+   * Never throws.
+   */
+  async unregisterAll(): Promise<void> {
+    currentToken = null;
+    tokenListener?.remove();
+    tokenListener = null;
+    try {
+      if ((await AsyncStorage.getItem(REGISTERED_KEY)) !== '1') return;
+      const { error } = await supabase.rpc('unregister_my_push_tokens');
+      if (error) throw error;
+      await AsyncStorage.removeItem(REGISTERED_KEY);
+    } catch (error) {
+      CrashLogger.error(error, 'PushNotificationService.unregisterAll');
     }
   },
 

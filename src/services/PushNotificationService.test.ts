@@ -13,6 +13,7 @@ jest.mock('expo-constants', () => ({
   default: { expoConfig: { extra: { eas: { projectId: 'project-123' } } } },
 }));
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../api/supabase';
 import { CrashLogger } from './LoggingService';
 
@@ -101,6 +102,23 @@ describe('PushNotificationService', () => {
 
     rpc.mockClear();
     await service.unregister();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  test('unregisterAll removes every device once, and only if this device ever registered', async () => {
+    await AsyncStorage.clear();
+    const service = loadService();
+    await service.unregisterAll();
+    expect(rpc).not.toHaveBeenCalled();
+
+    await service.register();
+    rpc.mockClear();
+    await service.unregisterAll();
+    expect(rpc).toHaveBeenCalledWith('unregister_my_push_tokens');
+    expect(service.isRegistered()).toBe(false);
+
+    rpc.mockClear();
+    await service.unregisterAll();
     expect(rpc).not.toHaveBeenCalled();
   });
 });

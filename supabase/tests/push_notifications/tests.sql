@@ -163,6 +163,26 @@ update public.profiles set notification_preferences = '{"globalEnabled":"yes","e
 insert into public.messages (conversation_id, sender_id, content) values ('11111111-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'hello again');
 select pg_temp.check(pg_temp.calls() = :before + 1, 'non-boolean preference values fall back to defaults');
 
+-- Mutes (012) ----------------------------------------------------------------------
+update public.profiles set notification_preferences = '{"mutedConversationIds":["11111111-0000-0000-0000-000000000001"]}' where id = 'b0000000-0000-0000-0000-000000000002';
+update public.profiles set notification_preferences = '{"mutedListIds":["22222222-0000-0000-0000-000000000001"]}' where id = 'c0000000-0000-0000-0000-000000000003';
+insert into public.messages (conversation_id, sender_id, content) values ('11111111-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'muted?');
+select pg_temp.check(pg_temp.recipients(pg_temp.last_call()) = 'ExpoPushToken[cara-tablet],ExponentPushToken[cara]',
+  'a muted chat skips only the person who muted it');
+insert into public.items (list_id, owner_id, name) values ('22222222-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'Scarf');
+select pg_temp.check(pg_temp.recipients(pg_temp.last_call()) = 'ExponentPushToken[bob]',
+  'a muted list skips only the person who muted it');
+update public.profiles set notification_preferences = '{"mutedListIds":"not a list"}' where id = 'c0000000-0000-0000-0000-000000000003';
+insert into public.items (list_id, owner_id, name) values ('22222222-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'Mittens');
+select pg_temp.check(pg_temp.recipients(pg_temp.last_call()) = 'ExpoPushToken[cara-tablet],ExponentPushToken[bob],ExponentPushToken[cara]',
+  'a malformed mute list mutes nothing');
+update public.profiles set notification_preferences = null where id in ('b0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000003');
+set role authenticated;
+set test.uid = 'd0000000-0000-0000-0000-000000000004';
+select public.unregister_my_push_tokens();
+reset role;
+select pg_temp.check(exists (select 1 from public.push_tokens where token = 'ExponentPushToken[cara]'), 'removing all your devices leaves other people''s');
+
 -- Failures never block the user's change -----------------------------------------
 set test.fail_http = 'on';
 insert into public.messages (conversation_id, sender_id, content) values ('11111111-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'still sends');

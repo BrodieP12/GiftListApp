@@ -332,6 +332,10 @@ export const NotificationService = {
 
     const eventConfig = resolvedPrefs.events[eventType];
     if (!eventConfig || !eventConfig.enabled) return null;
+    if (data.listId && resolvedPrefs.mutedListIds.includes(data.listId)) return null;
+    if (data.conversationId && resolvedPrefs.mutedConversationIds.includes(data.conversationId)) {
+      return null;
+    }
 
     const title = renderNotificationTemplate(eventConfig.titleTemplate, variables) || 'GiftListApp';
     const body = renderNotificationTemplate(eventConfig.bodyTemplate, variables);

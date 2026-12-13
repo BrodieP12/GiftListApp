@@ -13,6 +13,9 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NOTIFICATION_EVENT_META, mergeNotificationPreferences } from '../constants/notifications';
+import { useAuth } from '../hooks/useAuth';
+import { useConversations } from '../hooks/useConversations';
+import { useLists } from '../hooks/useLists';
 import { useNotifications } from '../hooks/useNotifications';
 import { NotificationService } from '../services/NotificationService';
 import { CrashLogger } from '../services/LoggingService';
@@ -29,6 +32,33 @@ export const NotificationSettingsScreen = () => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
   const { preferences, savePreferences } = useNotifications();
+  const { user } = useAuth();
+  const { conversations } = useConversations(user?.uid);
+  const { ownedLists, sharedLists } = useLists(user?.uid);
+
+  // One row per chat (chats are 1:1, so this is per person) and per active list.
+  const muteRows = useMemo(() => {
+    const chats = conversations.map((c) => {
+      const other = c.participants[0];
+      const name = other
+        ? `${other.givenName ?? ''} ${other.familyName ?? ''}`.trim() ||
+          (other.displayName ? `@${other.displayName}` : 'Chat')
+        : 'Chat';
+      return { key: 'mutedConversationIds' as const, id: c.id, label: name };
+    });
+    const lists = [
+      ...ownedLists.map((l) => ({ list: l, subtitle: 'Your list' })),
+      ...sharedLists.map((l) => ({ list: l, subtitle: 'Shared with you' })),
+    ]
+      .filter(({ list }) => !list.isArchived)
+      .map(({ list, subtitle }) => ({
+        key: 'mutedListIds' as const,
+        id: list.id,
+        label: list.title || 'Untitled list',
+        subtitle,
+      }));
+    return { chats, lists };
+  }, [conversations, ownedLists, sharedLists]);
 
   const [draft, setDraft] = useState<NotificationPreferences>(() =>
     mergeNotificationPreferences(preferences)
@@ -155,6 +185,52 @@ export const NotificationSettingsScreen = () => {
     }));
   };
 
+  const setNotify = (
+    key: 'mutedListIds' | 'mutedConversationIds',
+    id: string,
+    notify: boolean
+  ) => {
+    setDraft((prev) => {
+      const rest = prev[key].filter((existing) => existing !== id);
+      return { ...prev, [key]: notify ? rest : [...rest, id] };
+    });
+  };
+
+  const renderMuteSection = (
+    title: string,
+    description: string,
+    rows: { key: 'mutedListIds' | 'mutedConversationIds'; id: string; label: string; subtitle?: string }[]
+  ) =>
+    rows.length === 0 ? null : (
+      <View style={[styles.eventCard, !draft.globalEnabled && styles.eventCardDisabled]}>
+        <Text style={styles.sectionTitle} accessibilityRole="header">
+          {title}
+        </Text>
+        <Text style={[styles.eventDescription, { marginBottom: 6 }]}>{description}</Text>
+        {rows.map((row) => {
+          const notify = !draft[row.key].includes(row.id);
+          return (
+            <View key={row.id} style={styles.muteRow}>
+              <View style={{ flex: 1, marginRight: 12 }}>
+                <Text style={styles.muteLabel} numberOfLines={1}>
+                  {row.label}
+                </Text>
+                {row.subtitle ? <Text style={styles.eventDescription}>{row.subtitle}</Text> : null}
+              </View>
+              <Switch
+                value={notify}
+                disabled={!draft.globalEnabled}
+                onValueChange={(value) => setNotify(row.key, row.id, value)}
+                accessibilityLabel={`Notifications for ${row.label}`}
+                trackColor={{ false: colors.border, true: colors.primary + '80' }}
+                thumbColor={notify ? colors.primary : colors.textDim}
+              />
+            </View>
+          );
+        })}
+      </View>
+    );
+
   /** Asks the OS for notification permission and records the answer. */
   const handleRequestPermission = async () => {
     const granted = await NotificationService.requestPermissions();
@@ -243,6 +319,17 @@ export const NotificationSettingsScreen = () => {
           </View>
         );
       })}
+
+      {renderMuteSection(
+        'People',
+        'Messages from each person. Turn one off to mute that chat.',
+        muteRows.chats
+      )}
+      {renderMuteSection(
+        'Lists',
+        'Activity on each list: new items, members joining and claims.',
+        muteRows.lists
+      )}
     </ScrollView>
   );
 };
@@ -304,4 +391,14 @@ const createStyles = (colors: ThemeColors) =>
     },
     eventTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
     eventDescription: { fontSize: 12, color: colors.textDim, marginTop: 2, lineHeight: 16 },
+    sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+    muteRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: 44,
+      paddingVertical: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+    },
+    muteLabel: { fontSize: 15, fontWeight: '600', color: colors.text },
   });
