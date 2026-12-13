@@ -49,6 +49,7 @@ export const useFriends = (userId: string | undefined) => {
     return unsubscribe;
   }, [userId]);
 
+  /** Sends a friend request from the current user. */
   const sendRequest = async (targetUserId: string) => {
     if (!userId) return;
     try {
@@ -59,6 +60,7 @@ export const useFriends = (userId: string | undefined) => {
     }
   };
 
+  /** Accepts an incoming friend request. */
   const acceptRequest = async (friendRowId: string) => {
     try {
       await FriendService.acceptRequest(friendRowId);
@@ -68,6 +70,7 @@ export const useFriends = (userId: string | undefined) => {
     }
   };
 
+  /** Declines an incoming friend request. */
   const declineRequest = async (friendRowId: string) => {
     try {
       await FriendService.declineRequest(friendRowId);
@@ -77,6 +80,7 @@ export const useFriends = (userId: string | undefined) => {
     }
   };
 
+  /** Removes a friend or cancels a request. */
   const removeFriend = async (friendRowId: string) => {
     try {
       await FriendService.removeFriend(friendRowId);

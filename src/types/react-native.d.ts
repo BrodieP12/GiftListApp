@@ -5,8 +5,7 @@
  * prop to several core component prop interfaces (View, Text, TextInput,
  * TouchableOpacity, ScrollView, FlatList, Modal, Pressable, Image,
  * ActivityIndicator). This exists to satisfy TypeScript when a NativeWind-
- * style/Tailwind `className` prop (seen in use elsewhere in this codebase,
- * e.g. `ScrollToBottomFab.tsx`) is passed to these otherwise-standard React
+ * style/Tailwind `className` prop is passed to these otherwise-standard React
  * Native components, which don't natively declare that prop.
  */
 import 'react-native';

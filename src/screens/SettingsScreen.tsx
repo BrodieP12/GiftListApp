@@ -13,6 +13,7 @@ import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
  * ProfileStack (AppNavigator.tsx) and add a tile to `SETTINGS_TILES`.
  */
 
+/** One tile on the Settings grid. */
 export interface SettingsTile {
   route: string;
   title: string;
@@ -22,6 +23,7 @@ export interface SettingsTile {
   visible?: (flags: { notifications: boolean }) => boolean;
 }
 
+/** The tiles shown, in order. */
 export const SETTINGS_TILES: SettingsTile[] = [
   {
     route: 'AccountSettings',
@@ -42,8 +44,21 @@ export const SETTINGS_TILES: SettingsTile[] = [
     icon: 'bell',
     visible: flags => flags.notifications,
   },
+  {
+    route: 'ArchivedLists',
+    title: 'Archived Lists',
+    description: 'Restore or delete archived lists',
+    icon: 'archive',
+  },
+  {
+    route: 'Account',
+    title: 'Account',
+    description: 'Your sign-in and account deletion',
+    icon: 'user-cog',
+  },
 ];
 
+/** The Settings grid; tiles behind a feature flag show only when it is on. */
 export const SettingsScreen = () => {
   const navigation = useNavigation<any>();
   const notifications = useFlag(FeatureFlags.notifications);
@@ -77,6 +92,7 @@ export const SettingsScreen = () => {
   );
 };
 
+/** Styles for `SettingsScreen`, built from the active theme. */
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },

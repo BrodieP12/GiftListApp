@@ -40,6 +40,7 @@ const Shape = ({ kind, color }: { kind: PatternKind; color: string }) => {
 
 let nextId = 0;
 
+/** Faint repeating seasonal shapes behind a screen's content. */
 export const ThemePattern = () => {
   const { decor } = useAppTheme();
   const [id] = React.useState(() => `themePattern${nextId++}`);

@@ -1,6 +1,7 @@
 import { supabase } from '../api/supabase';
-import { Friend, FriendStatus, UserProfile } from '../types/models';
-import { RealtimeChannel } from '@supabase/supabase-js';
+import { Friend, FriendStatus } from '../types/models';
+import { mapRowToProfile } from './mappers';
+import { subscribeWithRefetch } from './realtime';
 
 /**
  * FriendService
@@ -14,49 +15,42 @@ import { RealtimeChannel } from '@supabase/supabase-js';
  * `requester_id`/`addressee_id` in 002_patch_existing_schema.sql):
  * - Each row is a directed request: `requester_id` sent it, `addressee_id`
  *   received it. `status` is one of `'pending' | 'accepted' | 'declined'`.
- * - Only the addressee can accept/decline (RLS "Recipient can accept or
- *   decline" requires `auth.uid() = addressee_id`); either party can view
- *   or remove the row.
+ * - Requests always start as 'pending' (RLS `friends_insert`). Only the
+ *   addressee can accept/decline (`friends_update`), and only the status can
+ *   change; either party can view or remove the row.
+ * - Messaging needs an accepted friendship (migration 013), so removing a
+ *   friend also stops new messages between you.
  * - `declineRequest` updates `status` to `'declined'` rather than deleting
  *   the row — the row still exists in the DB, it's just filtered out of
  *   the UI (see `listenToFriends`'s `.neq('status', 'declined')`).
  *   `removeFriend` is the only method that actually deletes a row.
- * - Realtime channel names embed `Date.now()`
- *   (`friends:user:<userId>:<timestamp>`) to avoid Supabase Realtime's
- *   "cannot add postgres_changes callbacks after subscribe()" error, which
- *   happens if a screen remounts and tries to open a new subscription on a
- *   channel name that's still in use by a not-yet-torn-down old one.
  */
-// Maps a joined `friends` row (which carries both the requester's and addressee's profile via
-// two FK joins) to a `Friend` object from the current user's point of view. Since a `friends`
-// row doesn't inherently know which side is "me" vs "the friend", this figures out which of
-// the two joined profiles belongs to the *other* person and surfaces only that one.
-function mapRowToFriend(row: any, currentUserId: string): Friend {
-  const iRequested = row.requester_id === currentUserId;
-  const profile = iRequested ? row.addressee_profile : row.requester_profile;
+
+/**
+ * Maps a `friends` row to a `Friend` from the current user's point of view,
+ * attaching the profile of the *other* person.
+ *
+ * @param row - The `friends` row.
+ * @param otherProfile - The other person's public profile row, if readable.
+ */
+function mapRowToFriend(row: any, otherProfile: any | undefined): Friend {
   return {
     id: row.id,
     userId: row.requester_id,
     friendId: row.addressee_id,
     status: row.status as FriendStatus,
     createdAt: row.created_at ?? null,
-    profile: profile ? {
-      id: profile.id,
-      email: profile.email ?? '',
-      displayName: profile.display_name ?? '',
-      givenName: profile.given_name ?? '',
-      familyName: profile.family_name ?? '',
-      photoURL: profile.photo_url ?? null,
-    } : undefined,
+    profile: otherProfile ? mapRowToProfile(otherProfile) : undefined,
   };
 }
 
+/** Friend requests and friendships; see the file comment above. */
 export const FriendService = {
   /**
    * Sends a friend request from `currentUserId` to `targetUserId`.
    *
-   * @param currentUserId - The requester; written as `requester_id`. RLS ("Users can send
-   *   friend requests") requires this to equal `auth.uid()`.
+   * @param currentUserId - The requester; written as `requester_id`. RLS requires this to
+   *   equal `auth.uid()`.
    * @param targetUserId - The addressee who must accept/decline. Row is created with
    *   `status: 'pending'`.
    *
@@ -78,8 +72,8 @@ export const FriendService = {
    *
    * @param friendRowId - The `friends.id` of the pending request row.
    *
-   * Only the addressee of the request is allowed to do this — RLS ("Recipient can accept or
-   * decline") requires `auth.uid() = addressee_id`, so the requester cannot accept their own
+   * Only the addressee of the request is allowed to do this — RLS (`friends_update`)
+   * requires `auth.uid() = addressee_id`, so the requester cannot accept their own
    * outgoing request.
    *
    * @throws {Error} If the update is rejected by RLS (caller isn't the addressee) or the row
@@ -119,7 +113,7 @@ export const FriendService = {
    *
    * @param friendRowId - The `friends.id` to delete.
    *
-   * Either party to the relationship may call this — RLS ("Either party can remove") allows
+   * Either party to the relationship may call this — RLS (`friends_delete`) allows
    * `auth.uid()` to be either `requester_id` or `addressee_id`.
    *
    * @throws {Error} If the delete is rejected by RLS or on any other DB error.
@@ -141,52 +135,38 @@ export const FriendService = {
    * @returns An unsubscribe function that removes the realtime channel; must be called on
    *   unmount to avoid leaked subscriptions.
    *
-   * The query joins both `requester_profile` and `addressee_profile` via Postgres FK-based
-   * embedding (`profiles!friends_requester_id_fkey` / `profiles!friends_addressee_id_fkey`) in
-   * one round trip, then `mapRowToFriend` picks out whichever profile isn't the current user's
-   * own. The realtime channel name embeds `Date.now()` for the same remount-collision reason
-   * described in the file header.
+   * Profiles of the other people come from the `get_public_profiles` RPC in one call.
    */
   listenToFriends(
     userId: string,
     onUpdate: (friends: Friend[]) => void,
     onError: (err: Error) => void
   ): () => void {
-    let channel: RealtimeChannel;
+    return subscribeWithRefetch(
+      `friends:user:${userId}`,
+      [{ table: 'friends' }],
+      async () => {
+        const { data, error } = await supabase
+          .from('friends')
+          .select('id, requester_id, addressee_id, status, created_at')
+          .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)
+          .neq('status', 'declined');
 
-    const fetchAndNotify = async () => {
-      const { data, error } = await supabase
-        .from('friends')
-        .select('id, requester_id, addressee_id, status, created_at')
-        .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)
-        .neq('status', 'declined');
+        if (error) { onError(new Error(error.message)); return; }
+        const rows = data ?? [];
 
-      if (error) { onError(new Error(error.message)); return; }
-      const rows = data ?? [];
+        // Other users' profile rows aren't readable directly (RLS), so fetch
+        // them through the get_public_profiles RPC.
+        const otherIdOf = (r: any) => (r.requester_id === userId ? r.addressee_id : r.requester_id);
+        const otherIds = rows.map(otherIdOf);
+        const { data: profiles, error: profilesErr } = otherIds.length
+          ? await supabase.rpc('get_public_profiles', { p_ids: otherIds })
+          : { data: [], error: null };
+        if (profilesErr) { onError(new Error(profilesErr.message)); return; }
 
-      // Other users' profile rows aren't readable directly (RLS), so fetch them
-      // through the get_public_profiles RPC and attach them to each row.
-      const otherIds = rows.map((r: any) => (r.requester_id === userId ? r.addressee_id : r.requester_id));
-      const { data: profiles, error: profilesErr } = otherIds.length
-        ? await supabase.rpc('get_public_profiles', { p_ids: otherIds })
-        : { data: [], error: null };
-      if (profilesErr) { onError(new Error(profilesErr.message)); return; }
-
-      const byId = new Map((profiles ?? []).map((p: any) => [p.id, p]));
-      onUpdate(rows.map((row: any) => mapRowToFriend({
-        ...row,
-        requester_profile: byId.get(row.requester_id),
-        addressee_profile: byId.get(row.addressee_id),
-      }, userId)));
-    };
-
-    fetchAndNotify();
-
-    channel = supabase
-      .channel(`friends:user:${userId}:${Date.now()}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'friends' }, fetchAndNotify)
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
+        const byId = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+        onUpdate(rows.map((row: any) => mapRowToFriend(row, byId.get(otherIdOf(row)))));
+      }
+    );
   },
 };

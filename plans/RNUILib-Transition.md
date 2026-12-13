@@ -33,7 +33,7 @@ Migrate GiftListApp from its current theming system (`ThemeContext` + `useAppSty
 | `src/screens/LoginScreen.tsx` | Replace RN primitives with RNUILib `TextField`, `Button`, `View`, `Text` |
 | `src/screens/DashboardScreen.tsx` | Replace primitives with RNUILib `Card`, `Button`, `Text`, `View` |
 | `src/screens/ListDetailScreen.tsx` | Replace primitives with RNUILib `View`, `Text` |
-| `src/screens/AddItemScreen.tsx` | Replace `TextInput`/`Switch` with RNUILib `TextField`, `Switch`, `Button` |
+| `src/screens/ItemFormScreen.tsx` | Replace `TextInput`/`Switch` with RNUILib `TextField`, `Switch`, `Button` |
 | `src/screens/CreateProfile.tsx` | Replace `@rneui/themed` `Input`/`Button`/`CheckBox` with RNUILib `TextField`, `Button`, `Checkbox` |
 | `src/screens/UserProfileScreen.tsx` | Stub file — update imports for RNUILib |
 | `src/components/common/Button.tsx` | **DELETE** — replaced by `Button` from `react-native-ui-lib` |
@@ -243,7 +243,7 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
 - Keep `FlatList` from React Native
 - Remove `useAppStyles()` import
 
-### 5.4 — `AddItemScreen.tsx`
+### 5.4 — `ItemFormScreen.tsx`
 - Replace all `TextInput` → `TextField`
 - Replace `Switch` → RNUILib `Switch`
 - Replace submit `TouchableOpacity` → RNUILib `Button`

@@ -163,6 +163,7 @@ export const AccountSettingsScreen = () => {
     setSelectedRetailers([...DEFAULT_PREFERRED_RETAILERS]);
   };
 
+  /** Selects every supported store. */
   const selectAll = () => {
     const all = SUPPORTED_RETAILERS.map((r) => r.domain);
     // Include existing custom domains
@@ -172,6 +173,7 @@ export const AccountSettingsScreen = () => {
     setSelectedRetailers(Array.from(new Set([...all, ...customOnes])));
   };
 
+  /** Clears the store selection. */
   const clearAll = () => {
     setSelectedRetailers([]);
   };
@@ -368,6 +370,7 @@ export const AccountSettingsScreen = () => {
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {

@@ -29,7 +29,9 @@ export function latestKeyFor(
   return newest ? noteKey(newest) : currentVersion;
 }
 
+/** Remembers which release notes the user has already seen. */
 export const WhatsNewService = {
+  /** The last release-notes key the user saw, or null. */
   async getSeenVersion(): Promise<string | null> {
     try {
       return await AsyncStorage.getItem(SEEN_KEY);

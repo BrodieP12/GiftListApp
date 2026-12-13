@@ -12,6 +12,7 @@ import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 import { ProductMatchCandidate } from '../../services/RetailerService';
 import { getRetailerDisplayName } from '../../constants/retailers';
 
+/** Props for `ProductMatchModal`. */
 interface Props {
   visible: boolean;
   searchQuery: string;
@@ -87,6 +88,7 @@ export const ProductMatchModal = ({
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   backdrop: {
     flex: 1,

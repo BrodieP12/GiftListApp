@@ -29,7 +29,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   Image,
-  Linking,
   Animated,
   StyleProp,
   ViewStyle,
@@ -39,9 +38,9 @@ import { Swipeable } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
 import {GiftItem, GiftItemUI, ItemClaim} from '../../types/models';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Button } from '../common/Button';
-import { useAuth } from '../../hooks/useAuth';
 import { ThemeColors } from '../../theme/ThemeContext';
+import { openItemLink } from '../../utils/url';
+import { isChangedSinceClaimed } from '../../utils/claims';
 
 /**
  * Props for {@link GiftItemRow}.
@@ -137,14 +136,7 @@ export const GiftItemRow = ({
   const isClaimedByMe = claim.claimedBy === currentUserId;
   const displayPrice = item.price != undefined && item.price > 0 ? `$${item.price.toFixed(2)}` : 'Price Undetermined';
 
-  const handleLinkPress = async () => {
-    if (item.url) {
-        const canOpen = await Linking.canOpenURL(item.url);
-        if (canOpen) {
-          Linking.openURL(item.url);
-        }
-    }
-  };
+  const changedSinceMyClaim = isClaimedByMe && isChangedSinceClaimed(item, claim);
 
   return (
     <View style={[styles.swipeContainer, containerStyle]}>
@@ -191,8 +183,14 @@ export const GiftItemRow = ({
                   <Text style={styles.subBadgeText}>Substitutions OK</Text>
                 </View>
               )}
+              {changedSinceMyClaim && (
+                <View style={[styles.changedBadge, { borderColor: colors.primary }]}>
+                  <FontAwesome5 name="info-circle" size={10} color={colors.primary} style={{ marginRight: 4 }} />
+                  <Text style={[styles.changedBadgeText, { color: colors.primary }]}>Changed since you claimed</Text>
+                </View>
+              )}
               {item.url && (
-                <TouchableOpacity onPress={handleLinkPress} style={styles.linkContainer}>
+                <TouchableOpacity onPress={() => openItemLink(item.url)} style={styles.linkContainer}>
                   <FontAwesome5 name="link" size={12} color={colors.primary} style={{ marginRight: 4 }} />
                   <Text style={[styles.linkText, { color: colors.primary }]}>View Link</Text>
                 </TouchableOpacity>
@@ -230,6 +228,7 @@ export const GiftItemRow = ({
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   // Wraps the Swipeable so the reveal-to-delete action's rounded corners
   // and outer margin line up with the card underneath it (mirrors
@@ -315,6 +314,18 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   subBadgeText: {
     fontSize: 11,
     color: colors.successText,
+    fontWeight: '600',
+  },
+  changedBadge: {
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  changedBadgeText: {
+    fontSize: 11,
     fontWeight: '600',
   },
   linkContainer: {

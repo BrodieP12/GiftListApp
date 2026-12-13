@@ -57,6 +57,8 @@ interface AuthContextType {
   setNewPassword: (password: string) => Promise<void>;
   /** Abandons recovery and signs out of the recovery session, if any. */
   cancelPasswordRecovery: () => Promise<void>;
+  /** Permanently deletes the account, then signs out on this device. */
+  deleteAccount: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -70,6 +72,7 @@ const AuthContext = createContext<AuthContextType>({
   isRecoveringPassword: false,
   setNewPassword: async () => {},
   cancelPasswordRecovery: async () => {},
+  deleteAccount: async () => {},
 });
 
 /**
@@ -98,7 +101,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const identifiedUserId = useRef<string | null>(null);
   const hasResolvedAuthState = useRef(false);
-  // User whose profile is loaded or loading.
+  // User whose profile is loaded or loading. Auth events for the same user
+  // (hourly TOKEN_REFRESHED, USER_UPDATED, the INITIAL_SESSION that
+  // duplicates getSession) must not reload it: that flips `loading`, and
+  // RootNavigator then unmounts every screen and loses the user's place.
   const profileUid = useRef<string | null>(null);
   const [isRecoveringPassword, setIsRecoveringPassword] = useState(false);
   // Tells the auth listener (registered once on mount, so it can't read
@@ -109,6 +115,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const recoveringRef = useRef(false);
   const handledLinks = useRef(new Set<string>());
 
+  /** Sets the recovery flag in both the ref (for listeners) and state (for rendering). */
   const setRecovering = (value: boolean) => {
     recoveringRef.current = value;
     setIsRecoveringPassword(value);
@@ -270,6 +277,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await supabase.auth.signOut();
   };
 
+  /** Saves the new password, ends recovery and loads the profile (signs in). */
   const setNewPassword = async (password: string) => {
     await AuthService.updatePassword(password);
     setRecovering(false);
@@ -278,6 +286,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (current) loadProfile(current.user.id, current.user.email ?? '');
   };
 
+  /** Abandons password recovery and signs the recovery session out locally. */
   const cancelPasswordRecovery = async () => {
     if (!recoveringRef.current) return;
     // Local sign-out needs no network, so the recovery session can't be left
@@ -293,14 +302,33 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setRecovering(false);
   };
 
+  /**
+   * Deletes the account. Push notifications are stopped first (removing the
+   * token needs the session); the account's session is then cleared locally,
+   * as the server no longer knows it.
+   * @throws {Error} With a user-facing message if the account was not deleted.
+   */
+  const deleteAccount = async () => {
+    await PushNotificationService.unregister();
+    await AuthService.deleteAccount();
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch (error) {
+      CrashLogger.error(error, 'AuthProvider.deleteAccount.signOut');
+    }
+  };
+
+  /** Updates the in-memory profile after favourite stores were saved. */
   const updateUserPreferences = (retailers: string[]) => {
     setUser((prev) => (prev ? { ...prev, preferredRetailers: retailers } : null));
   };
 
+  /** Updates the in-memory profile after notification preferences were saved. */
   const updateNotificationPreferences = (notificationPreferences: NotificationPreferences) => {
     setUser((prev) => (prev ? { ...prev, notificationPreferences } : null));
   };
 
+  /** Updates the in-memory profile after the username was saved. */
   const updateUsername = (username: string) => {
     setUser((prev) => (prev ? { ...prev, displayName: username } : null));
   };
@@ -311,7 +339,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       value: {
         user, session, loading, logout,
         updateUserPreferences, updateNotificationPreferences, updateUsername,
-        isRecoveringPassword, setNewPassword, cancelPasswordRecovery,
+        isRecoveringPassword, setNewPassword, cancelPasswordRecovery, deleteAccount,
       },
     },
     children

@@ -69,6 +69,7 @@ export const CreateListModal = ({
     setIsSharable(false);
   };
 
+  /** Resets the form and closes the modal. */
   const handleClose = () => {
     setName('');
     setIsSharable(false);
@@ -152,6 +153,7 @@ export const CreateListModal = ({
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   overlay: {
     flex: 1,

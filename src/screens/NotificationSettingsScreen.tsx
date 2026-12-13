@@ -26,6 +26,7 @@ import {
   NotificationPreferences,
 } from '../types/notifications';
 
+/** Settings for which events notify the user, and how. */
 export const NotificationSettingsScreen = () => {
   const navigation = useNavigation<any>();
   const { colors } = useAppTheme();
@@ -96,6 +97,7 @@ export const NotificationSettingsScreen = () => {
   }, [navigation, colors]);
 
   const persistDraft = useCallback(
+    /** Saves the given preferences. Returns whether it worked; shows an alert if not. */
     async (nextPrefs: NotificationPreferences): Promise<boolean> => {
       try {
         setSaving(true);
@@ -112,6 +114,7 @@ export const NotificationSettingsScreen = () => {
     [savePreferences]
   );
 
+  /** Saves unsaved changes before leaving the screen. */
   const handleBack = useCallback(async () => {
     if (isDirty && !hasSavedRef.current) {
       hasSavedRef.current = true;
@@ -228,6 +231,7 @@ export const NotificationSettingsScreen = () => {
       </View>
     );
 
+  /** Asks the OS for notification permission and records the answer. */
   const handleRequestPermission = async () => {
     const granted = await NotificationService.requestPermissions();
     setPermissionGranted(granted);
@@ -330,6 +334,7 @@ export const NotificationSettingsScreen = () => {
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },

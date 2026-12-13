@@ -14,6 +14,7 @@ import { WhatsNewService, notesToShowOnLaunch, latestKeyFor } from '../../servic
 import { RELEASE_NOTES, ReleaseNote } from '../../constants/releaseNotes';
 import { WhatsNewModal } from './WhatsNewModal';
 
+/** Shows the release notes once after the app updates, for signed-in users. */
 export const WhatsNewPrompt = () => {
   const { user } = useAuth();
   const { updateInfo } = useAppUpdate();

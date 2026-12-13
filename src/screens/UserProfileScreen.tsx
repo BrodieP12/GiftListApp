@@ -83,6 +83,7 @@ export const UserProfileScreen = () => {
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
   const draftHandle = normalizeUsername(usernameDraft);
 
+  /** Validates and saves a new username. */
   const handleSaveUsername = async () => {
     if (!user) return;
     setSavingUsername(true);
@@ -233,6 +234,7 @@ export const UserProfileScreen = () => {
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { flexGrow: 1, padding: 20, paddingBottom: 60, alignItems: 'center' },

@@ -12,6 +12,7 @@ import { Button } from './Button';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 import { ReleaseNote, noteKey } from '../../constants/releaseNotes';
 
+/** Props for `WhatsNewModal`. */
 interface WhatsNewModalProps {
   visible: boolean;
   notes: ReleaseNote[];
@@ -20,6 +21,7 @@ interface WhatsNewModalProps {
   onShowAll?: () => void;
 }
 
+/** Formats a `YYYY-MM-DD` release date in the user's locale, without time-zone shifts. */
 const formatDate = (isoDate: string): string => {
   const [year, month, day] = isoDate.split('-').map(Number);
   return new Date(year, month - 1, day).toLocaleDateString(undefined, {
@@ -29,6 +31,7 @@ const formatDate = (isoDate: string): string => {
   });
 };
 
+/** Shows release notes: the latest after an update, or the full history. */
 export const WhatsNewModal = ({ visible, notes, onClose, onShowAll }: WhatsNewModalProps) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
@@ -89,6 +92,7 @@ export const WhatsNewModal = ({ visible, notes, onClose, onShowAll }: WhatsNewMo
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     overlay: {

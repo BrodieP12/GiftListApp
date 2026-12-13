@@ -29,11 +29,13 @@ export interface ProductMatchCandidate {
   snippet: string;
 }
 
+/** What the find-product-listing function returns. */
 export interface FindListingResponse {
   searchQuery: string;
   bestMatch: ProductMatchCandidate | null;
   candidates: ProductMatchCandidate[];
 }
+/** Product details read from a store page. */
 export interface ScrapedData {
   title?: string;
   price?: number;
@@ -46,6 +48,7 @@ function isValidUrl(urlString: string): boolean {
   try { return Boolean(new URL(urlString)); } catch { return false; }
 }
 
+/** Product lookups through the extract-product and find-product-listing Edge Functions. */
 export const RetailerService = {
   
   async findProductListing(

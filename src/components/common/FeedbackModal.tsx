@@ -38,6 +38,7 @@ interface FeedbackModalProps {
   onClose: () => void;
 }
 
+/** The kinds of feedback a user can send. */
 type FeedbackType = 'general' | 'bug' | 'feature';
 
 /**
@@ -184,6 +185,7 @@ export const FeedbackModal = ({ visible, onClose }: FeedbackModalProps) => {
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   centeredView: {
     flex: 1,

@@ -17,6 +17,7 @@ import { posthog } from '../config/posthog';
 import { CrashLogger } from './LoggingService';
 import type { User } from '../types/models';
 
+/** What `shareList` needs to build the share message. */
 export interface ShareListOptions {
   shareCode: string;
   /** The list's title, shown in the message when known. */
@@ -61,6 +62,7 @@ export const buildListShareMessage = (
   ].join('\n');
 };
 
+/** Shares list codes through the system share sheet. */
 export const ShareService = {
   /**
    * Shows the share sheet. Resolves `true` if the user picked an app to share

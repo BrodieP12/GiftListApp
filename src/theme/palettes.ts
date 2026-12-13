@@ -80,6 +80,7 @@ export interface GradientDecor {
   text?: string;
 }
 
+/** Shapes a background pattern can use. */
 export type PatternKind = 'snowflakes' | 'hearts' | 'dots';
 
 /** Faint repeating shapes drawn behind a screen's content. */
@@ -90,6 +91,7 @@ export interface PatternDecor {
   opacity: number;
 }
 
+/** Shapes a falling effect can use. */
 export type EffectKind = 'snow' | 'hearts' | 'leaves';
 
 /** Shapes drifting down over the whole app. */
@@ -115,6 +117,7 @@ export interface ThemeModeTokens<C> {
   decor: ThemeDecor;
 }
 
+/** Every theme's colors and decorations, as stored in tokens.json. */
 export interface ThemeTokens {
   regular: { light: ThemeModeTokens<ThemeColors>; dark: ThemeModeTokens<ThemeColors> };
   seasons: Record<

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, FlatList,
-  StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator
+  StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert
 } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
@@ -11,6 +11,7 @@ import { useMessages } from '../hooks/useConversations';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { Message } from '../types/models';
 import { posthog } from '../config/posthog';
+import { MAX_MESSAGE_LENGTH, MESSAGING_NOT_ALLOWED } from '../services/MessageService';
 import { MuteButton } from '../components/common/MuteButton';
 
 /**
@@ -41,6 +42,7 @@ import { MuteButton } from '../components/common/MuteButton';
  */
 type Props = StackScreenProps<AppStackParamList, 'Conversation'>;
 
+/** A single chat thread with a message composer. */
 export const ConversationScreen = ({ route, navigation }: Props) => {
   const { conversationId } = route.params;
 
@@ -71,9 +73,8 @@ export const ConversationScreen = ({ route, navigation }: Props) => {
    * (-> `MessageService.sendMessage`, an insert into the `messages` table).
    *
    * The draft is cleared optimistically before the network call resolves so
-   * the input feels responsive; if the send fails the text is not restored
-   * (errors are only logged/rethrown by the hook, not surfaced here as an
-   * alert — a known gap rather than an intentional UX choice).
+   * the input feels responsive; if the send fails the text is put back and
+   * the reason is shown (e.g. you are no longer friends).
    */
   const handleSend = async () => {
     if (!draft.trim() || !user?.uid) return;
@@ -83,11 +84,20 @@ export const ConversationScreen = ({ route, navigation }: Props) => {
     try {
       await sendMessage(user.uid, text);
       posthog?.capture('message_sent');
+    } catch (error: any) {
+      setDraft((current) => current || text);
+      Alert.alert(
+        'Message Not Sent',
+        error?.message === MESSAGING_NOT_ALLOWED
+          ? MESSAGING_NOT_ALLOWED
+          : 'Your message could not be sent. Please try again.'
+      );
     } finally {
       setSending(false);
     }
   };
 
+  /** Renders one chat bubble, right-aligned for the user's own messages. */
   const renderMessage = ({ item }: { item: Message }) => {
     const isMe = item.senderId === user?.uid;
     return (
@@ -131,7 +141,7 @@ export const ConversationScreen = ({ route, navigation }: Props) => {
           value={draft}
           onChangeText={setDraft}
           multiline
-          maxLength={1000}
+          maxLength={MAX_MESSAGE_LENGTH}
         />
         <TouchableOpacity
           style={[styles.sendBtn, { backgroundColor: draft.trim() ? colors.primary : colors.border }]}
@@ -148,6 +158,7 @@ export const ConversationScreen = ({ route, navigation }: Props) => {
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
   list: { padding: 16, paddingBottom: 8 },

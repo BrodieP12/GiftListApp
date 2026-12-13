@@ -7,18 +7,21 @@ import {
   NotificationPreferences,
 } from '../types/notifications';
 
+/** Android notification channel id for each notification kind. */
 export const ANDROID_CHANNEL_IDS: Record<Exclude<NotificationKind, 'in_app'>, string> = {
   urgent: 'giftlist_urgent',
   standard: 'giftlist_standard',
   silent: 'giftlist_silent',
 };
 
+/** Notification categories, which decide the action buttons shown. */
 export const NOTIFICATION_CATEGORIES: Record<string, NotificationCategoryId> = {
   FRIEND_REQUEST: 'friend_request',
   DIRECT_MESSAGE: 'direct_message',
   LIST_ACTIVITY: 'list_activity',
 };
 
+/** Default on/off state and kind for each notification event. */
 export const DEFAULT_EVENT_CONFIGS: Record<NotificationEventType, NotificationEventConfig> = {
   friend_request_received: {
     enabled: true,
@@ -71,6 +74,7 @@ export const DEFAULT_EVENT_CONFIGS: Record<NotificationEventType, NotificationEv
   },
 };
 
+/** A fresh copy of the default notification preferences. */
 export function createDefaultNotificationPreferences(): NotificationPreferences {
   const events = {} as Record<NotificationEventType, NotificationEventConfig>;
   (Object.keys(DEFAULT_EVENT_CONFIGS) as NotificationEventType[]).forEach((key) => {

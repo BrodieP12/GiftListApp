@@ -8,10 +8,12 @@ import { darkColors } from '../../theme/ThemeContext';
 // dark palette instead.
 const c = darkColors;
 
+/** Props for `ErrorBoundary`: the subtree it protects. */
 interface Props {
   children: React.ReactNode;
 }
 
+/** The caught error (if any) and where in the component tree it happened. */
 interface State {
   error: Error | null;
   componentStack: string | null;
@@ -26,10 +28,12 @@ interface State {
 export class ErrorBoundary extends React.Component<Props, State> {
   state: State = { error: null, componentStack: null };
 
+  /** Switches to the fallback screen when a child throws while rendering. */
   static getDerivedStateFromError(error: Error): Partial<State> {
     return { error };
   }
 
+  /** Records the component stack and reports the crash. */
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     this.setState({ componentStack: errorInfo.componentStack ?? null });
     CrashLogger.error(error, `ErrorBoundary${errorInfo.componentStack ?? ''}`);
@@ -37,6 +41,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   reset = () => this.setState({ error: null, componentStack: null });
 
+  /** Renders the children, or the error screen once something has crashed. */
   render() {
     const { error, componentStack } = this.state;
     if (!error) return this.props.children;

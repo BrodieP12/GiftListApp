@@ -7,8 +7,8 @@
 //      ever written to storage.
 //   3. If the image is flagged as NSFW, rejects the request — nothing is
 //      stored.
-//   4. If the image is clean (or running in dev fallback mode without keys),
-//      uploads it to the `item-images` Storage bucket using the service_role key
+//   4. If the image is clean (or ALLOW_UNMODERATED_UPLOADS=true is set for
+//      local development without keys), uploads it to the `item-images` Storage bucket using the service_role key
 //      and returns its public URL.
 //
 // This check runs server-side for security: the Sightengine API secret is never
@@ -26,6 +26,14 @@ import { adminClient, getUser } from '../_shared/supabase.ts';
 
 const BUCKET = 'item-images';
 
+// Image types accepted. The app always sends JPEG; SVG and other types that a
+// browser could run script from are never stored in the public bucket.
+const ALLOWED_CONTENT_TYPES: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
 // Defensive upper bound on the decoded image size this function will accept.
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -37,6 +45,7 @@ const NUDITY_REJECT_THRESHOLDS: Record<string, number> = {
   very_suggestive: 0.5,
 };
 
+/** The request body the app sends. */
 interface RequestBody {
   /** Base64-encoded image bytes (with or without `data:` URI prefix). */
   imageBase64: string;
@@ -44,6 +53,7 @@ interface RequestBody {
   contentType: string;
 }
 
+/** Decodes base64 text into raw bytes. Throws on invalid base64 (from `atob`). */
 function base64ToUint8Array(base64: string): Uint8Array {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
@@ -94,6 +104,10 @@ async function checkNudity(
   return violations;
 }
 
+/**
+ * Request handler: checks the caller, validates and moderates the image, then
+ * stores it under `<userId>/<uuid>.<ext>` and returns `{ url }`.
+ */
 export async function handleImageModerationAndUpload(req: Request): Promise<Response> {
   const pre = preflight(req);
   if (pre) return pre;
@@ -119,8 +133,9 @@ export async function handleImageModerationAndUpload(req: Request): Promise<Resp
   if (!body?.imageBase64 || !body?.contentType) {
     return json({ error: 'bad_request', message: 'imageBase64 and contentType are required.' }, 400);
   }
-  if (!body.contentType.startsWith('image/')) {
-    return json({ error: 'bad_request', message: 'contentType must be an image/* type.' }, 400);
+  const extension = ALLOWED_CONTENT_TYPES[body.contentType];
+  if (!extension) {
+    return json({ error: 'bad_request', message: 'contentType must be image/jpeg, image/png or image/webp.' }, 400);
   }
 
   let imageBytes: Uint8Array;
@@ -135,13 +150,21 @@ export async function handleImageModerationAndUpload(req: Request): Promise<Resp
     return json({ error: 'bad_request', message: 'Image is empty or exceeds the size limit.' }, 400);
   }
 
-  // Moderation check with Sightengine.
-  // In dev mode (if Sightengine keys are unset), allow upload as fallback.
+  // Moderation check with Sightengine. Without its keys, uploads are refused
+  // (fail closed) unless ALLOW_UNMODERATED_UPLOADS=true is set, which is
+  // meant for local development only.
   const apiUser = Deno.env.get('SIGHTENGINE_API_USER');
   const apiSecret = Deno.env.get('SIGHTENGINE_API_SECRET');
 
   if (!apiUser || !apiSecret) {
-    console.warn('SIGHTENGINE_API_USER or SIGHTENGINE_API_SECRET not configured. Bypassing moderation in dev fallback mode.');
+    if (Deno.env.get('ALLOW_UNMODERATED_UPLOADS') !== 'true') {
+      console.error('SIGHTENGINE_API_USER or SIGHTENGINE_API_SECRET not configured; refusing upload.');
+      return json(
+        { error: 'moderation_unavailable', message: 'Could not verify this image right now. Please try again.' },
+        503,
+      );
+    }
+    console.warn('Moderation keys not configured; ALLOW_UNMODERATED_UPLOADS=true, so uploading unchecked.');
   } else {
     try {
       const violations = await checkNudity(imageBytes, body.contentType, apiUser, apiSecret);
@@ -163,7 +186,6 @@ export async function handleImageModerationAndUpload(req: Request): Promise<Resp
 
   // Upload using service role adminClient so it bypasses RLS on item-images bucket
   const db = adminClient();
-  const extension = body.contentType.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
   const path = `${userId}/${crypto.randomUUID()}.${extension}`;
 
   const { error: uploadError } = await db.storage

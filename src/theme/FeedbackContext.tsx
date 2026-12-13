@@ -28,7 +28,9 @@ const FeedbackContext = createContext<FeedbackContextType | undefined>(undefined
 export const FeedbackProvider = ({ children }: { children: React.ReactNode }) => {
   const [isFeedbackVisible, setIsFeedbackVisible] = useState(false);
 
+  /** Shows the feedback form. */
   const openFeedback = () => setIsFeedbackVisible(true);
+  /** Hides the feedback form. */
   const closeFeedback = () => setIsFeedbackVisible(false);
 
   return (

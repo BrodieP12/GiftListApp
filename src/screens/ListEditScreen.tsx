@@ -13,7 +13,6 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useRoute, useNavigation } from '@react-navigation/native';
-import { supabase } from '../api/supabase';
 import { ListService } from '../services/ListService';
 import { UserService } from '../services/UserService';
 import { useAuth } from '../hooks/useAuth';
@@ -47,19 +46,17 @@ import { ShareService, sharerNameFor } from '../services/ShareService';
  *   bounced back. This is a UX safeguard only — Supabase RLS on the `lists`
  *   table is what actually prevents a non-owner from persisting changes.
  * - List title is required (non-empty after trim) before saving.
- * - Toggling privacy off (`isPrivate -> false`, i.e. "shareable") causes
- *   `ListService.updateList` to (re)generate a share code server-side if one
- *   doesn't already exist; toggling privacy on clears the share code.
- * - `participants` are the list's non-owner members, loaded from the
- *   `list_members` table (filtered `neq('role', 'owner')`) and resolved to
- *   display profiles via `UserService.getUserProfiles`. Each participant is
- *   rendered keyed by `p.id` — this used to incorrectly reference a
- *   non-existent `p.uid` field on the `UserProfile` type (profiles use
- *   `id`, not `uid`, unlike the `User`/auth type), which silently rendered
- *   nothing/broke the key; verified fixed as of this pass.
+ * - Saving keeps the list's current share code, so codes already sent to
+ *   people keep working. Making a sharable list private clears the code;
+ *   making it sharable again gives it a new one.
+ * - `participants` are the list's non-owner members
+ *   (`ListService.getMemberIds`), resolved to display profiles via
+ *   `UserService.getUserProfiles`. The owner can remove a participant, which
+ *   also releases that person's claims on the list.
  */
 type ListEditScreenRouteProp = RouteProp<AppStackParamList, 'ListEdit'>;
 
+/** Owner-only list settings screen; see the file comment above. */
 export const ListEditScreen = () => {
   const route = useRoute<ListEditScreenRouteProp>();
   const navigation = useNavigation();
@@ -114,18 +111,8 @@ export const ListEditScreen = () => {
               : DEFAULT_PREFERRED_RETAILERS)
       );
 
-      // Load participants from list_members
-      const { data: members } = await supabase
-        .from('list_members')
-        .select('user_id')
-        .eq('list_id', listId)
-        .neq('role', 'owner');
-
-      if (members && members.length > 0) {
-        const uids = members.map((m: any) => m.user_id);
-        const profiles = await UserService.getUserProfiles(uids);
-        setParticipants(profiles);
-      }
+      const memberIds = await ListService.getMemberIds(listId);
+      setParticipants(memberIds.length > 0 ? await UserService.getUserProfiles(memberIds) : []);
     } catch (error) {
       CrashLogger.error(error);
       Alert.alert('Error', 'Failed to load list details.');
@@ -138,6 +125,35 @@ export const ListEditScreen = () => {
     fetchData();
   }, [fetchData]);
 
+  /**
+   * Asks the owner to confirm, then removes `participant` from the list.
+   */
+  const confirmRemoveParticipant = (participant: UserProfile) => {
+    const name = participant.displayName || participant.email || 'this person';
+    Alert.alert(
+      'Remove from List',
+      `Remove ${name}? They'll stop seeing this list and anything they claimed on it will be released.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await ListService.removeMember(listId, participant.id);
+              setParticipants((prev) => prev.filter((p) => p.id !== participant.id));
+              posthog?.capture('list_member_removed');
+            } catch (error) {
+              CrashLogger.error(error, 'ListEditScreen.removeParticipant');
+              Alert.alert('Error', 'Could not remove this person. Please try again.');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  /** Adds or removes a retailer from this list's custom store selection. */
   const toggleRetailer = (domain: string) => {
     setSelectedRetailers((prev) =>
       prev.includes(domain) ? prev.filter((d) => d !== domain) : [...prev, domain]
@@ -159,8 +175,9 @@ export const ListEditScreen = () => {
       await ListService.updateList(listId, {
         title: title.trim(),
         isPrivate: isPrivate,
-        // Keep the existing code; updateList only makes a new one when there is none.
-        shareCode: list?.shareCode ?? undefined,
+        // Keep the current code: without it a new one would be made on every
+        // save, and codes already sent to people would stop working.
+        shareCode: list?.shareCode ?? null,
         inheritStorePreferences: inheritStores,
         preferredRetailers: inheritStores ? null : selectedRetailers,
       });
@@ -191,6 +208,7 @@ export const ListEditScreen = () => {
     }
   }, [loading, list, isOwner, navigation]);
 
+  /** Copies the share code to the clipboard. */
   const copyToClipboard = async () => {
     if (list?.shareCode) {
       await Clipboard.setStringAsync(list.shareCode);
@@ -365,10 +383,18 @@ export const ListEditScreen = () => {
                   {(p.displayName || p.email || '?').charAt(0).toUpperCase()}
                 </Text>
               </View>
-              <View>
+              <View style={styles.participantInfo}>
                 <Text style={styles.participantName}>{p.displayName || 'No Name'}</Text>
                 <Text style={styles.participantEmail}>{p.email}</Text>
               </View>
+              <TouchableOpacity
+                onPress={() => confirmRemoveParticipant(p)}
+                style={styles.removeParticipant}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${p.displayName || p.email} from this list`}
+              >
+                <FontAwesome5 name="user-minus" size={16} color={colors.danger} />
+              </TouchableOpacity>
             </View>
           ))
         ) : (
@@ -394,6 +420,7 @@ export const ListEditScreen = () => {
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
@@ -512,6 +539,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 16,
     color: colors.text,
+  },
+  participantInfo: {
+    flex: 1,
+  },
+  removeParticipant: {
+    padding: 8,
   },
   participantName: {
     fontSize: 15,

@@ -17,6 +17,7 @@ import { AuthService } from '../services/AuthService';
 import { CrashLogger } from '../services/LoggingService';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 
+/** Props for `ResetPasswordScreen`. */
 type Props = StackScreenProps<AuthStackParamList, 'ResetPassword'>;
 
 /** Supabase lets each email request a new reset email once a minute. */
@@ -48,6 +49,7 @@ export const ResetPasswordScreen = ({ route }: Props) => {
     return () => clearTimeout(timer);
   }, [cooldown]);
 
+  /** Validates the email and sends the reset link. */
   const sendLink = async () => {
     const trimmed = email.trim();
     if (!/^\S+@\S+\.\S+$/.test(trimmed)) {
@@ -68,6 +70,7 @@ export const ResetPasswordScreen = ({ route }: Props) => {
     }
   };
 
+  /** Goes back to the email field to use a different address. */
   const changeEmail = () => {
     setStep('request');
     setCooldown(0);
@@ -149,6 +152,7 @@ export const ResetPasswordScreen = ({ route }: Props) => {
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { flex: 1, justifyContent: 'center', padding: 24 },

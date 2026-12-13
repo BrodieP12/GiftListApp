@@ -31,6 +31,7 @@ const MAX_COUNT = 40;
 /** Seconds for a shape to fall the full screen height at speed 1. */
 const BASE_FALL_SECONDS = 12;
 
+/** The icon drawn for each falling-shape effect. */
 const ICONS: Record<EffectKind, string> = {
   snow: 'snowflake',
   hearts: 'heart',
@@ -41,6 +42,7 @@ const ICONS: Record<EffectKind, string> = {
  * ends at the centre, so looping it is seamless. Exported for tests. */
 export const SWAY_STEPS = Array.from({ length: 17 }, (_, i) => i / 16);
 
+/** The fixed, randomly chosen properties of one falling shape. */
 interface ParticleSpec {
   /** 0-1 across the screen width. */
   x: number;
@@ -91,6 +93,7 @@ export const makeParticles = (
  * Exported for tests.
  */
 export const fallKeyframes = (startAt: number, from: number, to: number) => {
+  /** Interpolates between the start and end values. */
   const at = (t: number) => from + (to - from) * t;
   const s = Math.min(Math.max(startAt, 0), 1);
   const cut = 1 - s;
@@ -188,6 +191,7 @@ const useAppActive = () => {
   return active;
 };
 
+/** Falling seasonal shapes over the whole app, when enabled and motion is allowed. */
 export const SeasonalEffect = () => {
   const { decor, appearance } = useAppTheme();
   const effect = appearance.themedAnimations ? decor.effect : undefined;

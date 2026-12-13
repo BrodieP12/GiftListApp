@@ -136,11 +136,13 @@ export function resolveNavigationTarget(
   }
 }
 
+/** The notification category (action buttons) for an event. */
 function getCategoryIdForEvent(eventType: NotificationEventType): NotificationCategoryId {
   const meta = NOTIFICATION_EVENT_META.find((item) => item.type === eventType);
   return meta?.categoryId ?? NOTIFICATION_CATEGORIES.LIST_ACTIVITY;
 }
 
+/** Creates the Android notification channels (no-op elsewhere). */
 async function setupAndroidChannels(): Promise<void> {
   if (Platform.OS !== 'android') return;
 
@@ -174,6 +176,7 @@ async function setupAndroidChannels(): Promise<void> {
   });
 }
 
+/** Registers the action buttons for each notification category. */
 async function registerNotificationCategories(): Promise<void> {
   await Notifications.setNotificationCategoryAsync(NOTIFICATION_CATEGORIES.FRIEND_REQUEST, [
     {
@@ -224,6 +227,7 @@ async function registerNotificationCategories(): Promise<void> {
   ]);
 }
 
+/** Builds the content of a local notification for an event. */
 function buildContentInput(
   title: string,
   body: string,
@@ -253,6 +257,7 @@ function buildContentInput(
   };
 }
 
+/** What `dispatchNotification` needs to show one event. */
 export interface DispatchNotificationParams {
   eventType: NotificationEventType;
   variables: Record<string, string | undefined>;
@@ -261,6 +266,7 @@ export interface DispatchNotificationParams {
   onInAppNotify?: (payload: InAppNotificationPayload) => void;
 }
 
+/** Local notifications: setup, permissions and showing events per the user's preferences. */
 export const NotificationService = {
   /**
    * Requests notification permission and registers Android channels + interactive categories.
@@ -291,11 +297,13 @@ export const NotificationService = {
     return this.requestPermissions();
   },
 
+  /** The current notification permission. */
   async getPermissionStatus(): Promise<Notifications.PermissionStatus> {
     const perms = await Notifications.getPermissionsAsync();
     return perms.status;
   },
 
+  /** Asks for notification permission. Returns whether it was granted. */
   async requestPermissions(): Promise<boolean> {
     try {
       const existing = await Notifications.getPermissionsAsync();

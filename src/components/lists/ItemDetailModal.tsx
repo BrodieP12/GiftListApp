@@ -9,26 +9,34 @@
  * renders this by passing the selected item or `null`.
  *
  * Shares the same "owner never sees claims" business rule as GiftItemRow:
- * the claim button is only rendered when `isOwner` is false.
+ * the claim button is only rendered when `isOwner` is false. The owner gets
+ * an "Edit Item" button instead. Someone who claimed the item is told when
+ * the owner changed it after they claimed it.
  */
 import React, { useEffect, useState } from 'react';
 import {
   Modal, View, Text, Image, ScrollView, TouchableOpacity,
-  StyleSheet, Linking, Pressable,
+  StyleSheet, Pressable,
 } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { GiftItemUI, ItemClaim } from '../../types/models';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
+import { openItemLink } from '../../utils/url';
+import { isChangedSinceClaimed } from '../../utils/claims';
 
+/** Props for `ItemDetailModal`. */
 interface Props {
   item: GiftItemUI | null;
   isOwner: boolean;
   currentUserId: string;
   onClose: () => void;
   onToggleClaim: (itemId: string, currentClaimer: string | null) => void;
+  /** Opens the edit form; only used when `isOwner` is true. */
+  onEdit?: (item: GiftItemUI) => void;
 }
 
-export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggleClaim }: Props) => {
+/** Bottom sheet with an item's full details, link, photo and (for non-owners) claim button. */
+export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggleClaim, onEdit }: Props) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
   const [imageExpanded, setImageExpanded] = useState(false);
@@ -43,14 +51,9 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
   const claim = item.claimStatus as ItemClaim | null;
   const isClaimed = Boolean(claim?.claimedBy);
   const isClaimedByMe = claim?.claimedBy === currentUserId;
+  const changedSinceMyClaim = isClaimedByMe && isChangedSinceClaimed(item, claim);
   const displayPrice = item.price && item.price > 0 ? `$${item.price.toFixed(2)}` : 'Price not set';
 
-  const handleLink = async () => {
-    if (item.url) {
-      const canOpen = await Linking.canOpenURL(item.url);
-      if (canOpen) Linking.openURL(item.url);
-    }
-  };
 
   return (
     <Modal
@@ -95,9 +98,28 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
           )}
 
           {item.url && (
-            <TouchableOpacity style={[styles.linkBtn, { borderColor: colors.primary }]} onPress={handleLink}>
+            <TouchableOpacity style={[styles.linkBtn, { borderColor: colors.primary }]} onPress={() => openItemLink(item.url)}>
               <FontAwesome5 name="external-link-alt" size={14} color={colors.primary} style={{ marginRight: 8 }} />
               <Text style={[styles.linkBtnText, { color: colors.primary }]}>Open Link</Text>
+            </TouchableOpacity>
+          )}
+
+          {changedSinceMyClaim && (
+            <View style={[styles.notice, { backgroundColor: colors.background, borderColor: colors.primary }]}>
+              <FontAwesome5 name="info-circle" size={14} color={colors.primary} style={{ marginRight: 8 }} />
+              <Text style={[styles.noticeText, { color: colors.text }]}>
+                The owner changed this item after you claimed it. Check it's still what you plan to get.
+              </Text>
+            </View>
+          )}
+
+          {isOwner && onEdit && (
+            <TouchableOpacity
+              style={[styles.claimBtn, { backgroundColor: colors.primary }]}
+              onPress={() => onEdit(item)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.claimBtnText}>Edit Item</Text>
             </TouchableOpacity>
           )}
 
@@ -144,6 +166,7 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   backdrop: {
     flex: 1,
@@ -228,6 +251,20 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   linkBtnText: {
     fontWeight: '600',
     fontSize: 15,
+  },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 12,
+    width: '100%',
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 20,
   },
   claimBtn: {
     width: '100%',

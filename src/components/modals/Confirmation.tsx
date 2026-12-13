@@ -12,8 +12,10 @@ import {
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 
+/** Visual style of a confirmation button. */
 export type ButtonVariant = 'primary' | 'danger' | 'secondary' | 'cancel';
 
+/** One button in a `ConfirmationModal`. */
 export interface ConfirmationButton {
     text: string;
     onPress: (inputValue?: string) => void;
@@ -21,6 +23,7 @@ export interface ConfirmationButton {
     disabled?: boolean;
 }
 
+/** Props for `ConfirmationModal`. Pass `buttons` for custom actions, or `onConfirm`/`onCancel` for the default pair. */
 interface ConfirmationModalProps {
     visible: boolean;
     title: string;
@@ -87,10 +90,12 @@ export const ConfirmationModal = ({
             : []),
     ];
 
+    /** Runs a button's action, passing the typed text when the input is shown. */
     const handleButtonPress = (button: ConfirmationButton) => {
         button.onPress(showInput ? inputValue : undefined);
     };
 
+    /** Android back button: cancels if possible, otherwise runs the cancel button. */
     const handleRequestClose = () => {
         if (onCancel) {
             onCancel();
@@ -100,6 +105,7 @@ export const ConfirmationModal = ({
         cancelBtn?.onPress(undefined);
     };
 
+    /** Keyboard "done" in the input: runs the first enabled non-cancel button. */
     const handleSubmitEditing = () => {
         const primaryAction = resolvedButtons.find((b) => b.variant !== 'cancel');
         if (primaryAction && !primaryAction.disabled) {
@@ -107,6 +113,7 @@ export const ConfirmationModal = ({
         }
     };
 
+    /** Background, border and text colors for a button variant. */
     const getButtonStyles = (variant: ButtonVariant = 'primary') => {
         switch (variant) {
             case 'danger':
@@ -194,6 +201,7 @@ export const ConfirmationModal = ({
     );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
     overlay: {
         flex: 1,

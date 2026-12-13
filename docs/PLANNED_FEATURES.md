@@ -345,7 +345,7 @@ Owner attaches private notes to items revealed only *after* someone claims — e
 - Add `giver_note TEXT NULL` to `items` table
 - Add `giverNote?: string` to `GiftItem` in `src/types/models.ts`
 - Update `ListService.addItem()` / `updateItem()` to pass `giver_note`
-- `AddItemScreen.tsx`: "Note for giver (hidden until claimed)" input field
+- `ItemFormScreen.tsx`: "Note for giver (hidden until claimed)" input field
 - `ItemDetailModal.tsx`: show `giverNote` only when `isClaimedByMe === true`
 
 ---
@@ -378,7 +378,7 @@ Items can have a "need by" date. Past-due items auto-grey out and move to an "Ex
 - Add `needs_by TIMESTAMPTZ NULL` to `items` table
 - Add `needsBy?: string | null` to `GiftItem`
 - Update `mapRowToItem()`, `addItem()`, `updateItem()` in `ListService.ts`
-- `AddItemScreen.tsx`: date picker using `@react-native-community/datetimepicker`
+- `ItemFormScreen.tsx`: date picker using `@react-native-community/datetimepicker`
 - `GiftItemRow.tsx`: orange urgency chip when within 3 days; greyed opacity when past
 - `ListDetailScreen.tsx`: split FlatList into active and expired sections
 
@@ -400,7 +400,7 @@ Tag items (Tech, Clothing, Experience, Books, etc.) for filtering and for Gift D
 - Add `tags TEXT[] DEFAULT '{}'` to `items` table
 - Add `tags?: string[]` to `GiftItem`
 - Update `mapRowToItem()`, `addItem()`, `updateItem()`
-- `AddItemScreen.tsx`: multi-select tag chip picker (predefined list + custom)
+- `ItemFormScreen.tsx`: multi-select tag chip picker (predefined list + custom)
 - `ListDetailScreen.tsx`: tag filter bar above FlatList
 
 ---
@@ -420,7 +420,7 @@ Notes on items visible only to the list owner — e.g. "Dad mentioned this in Oc
 
 - Add `owner_note TEXT NULL` to `items` table
 - Add `ownerNote?: string` to `GiftItem`
-- `AddItemScreen.tsx`: "Private note (only you see this)" field
+- `ItemFormScreen.tsx`: "Private note (only you see this)" field
 - `ListDetailScreen.tsx` / `ItemDetailModal.tsx`: render `ownerNote` only when `isOwner === true`
 
 ---
@@ -428,7 +428,7 @@ Notes on items visible only to the list owner — e.g. "Dad mentioned this in Oc
 ### 11. Smart Duplicate Detection
 Before saving a new item, warn if a very similar item name or URL already exists on the list. Prevents accidental duplicates.
 
-- `AddItemScreen.tsx`: on `handleAdd()`, before the `ListService.addItem()` call, query existing items and do a case-insensitive name comparison; if `similarity > 0.8` show an Alert with "A similar item exists — add anyway?"
+- `ItemFormScreen.tsx`: on `handleAdd()`, before the `ListService.addItem()` call, query existing items and do a case-insensitive name comparison; if `similarity > 0.8` show an Alert with "A similar item exists — add anyway?"
 - No new DB fields needed — purely client-side check
 
 ---
@@ -438,7 +438,7 @@ For registry-style lists where used items are acceptable, let owners specify the
 
 - Add `condition TEXT CHECK IN ('new','used','refurbished') DEFAULT 'new'` to `items` table
 - Add `condition?: 'new' | 'used' | 'refurbished'` to `GiftItem`
-- `AddItemScreen.tsx`: segmented control picker (default hidden, expand via toggle)
+- `ItemFormScreen.tsx`: segmented control picker (default hidden, expand via toggle)
 - `GiftItemRow.tsx`: small badge when condition is not 'new'
 
 ---
@@ -459,7 +459,7 @@ Owner flags a charity equivalent for any item — givers can donate there and ma
 
 - Add `charity_name TEXT NULL` and `charity_url TEXT NULL` to `items` table
 - Add `charityName?: string`, `charityUrl?: string` to `GiftItem`
-- `AddItemScreen.tsx`: collapsible "Charity alternative" section
+- `ItemFormScreen.tsx`: collapsible "Charity alternative" section
 - `ItemDetailModal.tsx`: secondary "Donate to [Charity] Instead" button below Claim; taps open `Linking.openURL(charityUrl)` then triggers claim flow
 
 ---
@@ -598,7 +598,7 @@ While browsing any website, tap Share → GiftList to add the current page to a 
 - `app.json`: add `intentFilters` (Android) for `ACTION_SEND` with `text/plain` MIME type; `CFBundleURLSchemes` (iOS)
 - **New hook** `src/hooks/useDeepLink.ts`: wraps `Linking.getInitialURL()` and `Linking.addEventListener` to extract shared URLs and route them
 - `AppNavigator.tsx`: on deep link with a URL param, navigate to `AddItem` with `url` pre-filled
-- `AddItemScreen.tsx`: accept optional `url` in route params; auto-trigger `handleUrlBlur()` on mount when present
+- `ItemFormScreen.tsx`: accept optional `url` in route params; auto-trigger `handleUrlBlur()` on mount when present
 
 ---
 
@@ -739,7 +739,7 @@ Show different subsets of items on the same list to different friend groups — 
 
 - Requires Friend Groups (Feature 28) and Item Tags (Feature 8)
 - Add `visible_to_groups UUID[] DEFAULT NULL` to `items` table — `NULL` means visible to everyone
-- `AddItemScreen.tsx` / item edit: "Visible to" multi-select group picker (only shown when the list has groups)
+- `ItemFormScreen.tsx` / item edit: "Visible to" multi-select group picker (only shown when the list has groups)
 - `ListDetailScreen.tsx` (non-owner): `ListService.getItems()` filters out items where `visible_to_groups` is set AND the viewer's friend groups don't intersect
 - New RPC `get_items_for_viewer(list_id, viewer_id)`: SECURITY DEFINER, handles the group intersection logic
 
@@ -764,7 +764,7 @@ Show different subsets of items on the same list to different friend groups — 
 Upload 2–5 images per item (different angles, color options). Displayed as a gallery in `ItemDetailModal`.
 
 - Add `image_uris TEXT[] DEFAULT '{}'` to `items` table (keep existing `image_uri` as primary)
-- `AddItemScreen.tsx`: "Add more photos" button using `expo-image-picker` (multi-select); upload to Supabase Storage
+- `ItemFormScreen.tsx`: "Add more photos" button using `expo-image-picker` (multi-select); upload to Supabase Storage
 - `ItemDetailModal.tsx`: horizontal image scroll/swiper replacing the single image
 
 ---
@@ -793,7 +793,7 @@ A private thread visible only to non-owners viewing the same list. Givers coordi
 Show which items appear on the most lists this week. Helps users discover popular gift ideas without leaving the app.
 
 - New RPC `get_trending_items(limit int)`: aggregates `items.name` / `items.url` across non-private lists, returns top N with count
-- `DashboardScreen.tsx`: "Trending Gifts" section above owned lists; tapping an item opens a pre-filled `AddItemScreen`
+- `DashboardScreen.tsx`: "Trending Gifts" section above owned lists; tapping an item opens a pre-filled `ItemFormScreen`
 - Opt-out: items on lists with `is_private = true` are excluded from aggregation
 
 ---
@@ -812,7 +812,7 @@ After the occasion, owners post a quick photo/reaction to received gifts. Givers
 Owner tracks their own savings toward an expensive item. Givers see a subtle urgency nudge.
 
 - Add `savings_target NUMERIC NULL` and `saved_amount NUMERIC DEFAULT 0` to `items` table
-- Owner-only inputs in `AddItemScreen.tsx` / `ItemDetailModal.tsx` (edit mode)
+- Owner-only inputs in `ItemFormScreen.tsx` / `ItemDetailModal.tsx` (edit mode)
 - `GiftItemRow.tsx`: for non-owners, show "Owner is saving toward this" progress bar
 
 ---
@@ -1033,7 +1033,7 @@ Attach 2–4 alternative versions to one item slot (e.g. "Any of these candles")
 - Add `variants?: ItemVariant[]` to `GiftItemUI`
 - `ListService.ts`: fetch variants alongside items; add `addVariant()` / `deleteVariant()` methods
 - `ItemDetailModal.tsx`: horizontal variant card scroll; tapping selects that version for claiming
-- `AddItemScreen.tsx`: "Add Alternative" button to attach variants
+- `ItemFormScreen.tsx`: "Add Alternative" button to attach variants
 
 ---
 
@@ -1119,7 +1119,7 @@ Detect when a listed item belongs to a series/set and suggest companion items.
 Scan a product barcode in-store to auto-fill item details.
 
 - New dependency: `expo-barcode-scanner`
-- `AddItemScreen.tsx`: camera icon opens scanner; scanned UPC triggers new Edge Function `lookupBarcode(upc)` that queries Open Food Facts / Barcode Lookup APIs
+- `ItemFormScreen.tsx`: camera icon opens scanner; scanned UPC triggers new Edge Function `lookupBarcode(upc)` that queries Open Food Facts / Barcode Lookup APIs
 
 ---
 
@@ -1127,7 +1127,7 @@ Scan a product barcode in-store to auto-fill item details.
 Add items by voice: "Add AirPods Pro to my Christmas list."
 
 - New dependencies: `react-native-voice` (STT) + `expo-speech` (TTS feedback)
-- Parse utterance: extract item name + list reference; navigate to `AddItemScreen` pre-filled
+- Parse utterance: extract item name + list reference; navigate to `ItemFormScreen` pre-filled
 - Microphone FAB button on `DashboardScreen.tsx`
 
 ---
@@ -1136,7 +1136,7 @@ Add items by voice: "Add AirPods Pro to my Christmas list."
 If an item is saved without a price, estimate it from the name and description using AI.
 
 - New Supabase Edge Function `estimatePrice(name, description)`: calls Claude API; returns estimated price range
-- `AddItemScreen.tsx`: if price field is blank on submit, call estimator; show result as a pre-fill suggestion with "Approximate" badge on the item card
+- `ItemFormScreen.tsx`: if price field is blank on submit, call estimator; show result as a pre-fill suggestion with "Approximate" badge on the item card
 
 ---
 
@@ -1294,7 +1294,7 @@ Let owners specify a preferred colour for an item (e.g. "the navy version, not b
 
 - Add `preferred_color TEXT NULL` to `items` table
 - Add `preferredColor?: string` to `GiftItem`
-- `AddItemScreen.tsx`: small "Preferred colour" text field below description
+- `ItemFormScreen.tsx`: small "Preferred colour" text field below description
 - `GiftItemRow.tsx`: show colour chip next to item name when set
 
 ---
@@ -1304,15 +1304,15 @@ Specify clothing/shoe sizes directly on the item card so givers never guess.
 
 - Add `preferred_size TEXT NULL` to `items` table
 - Add `preferredSize?: string` to `GiftItem`
-- `AddItemScreen.tsx`: "Size (optional)" input below the colour field
+- `ItemFormScreen.tsx`: "Size (optional)" input below the colour field
 - `GiftItemRow.tsx`: small grey size badge when set
 
 ---
 
 ### 103. One-Tap Add from Clipboard URL
-When the user opens `AddItemScreen`, detect a valid URL in the clipboard and offer a one-tap "Fill from clipboard" banner.
+When the user opens `ItemFormScreen`, detect a valid URL in the clipboard and offer a one-tap "Fill from clipboard" banner.
 
-- `AddItemScreen.tsx`: on mount call `Clipboard.getString()`; if it starts with `https://`, show a banner "URL detected — tap to auto-fill"
+- `ItemFormScreen.tsx`: on mount call `Clipboard.getString()`; if it starts with `https://`, show a banner "URL detected — tap to auto-fill"
 - Tapping fires the existing `handleUrlBlur()` logic with the clipboard URL
 - No new DB fields needed
 
@@ -1407,9 +1407,9 @@ Trigger a satisfying haptic burst when a giver successfully claims or unclaims a
 ---
 
 ### 114. Auto-Save Item Draft
-Preserve partially filled `AddItemScreen` fields to `AsyncStorage` so the user can leave and return without losing their work.
+Preserve partially filled `ItemFormScreen` fields to `AsyncStorage` so the user can leave and return without losing their work.
 
-- `AddItemScreen.tsx`: on every field change, debounce-write the current form state to `AsyncStorage` under key `draft_item_{listId}`
+- `ItemFormScreen.tsx`: on every field change, debounce-write the current form state to `AsyncStorage` under key `draft_item_{listId}`
 - On mount, check for an existing draft and restore it with an "Restore draft?" banner
 - On successful save or explicit "Discard", clear the draft key
 
@@ -1462,7 +1462,7 @@ Display a small emoji icon on `GiftListRow` reflecting the occasion type (🎂 b
 ### 120. Auto-Capitalise Item Names
 Force sentence-case on item name input so the list looks consistent.
 
-- `AddItemScreen.tsx`: set `autoCapitalize="sentences"` on the item name `TextInput`; on `onChangeText`, apply `str.charAt(0).toUpperCase() + str.slice(1)` for each word
+- `ItemFormScreen.tsx`: set `autoCapitalize="sentences"` on the item name `TextInput`; on `onChangeText`, apply `str.charAt(0).toUpperCase() + str.slice(1)` for each word
 
 ---
 
@@ -1503,7 +1503,7 @@ Swipe-left gesture on a `GiftItemRow` to delete the item (owner view only).
 ### 125. Character Count on Item Description
 Show a live character counter below the description field so users know when they're approaching the limit.
 
-- `AddItemScreen.tsx`: render `{description.length}/500` label below the description TextInput
+- `ItemFormScreen.tsx`: render `{description.length}/500` label below the description TextInput
 - Add `maxLength={500}` to the TextInput prop
 
 ---
@@ -1620,7 +1620,7 @@ Quick toggle to signal that the owner wants this exact item and alternatives are
 
 - Add `no_substitutions BOOLEAN DEFAULT false` to `items` (separate from the existing `substitutions` field which tracks whether substitutions are allowed; this is a clearer rename of the same concept — consider merging)
 - `GiftItemRow.tsx`: small "Exact only" badge when set
-- `AddItemScreen.tsx`: toggle replaces or clarifies the existing substitutions switch
+- `ItemFormScreen.tsx`: toggle replaces or clarifies the existing substitutions switch
 
 ---
 
@@ -1891,7 +1891,7 @@ After receiving a gift, the owner secretly rates each item 1–5 stars — visib
 While adding an item, suggest popular items in the same category from the platform's trending data.
 
 - **Requires Trending Items Feed (Feature 43)** for the underlying trending data
-- `AddItemScreen.tsx`: after tags are selected, call `get_trending_items(limit: 5, tags: selectedTags)` and show a "Others are wishing for…" horizontal scroll below the form
+- `ItemFormScreen.tsx`: after tags are selected, call `get_trending_items(limit: 5, tags: selectedTags)` and show a "Others are wishing for…" horizontal scroll below the form
 - Tapping pre-fills the name + URL fields
 
 ---
@@ -2014,7 +2014,7 @@ Search for and import items directly from Etsy listings into a wish list.
 
 - Etsy Open API v3: OAuth2 authentication; `GET /v3/application/listings/{listing_id}` for product data
 - **New service** `src/services/EtsyService.ts`: `fetchListing(listingId)` returns `ScrapedData`
-- `AddItemScreen.tsx`: detect `etsy.com` URLs and route through `EtsyService` instead of generic `extractProduct`
+- `ItemFormScreen.tsx`: detect `etsy.com` URLs and route through `EtsyService` instead of generic `extractProduct`
 - Store Etsy listing ID on items for real-time price refreshes
 
 ---
@@ -2109,7 +2109,7 @@ Earn points for positive gifting actions: timely claims, verified purchases, tha
 Curated editorial list of popular items by season / occasion — shown on Dashboard as discoverable content.
 
 - **New tables:** `seasonal_guides (id, title, occasion, season, active, sort_order, created_at)` and `guide_items (id, guide_id, name, description, price_range, url, image_uri, sort_order)`
-- **New screen** `src/screens/SeasonalGuideScreen.tsx`: tiled item grid; tapping opens a pre-filled `AddItemScreen`
+- **New screen** `src/screens/SeasonalGuideScreen.tsx`: tiled item grid; tapping opens a pre-filled `ItemFormScreen`
 - `DashboardScreen.tsx`: "Gift Ideas" banner card linking to the active guide
 - Admin-managed content via Supabase dashboard; no separate CMS required initially
 
@@ -2164,7 +2164,7 @@ Automatically assign tags to newly saved items by calling Claude API on the item
 Fetch and cache the `og:image` from item URLs when no photo is uploaded — ensures all item cards have a thumbnail without manual effort.
 
 - Extend the `extractProduct` Edge Function: also return `og_image_url`
-- `AddItemScreen.tsx`: if scrape returns an `og_image_url` and `imageUri` is empty, offer "Use this product image?" preview
+- `ItemFormScreen.tsx`: if scrape returns an `og_image_url` and `imageUri` is empty, offer "Use this product image?" preview
 - `ListService.addItem()` / `updateItem()`: store `image_uri = og_image_url` if accepted
 
 ---
@@ -2173,7 +2173,7 @@ Fetch and cache the `og:image` from item URLs when no photo is uploaded — ensu
 Strip tracking params from item URLs and inject the app's own affiliate parameters — generates revenue while users shop normally.
 
 - **New service** `src/services/AffiliateService.ts`: `processUrl(rawUrl)` — parses the URL, removes known third-party params, injects app affiliate tag per retailer (Amazon `tag=`, ShareASale `afftrack=`, etc.)
-- `AddItemScreen.tsx`: run all saved URLs through `AffiliateService.processUrl()` before storing
+- `ItemFormScreen.tsx`: run all saved URLs through `AffiliateService.processUrl()` before storing
 - **New table:** `affiliate_clicks (id, item_id, user_id, retailer, created_at)` — logged when a giver opens the item URL from `ItemDetailModal`
 
 ---
@@ -2296,10 +2296,10 @@ iOS 16+ Live Activity on the Lock Screen and Dynamic Island showing hours/days u
 ---
 
 ### 212. Image Recognition Item Add
-Point the camera at a product in a store or on packaging; the app identifies it and pre-fills `AddItemScreen`.
+Point the camera at a product in a store or on packaging; the app identifies it and pre-fills `ItemFormScreen`.
 
 - Supabase Edge Function `identifyProduct(image_base64)`: calls Google Cloud Vision API label detection + web detection; returns product name + possible URLs
-- `AddItemScreen.tsx`: "Scan product" camera button → capture photo → send to Edge Function → pre-fill name + trigger URL scrape if a product page is found
+- `ItemFormScreen.tsx`: "Scan product" camera button → capture photo → send to Edge Function → pre-fill name + trigger URL scrape if a product page is found
 - New dependency: `expo-camera`
 
 ---
@@ -2363,7 +2363,7 @@ Public REST API with OAuth2 that lets authorised third-party apps read and write
 Replace the plain-text description field with a simple rich-text editor supporting bold, bullet lists, and links.
 
 - New dependency: `react-native-rich-editor` or a custom implementation using `TextInput` + Markdown formatting
-- `AddItemScreen.tsx`: tabbed editor with "Simple" (plain text) and "Rich" (formatted) modes
+- `ItemFormScreen.tsx`: tabbed editor with "Simple" (plain text) and "Rich" (formatted) modes
 - `GiftItemRow.tsx` / `ItemDetailModal.tsx`: render Markdown to styled text using a lightweight Markdown renderer
 
 ---
@@ -2511,7 +2511,7 @@ Android smartwatch complication and quick-action tile mirroring the Apple Watch 
 "Add AirPods to my Christmas list" — natural language item creation via Siri Shortcuts and the Shortcuts app on iOS.
 
 - iOS App Intents extension (Swift): `AddGiftItemIntent` with parameters `name`, `listTitle`, `price`; exposes to Siri + Shortcuts app
-- React Native bridge: on app launch with an intent result, navigate to `AddItemScreen` pre-filled or silently add via `ListService.addItem()`
+- React Native bridge: on app launch with an intent result, navigate to `ItemFormScreen` pre-filled or silently add via `ListService.addItem()`
 - Donated shortcuts: after a user adds an item to "Christmas list" 3+ times, iOS suggests the shortcut in Spotlight
 - Requires iOS 16+ deployment target and Apple Developer account configuration
 
@@ -2552,13 +2552,13 @@ Conversational in-app assistant that asks questions and recommends specific prod
 
 - **New screen** `src/screens/ShopperChatScreen.tsx`: chat interface; messages sent to a Supabase Edge Function
 - Edge Function calls Claude API with a system prompt including the user's Gift DNA, budget, and the recipient's profile; asks clarifying questions; when confident, calls retailer APIs (Amazon, Etsy) and returns 3 product recommendations
-- Tapping a recommendation pre-fills `AddItemScreen`
+- Tapping a recommendation pre-fills `ItemFormScreen`
 - Conversation history stored in a `shopper_sessions` table; rate-limited (5 sessions/day free, unlimited for premium)
 
 ---
 
 ### 239. Computer Vision Item Identification
-Point the phone camera at any product; an on-device or cloud ML model identifies it and pre-fills `AddItemScreen`.
+Point the phone camera at any product; an on-device or cloud ML model identifies it and pre-fills `ItemFormScreen`.
 
 - **Requires Image Recognition (Feature 212)** — this is the full implementation with on-device model
 - On-device: Core ML (iOS) / TensorFlow Lite (Android) model for product classification, loaded via `react-native-fast-tflite`
@@ -2621,7 +2621,7 @@ Subscribe to monthly themed gift boxes and add a subscription as a wish list ite
 
 - Partner APIs: Cratejoy, FabFitFun, or Bespoke Post; OAuth or affiliate link integration
 - **New service** `src/services/SubscriptionBoxService.ts`: `getBoxes(category)`, `giftOneMonth(boxId, recipientAddress, paymentMethod)`
-- `AddItemScreen.tsx`: "Gift a subscription box" option in the item type picker; search + select a box; store as an item with `item_type = 'subscription_box'`
+- `ItemFormScreen.tsx`: "Gift a subscription box" option in the item type picker; search + select a box; store as an item with `item_type = 'subscription_box'`
 - `ItemDetailModal.tsx`: givers see "Gift one month" button; payment via Stripe; box ships directly to recipient
 
 ---
@@ -2782,7 +2782,7 @@ Let small business owners list their Shopify products on any user's wish list �
 
 - Shopify Partner app: OAuth2; webhooks for product updates and order fulfilment
 - **New service** `src/services/ShopifyService.ts`: `searchProducts(query)`, `getProduct(shopDomain, productId)`, `createOrder(lineItems, shippingAddress)`
-- `AddItemScreen.tsx`: "Search indie retailers" tab that queries connected Shopify stores; imports selected product as an item
+- `ItemFormScreen.tsx`: "Search indie retailers" tab that queries connected Shopify stores; imports selected product as an item
 - Revenue share: Shopify retailer pays a platform fee per fulfilled order via Stripe Connect
 
 ---
@@ -2852,7 +2852,7 @@ Short 15-second AI-generated video (using a generative video API) sent to the gi
 Add "Treat me to dinner" as a wish list item — givers can send a DoorDash or Uber Eats credit directly from the app.
 
 - DoorDash Drive API or Uber Eats Gift API: purchase a gift credit for a specific user
-- `AddItemScreen.tsx`: "Food delivery credit" item type; set the amount and preferred platform
+- `ItemFormScreen.tsx`: "Food delivery credit" item type; set the amount and preferred platform
 - `ItemDetailModal.tsx`: "Send dinner" button; giver selects amount and pays via Stripe; recipient receives in-app notification + the platform credit code via Message
 
 ---

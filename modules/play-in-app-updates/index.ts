@@ -5,6 +5,7 @@
 
 import { requireOptionalNativeModule } from 'expo';
 
+/** Where a flexible Play update download/install currently is. */
 export type PlayInstallStatus =
   | 'pending'
   | 'downloading'
@@ -15,6 +16,7 @@ export type PlayInstallStatus =
   | 'canceled'
   | 'unknown';
 
+/** What Google Play reports about an available update for this install. */
 export interface PlayUpdateState {
   /** A newer version is live on this user's Play track. */
   available: boolean;
@@ -25,6 +27,7 @@ export interface PlayUpdateState {
   installStatus: PlayInstallStatus;
 }
 
+/** The native module's API (Android only; `null` elsewhere). */
 interface PlayInAppUpdatesModule {
   check(): Promise<PlayUpdateState>;
   start(immediate: boolean): Promise<boolean>;

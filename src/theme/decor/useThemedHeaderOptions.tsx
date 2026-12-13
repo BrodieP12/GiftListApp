@@ -21,6 +21,7 @@ export const isLightColor = (hex: string) => {
   return yiq >= 160;
 };
 
+/** Header background drawn with the theme gradient. */
 const GradientHeader = ({ textColor }: { textColor: string }) => (
   <View style={{ flex: 1 }}>
     {/* Status-bar icons to match the header text. Unmounts with the header,
@@ -30,6 +31,7 @@ const GradientHeader = ({ textColor }: { textColor: string }) => (
   </View>
 );
 
+/** Stack header options matching the current theme, with a gradient when it has one. */
 export const useThemedHeaderOptions = (): StackNavigationOptions => {
   const { decor, colors } = useAppTheme();
   const hasGradient = !!decor.gradient;

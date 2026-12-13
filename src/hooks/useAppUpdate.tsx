@@ -27,6 +27,7 @@ import { UpdateModal } from '../components/common/UpdateModal';
 import { AppUpdateInfo } from '../types/updates';
 import type { PlayUpdateState } from '../../modules/play-in-app-updates';
 
+/** What `useAppUpdate` returns. */
 interface UpdateContextType {
   isChecking: boolean;
   updateInfo: AppUpdateInfo | null;
@@ -37,6 +38,7 @@ interface UpdateContextType {
 
 const UpdateContext = createContext<UpdateContextType | undefined>(undefined);
 
+/** Asks the user to restart so a downloaded Play update installs. */
 const askToRestart = () => {
   Alert.alert('Update ready', 'Restart GiftList to finish installing the update.', [
     { text: 'Later', style: 'cancel' },
@@ -44,6 +46,7 @@ const askToRestart = () => {
   ]);
 };
 
+/** Checks for store and Play updates at launch and shares the result through `useAppUpdate`. */
 export const UpdateProvider = ({ children }: { children: React.ReactNode }) => {
   const [isChecking, setIsChecking] = useState<boolean>(false);
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
@@ -51,6 +54,7 @@ export const UpdateProvider = ({ children }: { children: React.ReactNode }) => {
   const [error, setError] = useState<string | null>(null);
   const promptedThisLaunch = useRef(false);
 
+  /** Checks the store version config and Google Play for a newer version. */
   const checkForUpdates = useCallback(async () => {
     setIsChecking(true);
     setError(null);
@@ -72,6 +76,7 @@ export const UpdateProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, []);
 
+  /** Starts the update: Play's in-app flow when available, else the store link. Returns whether it started. */
   const openUpdate = useCallback(async (): Promise<boolean> => {
     if (playUpdate?.available || playUpdate?.inProgress) {
       const immediate =
@@ -164,6 +169,7 @@ export const UpdateProvider = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
+/** Update state and actions from the nearest `UpdateProvider`. */
 export const useAppUpdate = (): UpdateContextType => {
   const context = useContext(UpdateContext);
   if (!context) {

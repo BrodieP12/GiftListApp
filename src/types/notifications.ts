@@ -11,13 +11,16 @@ export type NotificationEventType =
   | 'item_claimed'
   | 'item_unclaimed';
 
+/** How loudly a notification is shown. */
 export type NotificationKind = 'urgent' | 'standard' | 'silent' | 'in_app';
 
+/** Notification categories (which decide action buttons). */
 export type NotificationCategoryId =
   | 'friend_request'
   | 'direct_message'
   | 'list_activity';
 
+/** Action buttons a notification can have. */
 export type NotificationActionId =
   | 'ACCEPT_FRIEND'
   | 'DECLINE_FRIEND'
@@ -27,6 +30,7 @@ export type NotificationActionId =
   | 'VIEW_LIST'
   | 'DISMISS';
 
+/** The user's settings for one event. */
 export interface NotificationEventConfig {
   enabled: boolean;
   kind: NotificationKind;
@@ -35,6 +39,7 @@ export interface NotificationEventConfig {
   includeActions: boolean;
 }
 
+/** All of the user's notification settings. */
 export interface NotificationPreferences {
   globalEnabled: boolean;
   events: Record<NotificationEventType, NotificationEventConfig>;
@@ -46,11 +51,13 @@ export interface NotificationPreferences {
 
 export type MuteTarget = 'list' | 'conversation';
 
+/** Where tapping a notification takes the user. */
 export type NotificationNavigationTarget =
   | { tab: 'FriendsTab' }
   | { tab: 'MessagesTab'; screen: 'Conversation'; params: { conversationId: string } }
   | { tab: 'ListsTab'; screen: 'ListDetail'; params: { listId: string; ownerId: string } };
 
+/** Data attached to a notification, read when it is tapped or acted on. */
 export interface NotificationActionData {
   eventType: NotificationEventType;
   friendRowId?: string;
@@ -61,6 +68,7 @@ export interface NotificationActionData {
   [key: string]: unknown;
 }
 
+/** What the in-app banner shows. */
 export interface InAppNotificationPayload {
   id: string;
   eventType: NotificationEventType;
@@ -70,6 +78,7 @@ export interface InAppNotificationPayload {
   data?: NotificationActionData;
 }
 
+/** Display information about an event, for the settings screen. */
 export interface NotificationEventMeta {
   type: NotificationEventType;
   label: string;

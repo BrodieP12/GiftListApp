@@ -21,8 +21,9 @@ import type { NotificationPreferences } from './notifications';
  *   and GDPR/consent requirements: a user under the minimum age must have
  *   `minorProtection.isMinor` set and a `parentEmail` on file, and every
  *   user must accept terms/privacy before using list-sharing features.
- * - `isPremium` gates access to paid features (e.g. ad-free experience,
- *   premium list limits) — see RetailerService/SmartAdBanner for consumers.
+ * - `isPremium` is reserved for paid features (none ship yet). Only admin
+ *   code can change it; the `protect_profile_flags` trigger (migration 010)
+ *   ignores client writes.
  */
 export interface User {
   uid: string;
