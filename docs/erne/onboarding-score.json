@@ -1,0 +1,19 @@
+{
+  "generatedAt": "2026-12-13T08:00:00Z",
+  "code": "main @ bc6158e",
+  "sourceHash": "ecgn0l",
+  "score": 8,
+  "max": 10,
+  "checks": [
+    { "name": "TypeScript strict mode", "pass": true, "detail": "tsconfig.json has strict: true" },
+    { "name": ".env.example exists", "pass": true, "detail": ".env.example lists Supabase, PostHog and Sentry vars plus Edge Function secrets" },
+    { "name": "README with setup instructions", "pass": true, "detail": "README.md (added with these docs) has quick start and links to docs/erne/setup.md" },
+    { "name": "Folder structure follows convention", "pass": true, "detail": "src/ with screens, components, hooks, services, navigation, theme, types" },
+    { "name": "Routes are typed", "pass": false, "detail": "Param lists exist for all 4 navigators, but MessagesTab params are `any`, the nav ref is useRef<any>, four screens use useNavigation<any>(), and FriendsScreen casts `as any`" },
+    { "name": "Components have JSDoc/TSDoc (>50%)", "pass": true, "detail": "16 of 21 component files have a /** */ block" },
+    { "name": "Test files exist (>10% ratio)", "pass": true, "detail": "24 test files / 90 non-test source files in src/ = 26.7%" },
+    { "name": "Error boundary implemented", "pass": true, "detail": "ErrorBoundary wraps the app in App.tsx (root only, none per screen)" },
+    { "name": "Linting configured (ESLint + Prettier)", "pass": false, "detail": "No ESLint or Prettier config or dependency" },
+    { "name": "Git hooks or CI configured", "pass": true, "detail": ".github/workflows: release-android.yml, supabase-deploy.yml, ota-update.yml (no PR lint/test workflow)" }
+  ]
+}
