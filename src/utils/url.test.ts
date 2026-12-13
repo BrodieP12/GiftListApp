@@ -1,0 +1,40 @@
+import { Linking } from 'react-native';
+import { parseUrlInput, isWebUrl, openItemLink } from './url';
+
+describe('parseUrlInput', () => {
+  it('treats a blank field as no link', () => {
+    expect(parseUrlInput('  ')).toEqual({ ok: true, value: null });
+  });
+
+  it('keeps web links and adds https:// when the scheme is missing', () => {
+    expect(parseUrlInput('https://shop.example/bike')).toEqual({ ok: true, value: 'https://shop.example/bike' });
+    expect(parseUrlInput(' shop.example/bike ')).toEqual({ ok: true, value: 'https://shop.example/bike' });
+  });
+
+  it('rejects other schemes and links that are too long', () => {
+    expect(parseUrlInput('javascript:alert(1)').ok).toBe(false);
+    expect(parseUrlInput('intent://scan#Intent;end').ok).toBe(false);
+    expect(parseUrlInput(`https://a.example/${'x'.repeat(2100)}`).ok).toBe(false);
+  });
+});
+
+describe('openItemLink', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+    jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('opens web links', async () => {
+    await openItemLink('https://shop.example/bike');
+    expect(Linking.openURL).toHaveBeenCalledWith('https://shop.example/bike');
+  });
+
+  it('ignores anything that is not a web link', async () => {
+    expect(isWebUrl('tel:123')).toBe(false);
+    await openItemLink('tel:123');
+    await openItemLink(null);
+    expect(Linking.openURL).not.toHaveBeenCalled();
+  });
+});

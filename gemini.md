@@ -20,7 +20,7 @@ GiftListApp is a cross-platform mobile application built to help users seamlessl
 ### 1. Navigation Flow
 The app uses a Stack Navigator (`AppNavigator.tsx`), conditionally rendering based on user authentication state managed by the `useAuth` hook.
 - **Unauthenticated:** Shows `LoginScreen`
-- **Authenticated:** Shows `DashboardScreen` (Home), `ListDetailScreen`, `AddItemScreen`, and tab flows.
+- **Authenticated:** Shows `DashboardScreen` (Home), `ListDetailScreen`, `ItemFormScreen`, and tab flows.
 
 ### 2. State & Theming
 - **Theming:** Implements custom Light/Dark themes using a `ThemeProvider` context (`src/theme/ThemeContext`).

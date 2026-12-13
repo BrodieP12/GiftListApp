@@ -24,6 +24,10 @@
 --      so anonymous feedback and feedback sent while signed out (the shake
 --      button on the sign-in screen) always failed; 010 already sets both to
 --      null for those. Also lets delete-account anonymize a user's feedback.
+--   8. items: the database stamps updated_at whenever an item's details
+--      change, so the app can warn someone who claimed an item that the owner
+--      edited it afterwards. The server clock is used so a phone with the
+--      wrong time can't hide an edit.
 --
 -- Safe for every shipped app version (v1.0.12 and later): v1.0.18 and older
 -- send their own share code on create, which is kept; on later saves the
@@ -213,5 +217,31 @@ revoke all on function public.handle_new_user() from public, anon, authenticated
 -- ------------------------------------------------------------------------------
 alter table public.feedback alter column user_id drop not null;
 alter table public.feedback alter column user_email drop not null;
+
+-- ------------------------------------------------------------------------------
+-- 8. items.updated_at
+-- ------------------------------------------------------------------------------
+create or replace function public.stamp_item_updated_at()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if (new.name, new.description, new.price, new.url, new.image_uri, new.substitutions)
+     is distinct from
+     (old.name, old.description, old.price, old.url, old.image_uri, old.substitutions) then
+    new.updated_at := now();
+  else
+    new.updated_at := old.updated_at;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.stamp_item_updated_at() from public, anon, authenticated;
+
+drop trigger if exists stamp_item_updated_at on public.items;
+create trigger stamp_item_updated_at
+  before update on public.items
+  for each row execute function public.stamp_item_updated_at();
 
 commit;

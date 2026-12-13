@@ -150,3 +150,41 @@ describe('ListService members', () => {
     await expect(ListService.removeMember('list1', 'a')).rejects.toThrow('Could not remove');
   });
 });
+
+describe('ListService.updateItem', () => {
+  it('writes only the given fields, mapped to columns', async () => {
+    const select = jest.fn().mockResolvedValue({ data: [{ id: 'item-1' }], error: null });
+    const builder = chainedBuilder({ select });
+    mockFrom.mockReturnValue(builder);
+
+    await ListService.updateItem('item-1', { name: 'Blue bike', imageUri: null, price: 10 });
+    expect(builder.update).toHaveBeenCalledWith({ name: 'Blue bike', image_uri: null, price: 10 });
+    expect(builder.eq).toHaveBeenCalledWith('id', 'item-1');
+  });
+
+  it('throws when no row was updated (deleted, or not the owner)', async () => {
+    mockFrom.mockReturnValue(chainedBuilder({
+      select: jest.fn().mockResolvedValue({ data: [], error: null }),
+    }));
+    await expect(ListService.updateItem('item-1', { name: 'x' })).rejects.toThrow('could not be updated');
+  });
+});
+
+describe('ListService.getItem', () => {
+  it('maps the row, or returns null when it is not visible', async () => {
+    mockFrom.mockReturnValue(chainedBuilder({
+      maybeSingle: jest.fn().mockResolvedValue({
+        data: { id: 'item-1', list_id: 'list-1', name: 'Bike', substitutions: true, updated_at: '2026-12-02T00:00:00Z' },
+        error: null,
+      }),
+    }));
+    await expect(ListService.getItem('item-1')).resolves.toMatchObject({
+      id: 'item-1', listId: 'list-1', name: 'Bike', substitutions: true, updatedAt: '2026-12-02T00:00:00Z',
+    });
+
+    mockFrom.mockReturnValue(chainedBuilder({
+      maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+    }));
+    await expect(ListService.getItem('missing')).resolves.toBeNull();
+  });
+});

@@ -146,7 +146,7 @@ All remaining packages are actively maintained, have no known vulnerabilities, a
 | `react-native` | ✅ Core framework |
 | `expo` | ✅ Core framework |
 | `expo-status-bar` | ✅ Used by Expo |
-| `expo-image-picker` | ✅ Used in `AddItemScreen.tsx` |
+| `expo-image-picker` | ✅ Used in `ItemFormScreen.tsx` |
 | `expo-application` | ✅ Used in `FeedbackService.ts` |
 | `firebase` | ✅ Used in `firebase.ts` and services |
 | `@react-native-async-storage/async-storage` | ✅ Used in `firebase.ts` |

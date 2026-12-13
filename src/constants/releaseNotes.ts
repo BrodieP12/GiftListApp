@@ -28,6 +28,19 @@ export function noteKey(note: ReleaseNote): string {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '1.0.19',
+    date: '2026-12-13',
+    title: 'Edit your items',
+    highlights: [
+      'Change an item after adding it: tap it on your list, then Edit Item to update its name, price, link, description or photo.',
+      'If you claimed something and the list owner changes it later, you’ll see “Changed since you claimed”, so you can check it’s still right.',
+      'Leave a list someone shared with you, or remove people from your own lists.',
+      'Archived lists now have their own page in Settings, where you can restore or delete them.',
+      'You can delete your account from Settings › Account.',
+      'Messages can now only be sent between friends, and lots of smaller fixes.',
+    ],
+  },
+  {
     version: '1.0.18',
     update: 1,
     date: '2026-12-11',

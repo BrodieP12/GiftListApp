@@ -4,6 +4,10 @@
 
 begin;
 
+-- 8. items.updated_at
+drop trigger if exists stamp_item_updated_at on public.items;
+drop function if exists public.stamp_item_updated_at();
+
 -- 1. messages
 drop policy if exists "Friends can send messages" on public.messages;
 create policy "Participants can send messages" on public.messages

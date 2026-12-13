@@ -121,6 +121,37 @@ exception when insufficient_privilege then null;
 end $$;
 reset role;
 
+-- ------------------------------------------------------------- item edits
+select pg_temp.expect((select updated_at is null from public.items
+  where id = '20000000-0000-0000-0000-000000000001'), 'a new item has not been edited');
+set role authenticated;
+select pg_temp.as_user(:o);
+update public.items set name = 'Red bike', updated_at = '2000-01-01'
+  where id = '20000000-0000-0000-0000-000000000001';
+reset role;
+select pg_temp.expect((select updated_at > now() - interval '1 minute' from public.items
+  where id = '20000000-0000-0000-0000-000000000001'), 'an edit is stamped with the server time');
+create temp table stamped as select updated_at from public.items
+  where id = '20000000-0000-0000-0000-000000000001';
+grant select on stamped to authenticated;
+set role authenticated;
+select pg_temp.as_user(:o);
+update public.items set name = 'Red bike' where id = '20000000-0000-0000-0000-000000000001';
+reset role;
+select pg_temp.expect((select i.updated_at = s.updated_at from public.items i, stamped s
+  where i.id = '20000000-0000-0000-0000-000000000001'), 'saving without changes keeps the stamp');
+insert into public.list_members values ('10000000-0000-0000-0000-000000000001', :m, 'member')
+  on conflict do nothing;
+set role authenticated;
+select pg_temp.as_user(:m);
+update public.items set name = 'Hacked' where id = '20000000-0000-0000-0000-000000000001';
+reset role;
+select pg_temp.expect((select name = 'Red bike' from public.items
+  where id = '20000000-0000-0000-0000-000000000001'), 'a member cannot edit the owner''s item');
+select pg_temp.expect(not has_function_privilege('authenticated', 'public.stamp_item_updated_at()', 'execute'),
+  'the stamp trigger function is not callable');
+delete from public.list_members where list_id = '10000000-0000-0000-0000-000000000001' and user_id = :m;
+
 -- --------------------------------------------------------- account deletion
 insert into public.list_members values ('10000000-0000-0000-0000-000000000001', :m, 'member');
 insert into public.claims values ('20000000-0000-0000-0000-000000000001',

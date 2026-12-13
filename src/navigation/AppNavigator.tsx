@@ -37,7 +37,7 @@ import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
 import { SetNewPasswordScreen } from '../screens/SetNewPasswordScreen';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import { ListDetailScreen } from '../screens/ListDetailScreen';
-import { AddItemScreen } from '../screens/AddItemScreen';
+import { ItemFormScreen } from '../screens/ItemFormScreen';
 import { ListEditScreen } from '../screens/ListEditScreen';
 import { UserProfileScreen } from '../screens/UserProfileScreen';
 import { AccountSettingsScreen } from '../screens/AccountSettingsScreen';
@@ -65,7 +65,7 @@ export type RecoveryStackParamList = {
 };
 
 /** Screens available once the user is signed in, with their route params.
- * Note: several of these (`ListDetail`, `AddItem`, `ListEdit`) carry a
+ * Note: several of these (`ListDetail`, `AddItem`, `EditItem`, `ListEdit`) carry a
  * `listId`, and `ListDetail` additionally carries `ownerId` so the detail
  * screen can determine claim-visibility (owner vs. non-owner) without an
  * extra fetch. */
@@ -73,6 +73,7 @@ export type AppStackParamList = {
   Dashboard: undefined;
   ListDetail: { listId: string; ownerId: string };
   AddItem: { listId: string };
+  EditItem: { listId: string; itemId: string };
   ListEdit: { listId: string };
   UserProfileScreen: undefined;
   AccountSettings: undefined;
@@ -139,15 +140,16 @@ const RecoveryNavigator = () => {
 };
 
 /** "Lists" tab stack: Dashboard (list of the user's/shared lists) -> list
- * detail -> add/edit item screens. `AddItem` is presented as a modal sheet
- * rather than a pushed screen. */
+ * detail -> add/edit item screens. `AddItem` and `EditItem` share one form
+ * and are presented as modal sheets rather than pushed screens. */
 const ListsStack = () => {
   const headerOptions = useThemedHeaderOptions();
   return (
     <AppStack.Navigator screenOptions={headerOptions}>
       <AppStack.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'My Lists' }} />
       <AppStack.Screen name="ListDetail" component={ListDetailScreen} options={{ title: 'List Details' }} />
-      <AppStack.Screen name="AddItem" component={AddItemScreen} options={{ presentation: 'modal', title: 'Add Item' }} />
+      <AppStack.Screen name="AddItem" component={ItemFormScreen} options={{ presentation: 'modal', title: 'Add Item' }} />
+      <AppStack.Screen name="EditItem" component={ItemFormScreen} options={{ presentation: 'modal', title: 'Edit Item' }} />
       <AppStack.Screen name="ListEdit" component={ListEditScreen} options={{ title: 'Edit List' }} />
     </AppStack.Navigator>
   );

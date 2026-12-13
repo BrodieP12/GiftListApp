@@ -24,11 +24,14 @@ create table public.list_members (list_id uuid references public.lists on delete
 create table public.items (id uuid primary key default gen_random_uuid(),
   list_id uuid references public.lists on delete cascade,
   owner_id uuid constraint items_owner_id_fkey references public.profiles,
-  name text not null, description text, url text, image_uri text);
+  name text not null, description text not null default '', url text, image_uri text,
+  price numeric, substitutions boolean not null default false,
+  created_at timestamptz not null default now(), updated_at timestamptz);
 create table public.claims (item_id uuid primary key references public.items on delete cascade,
   list_id uuid references public.lists on delete cascade,
   claimed_by uuid constraint claims_claimed_by_fkey references public.profiles,
-  list_owner_id uuid constraint claims_list_owner_id_fkey references public.profiles);
+  list_owner_id uuid constraint claims_list_owner_id_fkey references public.profiles,
+  claimed_at timestamptz default now());
 create table public.friends (id uuid primary key default gen_random_uuid(),
   requester_id uuid references public.profiles on delete cascade,
   addressee_id uuid references public.profiles on delete cascade, status text);

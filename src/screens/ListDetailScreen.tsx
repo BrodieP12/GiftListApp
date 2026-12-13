@@ -32,7 +32,8 @@ import { posthog } from '../config/posthog';
  *   there and avoid an extra fetch just to determine ownership.
  * - Owner-only header "edit" button navigates to `ListEdit` with
  *   `{ listId }`.
- * - Owner-only FAB navigates to `AddItem` with `{ listId }`.
+ * - Owner-only FAB navigates to `AddItem` with `{ listId }`; the owner's
+ *   "Edit Item" button in the item sheet navigates to `EditItem`.
  * - Non-owners get a header "leave" button that removes them from the list
  *   (releasing their claims) and goes back to the dashboard.
  *
@@ -108,6 +109,12 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
       setConfirmVisible(false);
       setDeleteTargetId(null);
     }
+  };
+
+  /** Closes the item sheet and opens the edit form for that item (owner only). */
+  const handleEditItem = (item: GiftItemUI) => {
+    setSelectedItem(null);
+    navigation.navigate('EditItem', { listId, itemId: item.id });
   };
 
   /** Claims or releases an item and records which one happened. */
@@ -212,6 +219,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
         currentUserId={currentUserId}
         onClose={() => setSelectedItem(null)}
         onToggleClaim={handleClaimToggle}
+        onEdit={handleEditItem}
       />
     </SafeAreaView>
   );

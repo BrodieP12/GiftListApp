@@ -6,7 +6,7 @@ import { CrashLogger } from './LoggingService';
  * ImageUploadService
  * -------------------
  * Handles turning a locally-picked photo (from `expo-image-picker`, e.g. in
- * AddItemScreen) into a moderated, publicly-hosted URL suitable for
+ * ItemFormScreen) into a moderated, publicly-hosted URL suitable for
  * `GiftItem.imageUri`.
  *
  * Business rule: no image reaches permanent storage without first passing

@@ -342,7 +342,8 @@ export const ListService = {
   // --- ITEMS ---
 
   /**
-   * Adds a gift item to a list. Omitted fields are stored as `null`/`false`.
+   * Adds a gift item to a list. Omitted fields are stored as empty, `null` or
+   * `false` (the description column is NOT NULL, so it defaults to "").
    *
    * @param ownerId - Stored as the item's `owner_id`; RLS authorizes by the
    *   list's owner, so only the list owner can add items.
@@ -353,7 +354,7 @@ export const ListService = {
       list_id: listId,
       owner_id: ownerId,
       name: item.name,
-      description: item.description ?? null,
+      description: item.description ?? '',
       price: item.price ?? null,
       image_uri: item.imageUri ?? null,
       url: item.url ?? null,
@@ -364,11 +365,15 @@ export const ListService = {
 
   /**
    * Partially updates a gift item; only the fields present in `updates` are
-   * written. RLS limits this to the list's owner.
-   * @throws {PostgrestError} If RLS rejects the update or on any other error.
+   * written. RLS limits this to the list's owner, and the database stamps
+   * `updated_at` itself (migration 013) so claimers can tell the item changed.
+   *
+   * @throws {Error} If nothing was updated (the item is gone or the caller
+   *   doesn't own its list - RLS hides such rows rather than raising).
+   * @throws {PostgrestError} On any other database error.
    */
   async updateItem(itemId: string, updates: Partial<GiftItem>): Promise<void> {
-    const payload: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    const payload: Record<string, unknown> = {};
     if (updates.name !== undefined) payload.name = updates.name;
     if (updates.description !== undefined) payload.description = updates.description;
     if (updates.price !== undefined) payload.price = updates.price;
@@ -376,8 +381,29 @@ export const ListService = {
     if (updates.url !== undefined) payload.url = updates.url;
     if (updates.substitutions !== undefined) payload.substitutions = updates.substitutions;
 
-    const { error } = await supabase.from('items').update(payload).eq('id', itemId);
+    const { data, error } = await supabase
+      .from('items')
+      .update(payload)
+      .eq('id', itemId)
+      .select('id');
     if (error) throw error;
+    if (!data || data.length === 0) {
+      throw new Error('This item could not be updated. It may have been deleted.');
+    }
+  },
+
+  /**
+   * One item by id, or `null` if it doesn't exist or the caller can't see it.
+   * @throws {PostgrestError} On a database error.
+   */
+  async getItem(itemId: string): Promise<GiftItem | null> {
+    const { data, error } = await supabase
+      .from('items')
+      .select('*')
+      .eq('id', itemId)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? mapRowToItem(data) : null;
   },
 
   /**

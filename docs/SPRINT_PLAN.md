@@ -33,7 +33,7 @@ Built from `docs/AuditReport.md`, the migration notes, and the 300-item table in
 | B10 | Low | `searchUsersByEmail` uses `ilike '%q%'` (table scan), and lets users enumerate emails. Prefer exact or prefix match. | `UserService.ts:136` |
 | B11 | Low | `createStyles(colors)` is rebuilt on each render. `GiftItemRow` and `GiftListRow` are not memoized. | components |
 | B12 | Low | Leftover Firebase: `@react-native-firebase/*` still in `package.json`, orphaned `functions/`, `firebase.json`, `google-services.json`, and `gemini.md` describing the wrong backend. | repo root |
-| B13 | Low | `CreateProfile.tsx` is a state-heavy component (`useReducer` or a form library would help). (The `AddItemScreen` image aspect is already `[1, 1]`, so that audit item is done.) | screens |
+| B13 | Low | `CreateProfile.tsx` is a state-heavy component (`useReducer` or a form library would help). (The `ItemFormScreen` image aspect is already `[1, 1]`, so that audit item is done.) | screens |
 
 ### Bug Sprint 1: Make it safe and verifiable
 **Goal:** the test suite is green and the core loop (list → item → claim → join) is verified on-device.
@@ -77,7 +77,7 @@ Rules used to group features: (1) put dependencies before dependents, (2) group 
 **Feature Sprints 1–12 cover the Small and Medium features plus the highest-value Large ones.** The remaining features (mostly XL, L and Business) are grouped into themes at the bottom and should be re-planned after Sprint 12, once real usage data exists. A few features are not yet placed in a sprint or theme (for example #43 Trending Items, #54 Friend Activity Feed, #75 Gift Inspiration, #81 Multi-Occasion Planning, #90 Multi-Language, #94 Public Profile, #64 Compatibility Score, #65 Household Lists, #66 Secret Santa, #69 Bulk Import), so sweep these into Sprint 12 or the later themes when you review.
 
 ### Sprint 1: Item essentials (all Small, all `items` table)
-One migration, one pass through `AddItemScreen` and `GiftItemRow`.
+One migration, one pass through `ItemFormScreen` and `GiftItemRow`.
 - #1 Item Priority, #6 Expiring Items (Need By), #8 Tags, #12 Condition, #101 Color, #102 Size
 - #9 "Already Own" flag, #10 Private Owner Notes, #3 Giver Notes
 - #125 Char count on description, #120 Auto-capitalise names, #121 "Added X days ago", #149 Remove item photo, #150 Expand/collapse descriptions
