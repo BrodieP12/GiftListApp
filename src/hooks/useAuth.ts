@@ -88,8 +88,9 @@ const AuthContext = createContext<AuthContextType>({
  *   currently persisted (`supabase.auth.getSession()`) so the app doesn't
  *   flash a logged-out state while Supabase restores a saved session, and
  *   (2) subscribes to `onAuthStateChange` for all future auth events.
- * - Every time a session appears (initial load or a later auth event),
- *   `loadProfile` is triggered to fetch/create the matching profile row.
+ * - When the signed-in user changes (initial load or a later auth event),
+ *   `loadProfile` fetches/creates the matching profile row. Events for the
+ *   same user (token refresh) only update `session`.
  * - On unmount, the auth listener subscription is torn down to avoid
  *   calling `setState` on an unmounted provider and to avoid leaking a
  *   duplicate listener if the provider were ever remounted.
@@ -100,6 +101,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const identifiedUserId = useRef<string | null>(null);
   const hasResolvedAuthState = useRef(false);
+  // User whose profile is loaded or loading. Auth events for the same user
+  // (hourly TOKEN_REFRESHED, USER_UPDATED, the INITIAL_SESSION that
+  // duplicates getSession) must not reload it: that flips `loading`, and
+  // RootNavigator then unmounts every screen and loses the user's place.
+  const profileUid = useRef<string | null>(null);
   const [isRecoveringPassword, setIsRecoveringPassword] = useState(false);
   // Tells the auth listener (registered once on mount, so it can't read
   // state) not to treat a session as a sign-in. Set *before* a recovery
@@ -108,11 +114,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // a rejected link doesn't flash the new-password screen.
   const recoveringRef = useRef(false);
   const handledLinks = useRef(new Set<string>());
-  // The uid whose profile is loaded (or loading). Auth events for the same
-  // uid (hourly TOKEN_REFRESHED, USER_UPDATED, the INITIAL_SESSION that
-  // duplicates getSession) must not reload it: that flips `loading`, and
-  // RootNavigator then unmounts every screen and loses the user's place.
-  const profileUidRef = useRef<string | null>(null);
 
   /** Sets the recovery flag in both the ref (for listeners) and state (for rendering). */
   const setRecovering = (value: boolean) => {
@@ -171,8 +172,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       syncPostHogIdentity(session);
       setSession(session);
-      if (session && !recoveringRef.current) loadProfileOnce(session.user.id, session.user.email ?? '');
-      else setLoading(false);
+      if (!session || recoveringRef.current) setLoading(false);
+      else if (session.user.id !== profileUid.current) {
+        loadProfile(session.user.id, session.user.email ?? '');
+      }
     });
 
     // Listen for auth changes. This single listener covers sign-in,
@@ -189,9 +192,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // `setNewPassword` succeeds. Covers PASSWORD_RECOVERY, USER_UPDATED
         // and any token refresh during recovery.
         if (recoveringRef.current) return;
-        loadProfileOnce(session.user.id, session.user.email ?? '');
+        // Token refreshes keep the same user; reloading would swap the whole app for a spinner.
+        if (session.user.id !== profileUid.current) {
+          loadProfile(session.user.id, session.user.email ?? '');
+        }
       } else {
-        profileUidRef.current = null;
+        profileUid.current = null;
         setRecovering(false);
         setUser(null);
         Sentry.setUser(null);
@@ -241,7 +247,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
    * duplicated inline.
    */
   const loadProfile = async (uid: string, email: string) => {
-    profileUidRef.current = uid;
+    profileUid.current = uid;
     setLoading(true);
     try {
       let profile = await UserService.getUserProfile(uid);
@@ -252,18 +258,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setUser(profile);
     } catch (error) {
       CrashLogger.error(error, 'AuthProvider.loadProfile');
-      // Let the next auth event (or app restart) try again.
-      profileUidRef.current = null;
+      profileUid.current = null; // let the next auth event retry
       setUser(null);
     } finally {
       setLoading(false);
     }
-  };
-
-  /** `loadProfile`, unless this uid's profile is already loaded or loading. */
-  const loadProfileOnce = (uid: string, email: string) => {
-    if (profileUidRef.current === uid) return;
-    loadProfile(uid, email);
   };
 
   // Signs out of Supabase Auth. Intentionally does not clear `user`/

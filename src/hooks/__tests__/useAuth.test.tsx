@@ -170,6 +170,27 @@ describe('AuthProvider password recovery', () => {
     expect(get().isRecoveringPassword).toBe(false);
   });
 
+  test('a token refresh keeps the app mounted and does not reload the profile', async () => {
+    currentSession = recoverySession;
+    const get = await renderProvider();
+    expect(get().user).toEqual(profile);
+    expect(UserService.getUserProfile).toHaveBeenCalledTimes(1);
+
+    const loadingDuringRefresh: boolean[] = [];
+    await act(async () => {
+      listener('TOKEN_REFRESHED', recoverySession);
+      loadingDuringRefresh.push(get().loading);
+    });
+    expect(loadingDuringRefresh).toEqual([false]);
+    expect(get().loading).toBe(false);
+    expect(UserService.getUserProfile).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      listener('SIGNED_IN', { user: { id: 'uid-2', email: 'sam@example.com' } });
+    });
+    expect(UserService.getUserProfile).toHaveBeenLastCalledWith('uid-2');
+  });
+
   test('other links are ignored', async () => {
     initialUrl = 'giftlistapp://something-else';
     const get = await renderProvider();
@@ -201,17 +222,6 @@ describe('AuthProvider profile loading', () => {
     });
     expect(UserService.getUserProfile).toHaveBeenCalledTimes(1);
     expect(get().user).toEqual(profile);
-  });
-
-  test('a token refresh keeps the screens mounted instead of reloading the profile', async () => {
-    const get = await renderProvider();
-    const loadingStates: boolean[] = [];
-    await act(async () => {
-      listener('TOKEN_REFRESHED', session);
-      loadingStates.push(get().loading);
-    });
-    expect(UserService.getUserProfile).toHaveBeenCalledTimes(1);
-    expect(loadingStates).toEqual([false]);
   });
 
   test('signing in as someone else after signing out loads their profile', async () => {
