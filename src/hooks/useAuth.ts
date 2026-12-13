@@ -85,8 +85,9 @@ const AuthContext = createContext<AuthContextType>({
  *   currently persisted (`supabase.auth.getSession()`) so the app doesn't
  *   flash a logged-out state while Supabase restores a saved session, and
  *   (2) subscribes to `onAuthStateChange` for all future auth events.
- * - Every time a session appears (initial load or a later auth event),
- *   `loadProfile` is triggered to fetch/create the matching profile row.
+ * - When the signed-in user changes (initial load or a later auth event),
+ *   `loadProfile` fetches/creates the matching profile row. Events for the
+ *   same user (token refresh) only update `session`.
  * - On unmount, the auth listener subscription is torn down to avoid
  *   calling `setState` on an unmounted provider and to avoid leaking a
  *   duplicate listener if the provider were ever remounted.
@@ -97,6 +98,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const identifiedUserId = useRef<string | null>(null);
   const hasResolvedAuthState = useRef(false);
+  // User whose profile is loaded or loading.
+  const profileUid = useRef<string | null>(null);
   const [isRecoveringPassword, setIsRecoveringPassword] = useState(false);
   // Tells the auth listener (registered once on mount, so it can't read
   // state) not to treat a session as a sign-in. Set *before* a recovery
@@ -162,8 +165,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       syncPostHogIdentity(session);
       setSession(session);
-      if (session && !recoveringRef.current) loadProfile(session.user.id, session.user.email ?? '');
-      else setLoading(false);
+      if (!session || recoveringRef.current) setLoading(false);
+      else if (session.user.id !== profileUid.current) {
+        loadProfile(session.user.id, session.user.email ?? '');
+      }
     });
 
     // Listen for auth changes. This single listener covers sign-in,
@@ -180,8 +185,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // `setNewPassword` succeeds. Covers PASSWORD_RECOVERY, USER_UPDATED
         // and any token refresh during recovery.
         if (recoveringRef.current) return;
-        loadProfile(session.user.id, session.user.email ?? '');
+        // Token refreshes keep the same user; reloading would swap the whole app for a spinner.
+        if (session.user.id !== profileUid.current) {
+          loadProfile(session.user.id, session.user.email ?? '');
+        }
       } else {
+        profileUid.current = null;
         setRecovering(false);
         setUser(null);
         Sentry.setUser(null);
@@ -231,6 +240,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
    * duplicated inline.
    */
   const loadProfile = async (uid: string, email: string) => {
+    profileUid.current = uid;
     setLoading(true);
     try {
       let profile = await UserService.getUserProfile(uid);
@@ -241,6 +251,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setUser(profile);
     } catch (error) {
       CrashLogger.error(error, 'AuthProvider.loadProfile');
+      profileUid.current = null; // let the next auth event retry
       setUser(null);
     } finally {
       setLoading(false);

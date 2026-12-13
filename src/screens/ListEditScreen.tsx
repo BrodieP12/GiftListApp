@@ -159,6 +159,8 @@ export const ListEditScreen = () => {
       await ListService.updateList(listId, {
         title: title.trim(),
         isPrivate: isPrivate,
+        // Keep the existing code; updateList only makes a new one when there is none.
+        shareCode: list?.shareCode ?? undefined,
         inheritStorePreferences: inheritStores,
         preferredRetailers: inheritStores ? null : selectedRetailers,
       });
