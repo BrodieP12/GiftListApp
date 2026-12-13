@@ -93,4 +93,57 @@ describe('useLists Hook', () => {
         expect(ListService.createList).toHaveBeenCalledWith('user123', 'My New List', true);
         expect(result).toEqual({ listId: 'new-123', shareCode: 'ABCD' });
     });
+
+    it('puts an archived list back where it was if archiving fails', async () => {
+        const lists = [{ id: '1', title: 'A' }, { id: '2', title: 'B' }, { id: '3', title: 'C' }];
+        (ListService.listenToOwnedLists as jest.Mock).mockImplementation((uid, onUpdate) => {
+            onUpdate(lists);
+            return jest.fn();
+        });
+        (ListService.listenToSharedLists as jest.Mock).mockImplementation((uid, onUpdate) => {
+            onUpdate([]);
+            return jest.fn();
+        });
+        (ListService.archiveList as jest.Mock).mockRejectedValue(new Error('offline'));
+
+        let hookResult: any;
+        const TestComponent = () => {
+            hookResult = useLists('user123');
+            return null;
+        };
+        await act(async () => {
+            create(<TestComponent />);
+        });
+
+        await act(async () => {
+            await expect(hookResult.archiveList('2')).rejects.toThrow('offline');
+        });
+        expect(hookResult.ownedLists).toEqual(lists);
+    });
+
+    it('leaving a shared list hides it and asks the service to remove the membership', async () => {
+        (ListService.listenToOwnedLists as jest.Mock).mockImplementation((uid, onUpdate) => {
+            onUpdate([]);
+            return jest.fn();
+        });
+        (ListService.listenToSharedLists as jest.Mock).mockImplementation((uid, onUpdate) => {
+            onUpdate([{ id: 's1', title: 'Shared' }]);
+            return jest.fn();
+        });
+        (ListService.removeMember as jest.Mock).mockResolvedValue(undefined);
+
+        let hookResult: any;
+        const TestComponent = () => {
+            hookResult = useLists('user123');
+            return null;
+        };
+        await act(async () => {
+            create(<TestComponent />);
+        });
+        await act(async () => {
+            await hookResult.leaveList('s1');
+        });
+        expect(ListService.removeMember).toHaveBeenCalledWith('s1', 'user123');
+        expect(hookResult.sharedLists).toEqual([]);
+    });
 });

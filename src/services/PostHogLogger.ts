@@ -1,5 +1,6 @@
 import { posthog } from '../config/posthog';
 
+/** Extra fields attached to a log record. */
 type LogAttributes = Record<string, string | number | boolean>;
 
 /**
@@ -8,6 +9,7 @@ type LogAttributes = Record<string, string | number | boolean>;
  * Crashlytics output, keeping exported log volume and contents explicit.
  */
 export const PostHogLogger = {
+  /** Sends an info-level log record to PostHog Logs. */
   info(message: string, attributes: LogAttributes = {}) {
     posthog?.logger.info(message, attributes);
   },

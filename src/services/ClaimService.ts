@@ -1,6 +1,6 @@
 import { supabase } from '../api/supabase';
 import { ItemClaim } from '../types/models';
-import { RealtimeChannel } from '@supabase/supabase-js';
+import { subscribeWithRefetch } from './realtime';
 
 /**
  * ClaimService
@@ -10,30 +10,16 @@ import { RealtimeChannel } from '@supabase/supabase-js';
  * keeping the identity of the claimer hidden from the list's owner (so the
  * owner doesn't get spoiled on their own surprise).
  *
- * Business rules enforced (partly here, partly by Postgres RLS in
- * `public.claims`, see supabase/migrations/001_initial_schema.sql):
- * - Exactly one claim may exist per item. `claims.item_id` is the table's
- *   PRIMARY KEY, so there is a 1:1 relationship between an item and its
- *   claim row.
- * - The claims table has RLS policies for INSERT, DELETE and SELECT, but
- *   deliberately NO UPDATE policy. Because `claimItem` writes via
- *   `.upsert()` (INSERT ... ON CONFLICT DO UPDATE), a second user trying to
- *   claim an item that's already claimed hits the ON CONFLICT branch, which
- *   requires UPDATE privileges that don't exist — so Postgres rejects it.
- *   That's what actually makes "only one claimer wins" hold up server-side;
- *   the client does not do any read-then-write race check itself.
- * - The list owner can never see who claimed an item: the "Non-owners can
- *   view claims" SELECT policy filters out any row where
- *   `auth.uid() = list_owner_id`. `listenToClaimsForList` below is written
- *   assuming it's called by a non-owner viewer — if the list owner calls
- *   it, RLS will silently return zero claim rows for their own list.
- * - Realtime channel names include a `Date.now()` suffix
- *   (`claims:list:<listId>:<timestamp>`). Supabase Realtime errors with
- *   "cannot add postgres_changes callbacks after subscribe()" if the same
- *   channel name is reused while a prior subscription for it still exists
- *   (e.g. a screen remount before cleanup fully unsubscribes) — the
- *   timestamp suffix guarantees a fresh, unique channel per subscription
- *   call so remounts never collide with a stale channel.
+ * Business rules (enforced by Postgres RLS on `public.claims`, migrations
+ * 001 and 008):
+ * - Exactly one claim may exist per item: `claims.item_id` is the primary key.
+ * - Only list members who are not the owner can claim, and only as
+ *   themselves. There is no UPDATE policy, so `claimItem`'s upsert on an
+ *   already-claimed item is rejected rather than stealing the claim.
+ * - The owner can never see claims on their own list, so their surprise is
+ *   kept. `listenToClaimsForList` therefore returns nothing for the owner.
+ * - Only the claimer can release a claim. Claims are also released when the
+ *   claimer leaves or is removed from the list (migration 012).
  */
 
 /** Maps a raw `claims` table row (snake_case) to the camelCase `ItemClaim` model used by the UI. */
@@ -46,6 +32,7 @@ function mapRowToClaim(row: any): ItemClaim {
   };
 }
 
+/** Claiming items on lists shared with you; see the file comment above. */
 export const ClaimService = {
   /**
    * Claims an item on behalf of `userId` ("I'm buying this").
@@ -55,11 +42,8 @@ export const ClaimService = {
    * @param userId - The claimer's auth uid. Written as `claimed_by`; RLS requires this to
    *   equal `auth.uid()` and forbids it from equaling `listOwnerId` (the owner of a list
    *   cannot claim their own items).
-   * @param listOwnerId - Denormalized onto the claim row purely so the "owner can never see
-   *   who claimed" RLS SELECT policy can filter `auth.uid() != list_owner_id` without having
-   *   to join back through `items` -> `lists` on every read.
-   * @param listId - Denormalized list reference stored alongside the claim (not used for
-   *   authorization here, but keeps the row self-describing).
+   * @param listOwnerId - Denormalized onto the claim row; RLS checks it matches the list.
+   * @param listId - Denormalized onto the claim row; RLS checks it matches the item.
    *
    * Uses `.upsert()` rather than `.insert()`. If the item has no existing claim this behaves
    * like a plain insert. If it already has a claim, the upsert's ON CONFLICT DO UPDATE path
@@ -114,17 +98,14 @@ export const ClaimService = {
    * `.in('item_id', itemIds)`. If the list currently has no items, it short-circuits to an
    * empty map without querying `claims` at all.
    *
-   * The realtime channel name embeds `Date.now()` (see file header) so that remounting a
-   * screen that calls this again doesn't collide with a not-yet-cleaned-up prior subscription
-   * of the same name.
+   * Subscribes through `subscribeWithRefetch`.
    */
   listenToClaimsForList(
     listId: string,
     onUpdate: (claims: Record<string, ItemClaim>) => void,
     onError: (err: Error) => void
   ): () => void {
-    let channel: RealtimeChannel;
-
+    /** Loads the list's item ids, then their claims, and reports them as a map. */
     const fetchAndNotify = async () => {
       // Get item IDs for this list first
       const { data: items, error: itemsErr } = await supabase
@@ -150,13 +131,12 @@ export const ClaimService = {
       onUpdate(claims);
     };
 
-    fetchAndNotify();
-
-    channel = supabase
-      .channel(`claims:list:${listId}:${Date.now()}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'claims' }, fetchAndNotify)
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
+    return subscribeWithRefetch(
+      `claims:list:${listId}`,
+      // Unfiltered on purpose: Realtime can't apply filters to DELETE events,
+      // so a filter would miss claims being released.
+      [{ table: 'claims' }],
+      fetchAndNotify
+    );
   },
 };

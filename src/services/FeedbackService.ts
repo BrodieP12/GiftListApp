@@ -5,10 +5,12 @@ import { supabase } from '../api/supabase';
  * FeedbackService
  * ---------------
  * Writes user-submitted feedback (bug reports, feature requests, general
- * comments) to the `feedback` table. The table's RLS policy allows anyone
- * to insert ("Anyone can insert feedback" WITH CHECK (true)), including
- * unauthenticated/anonymous submissions, since feedback has no owner-only
- * read requirement in this app — it's a one-way write channel to the devs.
+ * comments) to the `feedback` table, a one-way channel to the developers.
+ * RLS (`feedback_insert_own_or_anonymous`, migration 010) accepts rows from
+ * signed-out users too, but the sender can only be yourself or nobody, and
+ * the database fills in `user_email` from the signed-in account. A database
+ * webhook copies each row to the team's Google Sheet
+ * (supabase/functions/sync-feedback-to-sheets).
  */
 export const FeedbackService = {
   /**
@@ -16,7 +18,8 @@ export const FeedbackService = {
    *
    * @param userId - Submitter's auth uid. Ignored (sent as `null`) when `isAnonymous` is true,
    *   so the row can't be traced back to the user.
-   * @param userEmail - Submitter's email, for the dev team to follow up. Also nulled out when
+   * @param userEmail - Submitter's email. Sent for older database versions only: the
+   *   database replaces it with the signed-in account's email. Nulled out when
    *   `isAnonymous` is true.
    * @param text - The feedback body. Trimmed before both validation and storage.
    * @param type - Free-form category tag (defaults to `'general'`); used by the app to label

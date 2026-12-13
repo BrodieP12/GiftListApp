@@ -60,6 +60,7 @@ export const FeedbackTrigger = ({ children }: { children: React.ReactNode }) => 
     );
   };
 
+  /** Stops listening to the accelerometer. */
   const _unsubscribe = () => {
     subscription && subscription.remove();
     setSubscription(null);

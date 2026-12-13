@@ -22,6 +22,7 @@ const COLOR_MODE_OPTIONS: { mode: ColorMode; label: string; icon: string }[] = [
   { mode: 'dark', label: 'Dark', icon: 'moon' },
 ];
 
+/** Settings for light/dark mode, seasonal themes and their animations. */
 export const AppearanceSettingsScreen = () => {
   const { colors, appearance, currentSeason, setColorMode, setSeasonalThemes, setThemedAnimations } =
     useAppTheme();
@@ -44,6 +45,7 @@ export const AppearanceSettingsScreen = () => {
     ? "Reduced motion is on in your phone's settings."
     : 'Falling snow, hearts or leaves.';
 
+  /** Track and thumb colors for a switch in the given state. */
   const switchColors = (on: boolean) => ({
     trackColor: { false: colors.border, true: colors.primary + '80' },
     thumbColor: on ? colors.primary : colors.textDim,
@@ -114,6 +116,7 @@ export const AppearanceSettingsScreen = () => {
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },

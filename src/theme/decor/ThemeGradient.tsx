@@ -12,6 +12,7 @@ import { GradientDecor } from '../palettes';
 import { useAppTheme } from '../ThemeContext';
 import { gradientVector } from './gradientVector';
 
+/** Props for `ThemeGradient`. */
 interface Props {
   /** Defaults to the current theme's gradient. */
   gradient?: GradientDecor;
@@ -20,6 +21,7 @@ interface Props {
 
 let nextId = 0;
 
+/** Fills its area with the theme's (or the given) gradient. */
 export const ThemeGradient = ({ gradient, style }: Props) => {
   const { decor } = useAppTheme();
   const g = gradient ?? decor.gradient;

@@ -23,6 +23,7 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 
+/** Props for `JoinListModal`. */
 interface JoinListModalProps {
   visible: boolean;
   onClose: () => void;
@@ -51,6 +52,7 @@ export const JoinListModal = ({
   const sanitizedCode = code.trim().toUpperCase();
   const isValidLength = sanitizedCode.length === 7;
 
+  /** Fills the code field from the clipboard. */
   const handlePaste = async () => {
     try {
       const text = await Clipboard.getStringAsync();
@@ -64,11 +66,13 @@ export const JoinListModal = ({
     }
   };
 
+  /** Joins with the typed code once it is the right length. */
   const handleSubmit = () => {
     if (!isValidLength || loading) return;
     onJoin(sanitizedCode);
   };
 
+  /** Hides the keyboard, clears the field and closes the modal. */
   const handleClose = () => {
     Keyboard.dismiss();
     setCode('');
@@ -199,6 +203,7 @@ export const JoinListModal = ({
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     overlay: {

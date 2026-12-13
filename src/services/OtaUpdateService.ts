@@ -43,6 +43,7 @@ export const shouldApplyOnResume = (
 ): boolean =>
   isUpdatePending && backgroundedAt !== null && now - backgroundedAt >= OTA_APPLY_AFTER_BACKGROUND_MS;
 
+/** Over-the-air (JS-only) updates through expo-updates. */
 export const OtaUpdateService = {
   /** False in development, Expo Go and dev-client builds. */
   isEnabled(): boolean {

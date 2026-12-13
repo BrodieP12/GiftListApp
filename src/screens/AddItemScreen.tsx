@@ -43,6 +43,7 @@ import { posthog } from '../config/posthog';
  */
 type AddItemRouteProp = RouteProp<AppStackParamList, 'AddItem'>;
 
+/** Form for adding an item to a list: name, link, price, photo, and "find online" lookup. */
 export const AddItemScreen = () => {
   const navigation = useNavigation();
   const route = useRoute<AddItemRouteProp>();
@@ -81,6 +82,7 @@ export const AddItemScreen = () => {
     });
   }, [listId, user?.preferredRetailers]);
 
+  /** Fills in only the fields the user left empty from a found product. */
   const applyMatchToMissingFields = (match: ProductMatchCandidate) => {
     if (!url.trim() && match.url) {
       setUrl(match.url);
@@ -94,6 +96,7 @@ export const AddItemScreen = () => {
     setMatchModalVisible(false);
   };
 
+  /** Searches stores for the item by name (and photo) and offers the matches. */
   const handleFindOnline = async () => {
     if (!name.trim()) {
       Alert.alert('Item Name Needed', 'Enter a product name first so we know what to search for.');
@@ -169,6 +172,7 @@ export const AddItemScreen = () => {
   // moderation Edge Function) and users otherwise have no feedback on why.
   const [uploadingImage, setUploadingImage] = useState(false);
 
+  /** Toggles "substitutions OK". */
   const toggleSwitch = () => setSubstitutions(previousState => !previousState);
 
   // Defensive guard: AddItem should always be navigated to with a listId
@@ -418,6 +422,7 @@ export const AddItemScreen = () => {
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   label: { fontSize: 14, fontWeight: '600', marginBottom: 5, color: colors.text },

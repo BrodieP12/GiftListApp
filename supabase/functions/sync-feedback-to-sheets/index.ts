@@ -3,6 +3,7 @@ import { adminClient } from '../_shared/supabase.ts';
 const SPREADSHEET_ID = '1oIwXAT0ZUatXFEXWERG4dZAMIYQSmVq6foRPHhLN8uU';
 const SHEET_RANGE = 'Sheet1!A2';
 
+/** Base64url-encodes bytes or UTF-8 text (no padding), as JWTs need. */
 function base64UrlEncode(input: Uint8Array | string): string {
   const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : input;
   let binary = '';
@@ -10,6 +11,7 @@ function base64UrlEncode(input: Uint8Array | string): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+/** Converts a PEM-encoded PKCS#8 private key into raw DER bytes for WebCrypto. */
 function pemToArrayBuffer(pem: string): ArrayBuffer {
   const b64 = pem
     .replace(/-----BEGIN PRIVATE KEY-----/, '')
@@ -21,6 +23,11 @@ function pemToArrayBuffer(pem: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+/**
+ * Exchanges a signed service-account JWT for a short-lived Google OAuth token
+ * with the Sheets scope.
+ * @throws {Error} If Google rejects the assertion.
+ */
 async function getGoogleAccessToken(serviceAccount: {
   client_email: string;
   private_key: string;
@@ -69,7 +76,22 @@ async function getGoogleAccessToken(serviceAccount: {
   return access_token;
 }
 
+/**
+ * Whether the request carries the shared webhook secret. When
+ * FEEDBACK_WEBHOOK_SECRET is set, the database webhook must send it in the
+ * `x-webhook-secret` header; without it, any holder of the public anon key
+ * could make the function re-append rows to the sheet.
+ */
+function hasWebhookSecret(req: Request): boolean {
+  const expected = Deno.env.get('FEEDBACK_WEBHOOK_SECRET');
+  if (!expected) return true;
+  return req.headers.get('x-webhook-secret') === expected;
+}
+
 Deno.serve(async (req) => {
+  if (!hasWebhookSecret(req)) {
+    return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 });
+  }
   try {
     const rawCreds = Deno.env.get('GOOGLE_SERVICE_ACCOUNT_JSON');
     if (!rawCreds) {

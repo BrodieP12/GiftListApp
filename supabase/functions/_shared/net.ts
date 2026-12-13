@@ -37,3 +37,32 @@ export function isPublicHttpUrl(raw: string): boolean {
   }
   return true;
 }
+
+/** How many redirects `fetchPublicUrl` follows before giving up. */
+const MAX_REDIRECTS = 5;
+
+/**
+ * `fetch` for addresses that came from a user or a search result. Follows
+ * redirects itself, checking every hop with `isPublicHttpUrl`, so a public
+ * page can't redirect the function to an internal address.
+ *
+ * @param url - The first address to load; must pass `isPublicHttpUrl`.
+ * @param init - Usual fetch options; `redirect` is always overridden.
+ * @returns The final response.
+ * @throws {Error} If any hop is not a public http(s) address, or there are
+ *   more than `MAX_REDIRECTS` redirects.
+ */
+export async function fetchPublicUrl(url: string, init: RequestInit = {}): Promise<Response> {
+  let current = url;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (!isPublicHttpUrl(current)) {
+      throw new Error('Refusing to fetch a non-public address');
+    }
+    const res = await fetch(current, { ...init, redirect: 'manual' });
+    const location = res.headers.get('location');
+    if (res.status < 300 || res.status >= 400 || !location) return res;
+    await res.body?.cancel();
+    current = new URL(location, current).toString();
+  }
+  throw new Error('Too many redirects');
+}

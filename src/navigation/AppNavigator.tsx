@@ -43,6 +43,8 @@ import { UserProfileScreen } from '../screens/UserProfileScreen';
 import { AccountSettingsScreen } from '../screens/AccountSettingsScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
 import { AppearanceSettingsScreen } from '../screens/AppearanceSettingsScreen';
+import { ArchivedListsScreen } from '../screens/ArchivedListsScreen';
+import { AccountScreen } from '../screens/AccountScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { FriendsScreen } from '../screens/FriendsScreen';
 import { ConversationsScreen } from '../screens/ConversationsScreen';
@@ -77,12 +79,15 @@ export type AppStackParamList = {
   NotificationSettings: undefined;
   AppearanceSettings: undefined;
   Settings: undefined;
+  ArchivedLists: undefined;
+  Account: undefined;
   Friends: undefined;
   Conversations: undefined;
   Conversation: { conversationId: string };
   MessagesTab: { screen: string; params?: any };
 };
 
+/** The bottom tabs. */
 export type TabParamList = {
   ListsTab: undefined;
   FriendsTab: undefined;
@@ -193,6 +198,12 @@ const ProfileStack = () => {
         component={AppearanceSettingsScreen}
         options={{ title: 'Appearance' }}
       />
+      <AppStack.Screen
+        name="ArchivedLists"
+        component={ArchivedListsScreen}
+        options={{ title: 'Archived Lists' }}
+      />
+      <AppStack.Screen name="Account" component={AccountScreen} options={{ title: 'Account' }} />
     </AppStack.Navigator>
   );
 };

@@ -1,6 +1,7 @@
 import { supabase } from '../api/supabase';
 import { Conversation, Message, UserProfile } from '../types/models';
-import { RealtimeChannel } from '@supabase/supabase-js';
+import { mapRowToProfile } from './mappers';
+import { subscribeWithRefetch } from './realtime';
 
 /**
  * MessageService
@@ -13,33 +14,14 @@ import { RealtimeChannel } from '@supabase/supabase-js';
  * (join table of `conversation_id`/`user_id` pairs), and `messages`
  * (`conversation_id`, `sender_id`, `content`).
  *
- * Why several operations go through SECURITY DEFINER RPCs instead of plain
- * table queries: a naive RLS SELECT policy on `conversation_participants`
- * that says "you can see a row if you're a participant in that
- * conversation" ends up querying `conversation_participants` from within
- * its own policy — i.e. the policy check recurses into the table it's
- * protecting, which Postgres rejects as infinite recursion. To avoid that,
- * this service relies on `SECURITY DEFINER` functions that run with
- * elevated privileges and can safely do that lookup internally, without
- * the client-facing RLS ever needing to self-reference:
- * - `is_conversation_participant()` — used inside RLS policies to check
- *   participation without recursing.
- * - `create_conversation` — finds an existing 1:1 conversation between the
- *   caller and another user, or creates one plus both participant rows, in
- *   a single trusted transaction.
- * - `get_conversation_other_participants` — given a set of conversation
- *   ids, returns the *other* participants' profiles for the calling user,
- *   bypassing the need for a broad "anyone can read any participant row"
- *   policy.
- * (These functions live in the live Supabase project; they aren't checked
- * into the migrations in supabase/migrations/, so consult the Supabase
- * dashboard/SQL editor for their exact current definitions.)
- *
- * Realtime channel names embed `Date.now()`
- * (e.g. `messages:conv:<conversationId>:<timestamp>`) to avoid Supabase
- * Realtime's "cannot add postgres_changes callbacks after subscribe()"
- * error on screen remount, same pattern used throughout ListService,
- * ClaimService and FriendService.
+ * Business rules (RLS, migrations 008 and 012):
+ * - Conversations are only created by the `create_conversation` RPC, and only
+ *   between accepted friends.
+ * - A message can only be sent by a participant who is still an accepted
+ *   friend of everyone else in the conversation (`can_message`), and is at
+ *   most 2000 characters.
+ * - A user can only read their own participant rows, so other participants'
+ *   profiles come from the `get_conversation_other_participants` RPC.
  */
 
 /** Maps a raw `messages` table row (snake_case) to the camelCase `Message` model used by the UI. */
@@ -53,6 +35,13 @@ function mapRowToMessage(row: any): Message {
   };
 }
 
+/** Shown when a message is refused because the two people are no longer friends. */
+export const MESSAGING_NOT_ALLOWED = 'You can only message people who are on your friends list.';
+
+/** Longest message the database accepts (migration 012). */
+export const MAX_MESSAGE_LENGTH = 2000;
+
+/** Conversations and messages between friends; see the file comment above. */
 export const MessageService = {
   /**
    * Finds the existing 1:1 conversation between two users, or creates one if none exists.
@@ -83,14 +72,14 @@ export const MessageService = {
   /**
    * Sends a message into an existing conversation.
    *
-   * @param conversationId - The target conversation. RLS ("Participants can send messages")
-   *   requires the caller to already be a participant of this conversation.
+   * @param conversationId - The target conversation. RLS ("Friends can send messages")
+   *   requires the caller to be a participant and still friends with the others.
    * @param senderId - Written as `sender_id`; RLS requires this to equal `auth.uid()`, so a
    *   user can only send messages as themselves.
    * @param content - Message body; trimmed before storage.
    *
-   * @throws {PostgrestError} If the insert is rejected by RLS (not a participant, or
-   *   `senderId` doesn't match the caller) or on any other DB error.
+   * @throws {Error} `MESSAGING_NOT_ALLOWED` text if RLS rejects the insert (no longer
+   *   friends, not a participant), or the database error otherwise.
    */
   async sendMessage(conversationId: string, senderId: string, content: string): Promise<void> {
     const { error } = await supabase.from('messages').insert({
@@ -98,7 +87,11 @@ export const MessageService = {
       sender_id: senderId,
       content: content.trim(),
     });
-    if (error) throw error;
+    if (error) {
+      // 42501: row-level security refused the insert.
+      if (error.code === '42501') throw new Error(MESSAGING_NOT_ALLOWED);
+      throw error;
+    }
   },
 
   /**
@@ -115,8 +108,7 @@ export const MessageService = {
    * @returns An unsubscribe function that removes the realtime channel; must be called on
    *   unmount to avoid leaked subscriptions.
    *
-   * The fetch is assembled in several steps, each working around the recursive-RLS problem
-   * described in the file header:
+   * The fetch is assembled in several steps, each working around the RLS rules described in the file header:
    * 1. Read the caller's own `conversation_participants` rows (`user_id = userId` — allowed
    *    directly since RLS trivially permits reading your own rows) to get the set of
    *    conversation ids they're in. Empty set short-circuits to `onUpdate([])`.
@@ -131,16 +123,14 @@ export const MessageService = {
    *
    * Refetches on any `messages` INSERT, or any `conversation_participants` INSERT for this
    * user (i.e. being added to a new conversation) — not on every possible participant change,
-   * since that table's writes for other users aren't visible/relevant here. Channel name
-   * embeds `Date.now()` for the remount-collision reason described in the file header.
+   * since that table's writes for other users aren't visible/relevant here.
    */
   listenToConversations(
     userId: string,
     onUpdate: (conversations: Conversation[]) => void,
     onError: (err: Error) => void
   ): () => void {
-    let channel: RealtimeChannel;
-
+    /** Builds the inbox (conversations, other participants, last messages) and reports it. */
     const fetchAndNotify = async () => {
       // Fetch own participation rows (RLS: auth.uid() = user_id)
       const { data: participations, error } = await supabase
@@ -171,15 +161,7 @@ export const MessageService = {
       // Group other participants by conversation_id
       const participantsByConv: Record<string, UserProfile[]> = {};
       for (const row of (otherParticipants ?? [])) {
-        if (!participantsByConv[row.conversation_id]) participantsByConv[row.conversation_id] = [];
-        participantsByConv[row.conversation_id].push({
-          id: row.id,
-          email: row.email ?? '',
-          displayName: row.display_name ?? '',
-          givenName: row.given_name ?? '',
-          familyName: row.family_name ?? '',
-          photoURL: row.photo_url ?? null,
-        });
+        (participantsByConv[row.conversation_id] ??= []).push(mapRowToProfile(row));
       }
 
       // Fetch last message per conversation
@@ -204,15 +186,14 @@ export const MessageService = {
       onUpdate(conversations);
     };
 
-    fetchAndNotify();
-
-    channel = supabase
-      .channel(`conversations:user:${userId}:${Date.now()}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, fetchAndNotify)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversation_participants', filter: `user_id=eq.${userId}` }, fetchAndNotify)
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
+    return subscribeWithRefetch(
+      `conversations:user:${userId}`,
+      [
+        { table: 'messages', event: 'INSERT' },
+        { table: 'conversation_participants', event: 'INSERT', filter: `user_id=eq.${userId}` },
+      ],
+      fetchAndNotify
+    );
   },
 
   /**
@@ -226,34 +207,26 @@ export const MessageService = {
    * @returns An unsubscribe function that removes the realtime channel; must be called on
    *   unmount to avoid leaked subscriptions.
    *
-   * Refetches on every new INSERT into `messages` for this conversation. Channel name embeds
-   * `Date.now()` for the remount-collision reason described in the file header.
+   * Refetches on every new INSERT into `messages` for this conversation.
    */
   listenToMessages(
     conversationId: string,
     onUpdate: (messages: Message[]) => void,
     onError: (err: Error) => void
   ): () => void {
-    let channel: RealtimeChannel;
+    return subscribeWithRefetch(
+      `messages:conv:${conversationId}`,
+      [{ table: 'messages', event: 'INSERT', filter: `conversation_id=eq.${conversationId}` }],
+      async () => {
+        const { data, error } = await supabase
+          .from('messages')
+          .select('*')
+          .eq('conversation_id', conversationId)
+          .order('created_at', { ascending: true });
 
-    const fetchAndNotify = async () => {
-      const { data, error } = await supabase
-        .from('messages')
-        .select('*')
-        .eq('conversation_id', conversationId)
-        .order('created_at', { ascending: true });
-
-      if (error) { onError(new Error(error.message)); return; }
-      onUpdate((data ?? []).map(mapRowToMessage));
-    };
-
-    fetchAndNotify();
-
-    channel = supabase
-      .channel(`messages:conv:${conversationId}:${Date.now()}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conversationId}` }, fetchAndNotify)
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
+        if (error) { onError(new Error(error.message)); return; }
+        onUpdate((data ?? []).map(mapRowToMessage));
+      }
+    );
   },
 };

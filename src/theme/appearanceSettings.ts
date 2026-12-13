@@ -15,14 +15,17 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+/** Light, dark, or follow the phone's setting. */
 export type ColorMode = 'system' | 'light' | 'dark';
 
+/** The user's appearance choices, saved on the device. */
 export interface AppearanceSettings {
   colorMode: ColorMode;
   seasonalThemes: boolean;
   themedAnimations: boolean;
 }
 
+/** Appearance before the user changes anything. */
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   colorMode: 'system',
   seasonalThemes: true,

@@ -20,6 +20,7 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import { GiftItemUI, ItemClaim } from '../../types/models';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 
+/** Props for `ItemDetailModal`. */
 interface Props {
   item: GiftItemUI | null;
   isOwner: boolean;
@@ -28,6 +29,7 @@ interface Props {
   onToggleClaim: (itemId: string, currentClaimer: string | null) => void;
 }
 
+/** Bottom sheet with an item's full details, link, photo and (for non-owners) claim button. */
 export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggleClaim }: Props) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
@@ -45,6 +47,7 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
   const isClaimedByMe = claim?.claimedBy === currentUserId;
   const displayPrice = item.price && item.price > 0 ? `$${item.price.toFixed(2)}` : 'Price not set';
 
+  /** Opens the item's store link, if the device can handle it. */
   const handleLink = async () => {
     if (item.url) {
       const canOpen = await Linking.canOpenURL(item.url);
@@ -144,6 +147,7 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   backdrop: {
     flex: 1,

@@ -101,6 +101,24 @@ export const AuthService = {
     const { error } = await supabase.auth.updateUser({ password });
     if (error) throw new Error(mapAuthError(error));
   },
+
+  /**
+   * Permanently deletes the signed-in user's account and everything in it,
+   * through the `delete-account` Edge Function (Google Play requires in-app
+   * account deletion). Call this through `useAuth().deleteAccount`, which
+   * also stops push notifications and clears the local session.
+   *
+   * @throws {Error} With a user-facing message if the account was not deleted.
+   */
+  async deleteAccount(): Promise<void> {
+    const { data, error } = await supabase.functions.invoke<{ deleted?: boolean }>('delete-account', {
+      method: 'POST',
+    });
+    if (error || !data?.deleted) {
+      CrashLogger.error(error ?? new Error('delete-account returned no confirmation'), 'AuthService.deleteAccount');
+      throw new Error("We couldn't delete your account right now. Please try again.");
+    }
+  },
 };
 
 /** The parts of a Supabase Auth error that `mapAuthError` reads. */

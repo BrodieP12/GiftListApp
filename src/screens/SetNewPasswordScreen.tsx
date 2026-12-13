@@ -51,6 +51,7 @@ export const SetNewPasswordScreen = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
+  /** Asks before abandoning the password reset. */
   const confirmCancel = () => {
     Alert.alert('Cancel password reset?', 'Your password will stay the same.', [
       { text: 'Keep going', style: 'cancel' },
@@ -66,6 +67,7 @@ export const SetNewPasswordScreen = () => {
     return () => sub.remove();
   });
 
+  /** Validates and saves the new password, which signs the user in. */
   const save = async () => {
     const problem = newPasswordError(password, confirmPassword);
     if (problem) {
@@ -145,6 +147,7 @@ export const SetNewPasswordScreen = () => {
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { flex: 1, justifyContent: 'center', padding: 24 },

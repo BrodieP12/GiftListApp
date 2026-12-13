@@ -24,6 +24,7 @@ import {
 
 const BANNER_TIMEOUT_MS = 4500;
 
+/** What `useNotifications` returns. */
 interface NotificationContextValue {
   preferences: NotificationPreferences;
   showInAppBanner: (payload: InAppNotificationPayload) => void;
@@ -33,11 +34,13 @@ interface NotificationContextValue {
 
 const NotificationContext = createContext<NotificationContextValue | undefined>(undefined);
 
+/** Props for `NotificationProvider`. */
 interface NotificationProviderProps {
   navigationRef: React.RefObject<any>;
   children: React.ReactNode;
 }
 
+/** Runs notifications for the signed-in user: preferences, the realtime listener, push registration and in-app banners. */
 export const NotificationProvider = ({ navigationRef, children }: NotificationProviderProps) => {
   const { user, updateNotificationPreferences } = useAuth();
   const notificationsEnabled = useFlag(FeatureFlags.notifications);
@@ -52,6 +55,7 @@ export const NotificationProvider = ({ navigationRef, children }: NotificationPr
   const preferencesRef = useRef<NotificationPreferences>(preferences);
   preferencesRef.current = preferences;
 
+  /** Hides the in-app banner and cancels its auto-hide timer. */
   const dismissBanner = useCallback(() => {
     if (bannerTimerRef.current) {
       clearTimeout(bannerTimerRef.current);
@@ -182,6 +186,7 @@ export const NotificationProvider = ({ navigationRef, children }: NotificationPr
   );
 };
 
+/** Notification state and actions from the nearest `NotificationProvider`. */
 export const useNotifications = (): NotificationContextValue => {
   const ctx = useContext(NotificationContext);
   if (!ctx) {

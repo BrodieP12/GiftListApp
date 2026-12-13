@@ -1,8 +1,8 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../api/supabase';
 import { User, UserProfile } from '../types/models';
 import { NotificationPreferences } from '../types/notifications';
 import { mergeNotificationPreferences } from '../constants/notifications';
+import { mapRowToProfile } from './mappers';
 
 /**
  * UserService
@@ -15,9 +15,13 @@ import { mergeNotificationPreferences } from '../constants/notifications';
  * `auth.users` row is inserted; `createUserProfile` is used to fill in the
  * rest (and to update it later).
  *
- * RLS on `profiles`: any authenticated user can SELECT any profile (needed
- * for friend search, showing names/avatars on shared lists, etc.), but a
- * user can only INSERT/UPDATE their own row (`auth.uid() = id`).
+ * RLS on `profiles`: a user can only INSERT/UPDATE their own row
+ * (`auth.uid() = id`), and the `protect_profile_flags` trigger keeps
+ * `is_premium`, `email` and minor protection out of their control
+ * (migration 010). Other users' profiles are read only through the
+ * `get_public_profiles` / `find_profile` RPCs, which return public fields of
+ * people the caller is connected to. (A legacy policy still lets signed-in
+ * users read the table directly until supabase/later/009 is applied.)
  */
 
 /**
@@ -75,6 +79,19 @@ export function usernameFormatError(username: string): string | null {
 
 const USERNAME_TAKEN = 'That username is already taken.';
 
+/** Postgres error code for a unique-constraint violation. */
+const UNIQUE_VIOLATION = '23505';
+
+/**
+ * Writes `changes` (snake_case columns) to the user's own profile row.
+ * @throws {PostgrestError} On a database error.
+ */
+async function updateOwnProfile(uid: string, changes: Record<string, unknown>): Promise<void> {
+  const { error } = await supabase.from('profiles').update(changes).eq('id', uid);
+  if (error) throw error;
+}
+
+/** Profile data; see the file comment above. */
 export const UserService = {
   /**
    * Creates or fully overwrites a user's profile row.
@@ -89,11 +106,12 @@ export const UserService = {
    * safe to call both for the very first save (filling in the row the `handle_new_user`
    * trigger already created with just an id/email) and for subsequent profile edits.
    *
+   * @throws {Error} `'That username is already taken.'` on a username clash.
    * @throws {PostgrestError} If the upsert is rejected by RLS (not the profile owner) or on
    *   any other DB error.
    */
   async createUserProfile(user: User): Promise<void> {
-    const payload: Record<string, any> = {
+    const payload: Record<string, unknown> = {
       id: user.uid,
       email: user.email,
       display_name: user.displayName,
@@ -116,23 +134,8 @@ export const UserService = {
 
     const { error } = await supabase.from('profiles').upsert(payload);
     if (error) {
-      if (error.code === '23505' && error.message?.includes('display_name')) {
+      if (error.code === UNIQUE_VIOLATION && error.message?.includes('display_name')) {
         throw new Error(USERNAME_TAKEN);
-      }
-      if (
-        error.code === '42703' ||
-        error.message?.includes('preferred_retailers') ||
-        error.message?.includes('notification_preferences')
-      ) {
-        if (error.message?.includes('preferred_retailers') || error.code === '42703') {
-          delete payload.preferred_retailers;
-        }
-        if (error.message?.includes('notification_preferences') || error.code === '42703') {
-          delete payload.notification_preferences;
-        }
-        const retry = await supabase.from('profiles').upsert(payload);
-        if (retry.error) throw retry.error;
-        return;
       }
       throw error;
     }
@@ -154,39 +157,7 @@ export const UserService = {
       .maybeSingle();
 
     if (error) throw error;
-    if (!data) return null;
-    const user = mapRowToUser(data);
-
-    // If preferredRetailers is not present on the DB profile, check local storage fallback
-    if (!user.preferredRetailers || user.preferredRetailers.length === 0) {
-      try {
-        const cached =
-          (await AsyncStorage.getItem(`@giftlist_preferred_retailers_${uid}`)) ||
-          (await AsyncStorage.getItem('@giftlist_preferred_retailers'));
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            user.preferredRetailers = parsed;
-          }
-        }
-      } catch {
-        // non-blocking
-      }
-    }
-
-    // If notificationPreferences is not present on the DB profile, check local storage fallback
-    if (!user.notificationPreferences) {
-      try {
-        const cachedPrefs = await AsyncStorage.getItem(`@giftlist_notification_preferences_${uid}`);
-        if (cachedPrefs) {
-          user.notificationPreferences = mergeNotificationPreferences(JSON.parse(cachedPrefs));
-        }
-      } catch {
-        // non-blocking
-      }
-    }
-
-    return user;
+    return data ? mapRowToUser(data) : null;
   },
 
   /**
@@ -225,7 +196,7 @@ export const UserService = {
 
     const { error } = await supabase.from('profiles').update({ display_name: username }).eq('id', uid);
     if (error) {
-      throw new Error(error.code === '23505' ? USERNAME_TAKEN : error.message);
+      throw new Error(error.code === UNIQUE_VIOLATION ? USERNAME_TAKEN : error.message);
     }
   },
 
@@ -247,75 +218,23 @@ export const UserService = {
   },
 
   /**
-   * Updates the preferred retailers list for a user account in Supabase.
+   * Saves the user's favourite stores, used to rank product-link searches.
    *
    * @param uid - The profile id (= auth uid) to update.
-   * @param retailers - Array of retailer domain strings, e.g. ['amazon.com', 'target.com'].
+   * @param retailers - Retailer domains, e.g. ['amazon.com', 'target.com'].
+   * @throws {PostgrestError} On a database error.
    */
   async updatePreferredRetailers(uid: string, retailers: string[]): Promise<void> {
-    // 1. Always cache locally in AsyncStorage so user choices are never lost
-    try {
-      await AsyncStorage.setItem(`@giftlist_preferred_retailers_${uid}`, JSON.stringify(retailers));
-      await AsyncStorage.setItem('@giftlist_preferred_retailers', JSON.stringify(retailers));
-    } catch {
-      // non-blocking
-    }
-
-    // 2. Persist to Supabase public.profiles
-    try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ preferred_retailers: retailers })
-        .eq('id', uid);
-
-      if (error) {
-        // If preferred_retailers column does not exist on profiles yet (42703), safely fallback to local cache
-        if (error.code === '42703' || error.message?.includes('preferred_retailers')) {
-          console.warn('[UserService.updatePreferredRetailers] Column preferred_retailers missing on profiles table; cached in local storage.');
-          return;
-        }
-        throw error;
-      }
-    } catch (err: any) {
-      if (err?.code === '42703' || err?.message?.includes('preferred_retailers')) {
-        console.warn('[UserService.updatePreferredRetailers] Column preferred_retailers missing; cached in local storage.');
-        return;
-      }
-      throw err;
-    }
+    await updateOwnProfile(uid, { preferred_retailers: retailers });
   },
 
   /**
-   * Updates the user's notification preferences in AsyncStorage and Supabase `public.profiles`.
+   * Saves the user's notification preferences, filling in defaults for any
+   * missing setting first.
+   * @throws {PostgrestError} On a database error.
    */
   async updateNotificationPreferences(uid: string, preferences: NotificationPreferences): Promise<void> {
-    const normalized = mergeNotificationPreferences(preferences);
-    try {
-      await AsyncStorage.setItem(`@giftlist_notification_preferences_${uid}`, JSON.stringify(normalized));
-    } catch {
-      // non-blocking
-    }
-
-    try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ notification_preferences: normalized })
-        .eq('id', uid);
-
-      if (error) {
-        if (error.code === '42703' || error.message?.includes('notification_preferences')) {
-          console.warn('[UserService.updateNotificationPreferences] Column notification_preferences missing; cached locally.');
-          return;
-        }
-        throw error;
-      }
-    } catch (err: any) {
-      if (err?.code === '42703' || err?.message?.includes('notification_preferences')) {
-        console.warn('[UserService.updateNotificationPreferences] Column notification_preferences missing; cached locally.');
-        return;
-      }
-      throw err;
-    }
+    await updateOwnProfile(uid, { notification_preferences: mergeNotificationPreferences(preferences) });
   },
 };
 
@@ -347,18 +266,5 @@ function mapRowToUser(row: any): User {
       gdprApplies: row.gdpr_applies ?? false,
       acceptedDataProcessing: row.accepted_data_processing ?? false,
     },
-  };
-}
-
-/** Maps a raw `profiles` row to the reduced public-safe `UserProfile` shape (no private/legal fields) — used anywhere another user's profile is shown, e.g. friends, message participants. */
-function mapRowToProfile(row: any): UserProfile {
-  return {
-    id: row.id,
-    email: row.email ?? '',
-    displayName: row.display_name ?? '',
-    givenName: row.given_name ?? '',
-    familyName: row.family_name ?? '',
-    photoURL: row.photo_url ?? null,
-    preferredRetailers: Array.isArray(row.preferred_retailers) ? row.preferred_retailers : undefined,
   };
 }

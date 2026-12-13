@@ -47,6 +47,7 @@ import { PostHogLogger } from '../services/PostHogLogger';
  */
 type DashboardNavProp = StackNavigationProp<AppStackParamList, 'Dashboard'>;
 
+/** My Lists: the user's own lists and lists shared with them, with create/join/archive/delete. */
 export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }) => {
   const { user } = useAuth();
   const { ownedLists, sharedLists, loading, createList, archiveList, deleteList, joinList } = useLists(user?.uid);
@@ -128,6 +129,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
     setConfirmDeleteVisible1(true);
   };
 
+  /** Archives the list chosen in the archive-or-delete prompt. */
   const handleConfirmArchive = async () => {
     if(!archiveDeleteTargetId) return;
     try {
@@ -142,6 +144,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
     }
   }
 
+  /** Permanently deletes the list chosen in the archive-or-delete prompt. */
   const handleConfirmDelete = async () => {
     if (!archiveDeleteTargetId) return;
     try {
@@ -157,6 +160,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
   };
 
 
+  /** Renders one list row. */
   const renderList = ({ item }: { item: GiftList }) => (
     <GiftListRow
       list={item}
@@ -165,6 +169,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
     />
   );
 
+  /** A row of the dashboard: a section header or a list. */
   type SectionItem =
     | { type: 'header'; label: string }
     | { type: 'list'; data: GiftList }
@@ -261,6 +266,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },

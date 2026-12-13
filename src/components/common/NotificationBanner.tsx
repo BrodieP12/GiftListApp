@@ -6,6 +6,7 @@ import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 import { NOTIFICATION_EVENT_META } from '../../constants/notifications';
 import { InAppNotificationPayload } from '../../types/notifications';
 
+/** Props for `NotificationBanner`. */
 interface NotificationBannerProps {
   notification: InAppNotificationPayload | null;
   onPress: (notification: InAppNotificationPayload) => void;
@@ -63,6 +64,7 @@ export const NotificationBanner = ({
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors, topInset: number) =>
   StyleSheet.create({
     wrapper: {

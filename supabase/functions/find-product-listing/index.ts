@@ -1,12 +1,12 @@
 import * as cheerio from 'npm:cheerio@1.0.0';
 import { getUser } from '../_shared/supabase.ts';
-import { isPublicHttpUrl } from '../_shared/net.ts';
+import { json, preflight } from '../_shared/cors.ts';
+import { BROWSER_HEADERS, parsePriceFromText } from '../_shared/product.ts';
+import { fetchPublicUrl, isPublicHttpUrl } from '../_shared/net.ts';
 import { captureGeminiGeneration } from '../_shared/aiObservability.ts';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+/** Largest base64 image accepted (about 4 MB of image bytes), matching fetchImageAsBase64's limit. */
+const MAX_IMAGE_BASE64_CHARS = Math.ceil((4 * 1024 * 1024 * 4) / 3);
 
 const EXCLUDED_DOMAINS = [
   'youtube.com',
@@ -44,6 +44,7 @@ const PREFERRED_RETAILERS = [
   'lowes.com',
 ];
 
+/** The request body the app sends. */
 interface FindListingRequest {
   productName: string;
   imageUrl?: string;
@@ -52,6 +53,7 @@ interface FindListingRequest {
   preferredRetailers?: string[];
 }
 
+/** One store listing offered to the user. */
 interface CandidateMatch {
   title: string;
   url: string;
@@ -62,13 +64,7 @@ interface CandidateMatch {
   snippet: string;
 }
 
-function jsonResponse(payload: unknown, status = 200) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  });
-}
-
+/** The URL's host without "www.", or "" if it isn't a URL. */
 function getHostname(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '').toLowerCase();
@@ -77,19 +73,12 @@ function getHostname(url: string): string {
   }
 }
 
-function parsePriceFromText(text: string): number | null {
-  const match = text.match(/\$\s?(\d{1,4}(?:,\d{3})*(?:\.\d{2})?)/);
-  if (!match) return null;
-  const parsed = Number.parseFloat(match[1].replace(/,/g, ''));
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
-
 /** Convert an image URL into base64 for Gemini Vision inline_data. */
 async function fetchImageAsBase64(
   imageUrl: string
 ): Promise<{ base64: string; mimeType: string } | null> {
   try {
-    const res = await fetch(imageUrl, { signal: AbortSignal.timeout(5000) });
+    const res = await fetchPublicUrl(imageUrl, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) return null;
     const mimeType = res.headers.get('content-type')?.split(';')[0] || 'image/jpeg';
     const bytes = new Uint8Array(await res.arrayBuffer());
@@ -278,12 +267,8 @@ async function extractMetadataFromUrl(url: string): Promise<{
 }> {
   const empty = { title: null, price: null, description: null, image: null };
   try {
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        'Accept-Language': 'en-US,en;q=0.9',
-      },
+    const res = await fetchPublicUrl(url, {
+      headers: BROWSER_HEADERS,
       signal: AbortSignal.timeout(3500),
     });
 
@@ -362,13 +347,12 @@ async function extractMetadataFromUrl(url: string): Promise<{
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
+  const pre = preflight(req);
+  if (pre) return pre;
 
   // Signed-in app users only: this spends Gemini/Tavily credit.
   if (!(await getUser(req))) {
-    return jsonResponse({ error: 'unauthorized' }, 401);
+    return json({ error: 'unauthorized' }, 401);
   }
 
   try {
@@ -378,12 +362,15 @@ Deno.serve(async (req) => {
     const body = (await req.json()) as FindListingRequest;
     const productName = body?.productName?.trim();
     if (!productName) {
-      return jsonResponse({ error: 'productName is required' }, 400);
+      return json({ error: 'productName is required' }, 400);
     }
 
     // Load image for Gemini Vision (supports either raw base64 or uploaded Supabase URL)
     let imagePayload: { base64: string; mimeType: string } | null = null;
     if (body.imageBase64) {
+      if (body.imageBase64.length > MAX_IMAGE_BASE64_CHARS) {
+        return json({ error: 'Image is too large' }, 413);
+      }
       imagePayload = {
         base64: body.imageBase64.replace(/^data:image\/\w+;base64,/, ''),
         mimeType: body.contentType || 'image/jpeg',
@@ -406,7 +393,7 @@ Deno.serve(async (req) => {
       body.preferredRetailers
     );
     if (rawResults.length === 0) {
-      return jsonResponse({
+      return json({
         searchQuery,
         bestMatch: null,
         candidates: [],
@@ -435,15 +422,14 @@ Deno.serve(async (req) => {
     // Pick the first candidate with a verified price, otherwise the top-ranked listing
     const bestMatch = candidates.find((c) => c.price !== null) ?? candidates[0];
 
-    return jsonResponse({
+    return json({
       searchQuery,
       bestMatch,
       candidates,
     });
   } catch (err) {
-    return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Unexpected error' },
-      500
-    );
+    // Details stay in the function log; callers only learn that it failed.
+    console.error('find-product-listing failed:', err);
+    return json({ error: 'Could not search for this product right now' }, 500);
   }
 });

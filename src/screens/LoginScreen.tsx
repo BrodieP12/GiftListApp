@@ -18,8 +18,10 @@ import { AuthStackParamList } from '../navigation/AppNavigator';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { CrashLogger } from '../services/LoggingService';
 
+/** Navigation prop type for the Login screen. */
 type LoginScreenNavigationProp = StackNavigationProp<AuthStackParamList, 'Login'>;
 
+/** Props for `LoginScreen`. */
 interface LoginScreenProps {
   navigation: LoginScreenNavigationProp;
 }
@@ -144,6 +146,7 @@ export const LoginScreen = ({ navigation }: LoginScreenProps) => {
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,

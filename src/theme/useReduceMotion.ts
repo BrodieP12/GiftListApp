@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
+/** Whether the phone's Reduce Motion setting is on, kept up to date. */
 export const useReduceMotion = () => {
   const [reduce, setReduce] = useState(false);
   useEffect(() => {

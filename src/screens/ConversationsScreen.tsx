@@ -36,6 +36,7 @@ import { AppStackParamList } from '../navigation/AppNavigator';
  */
 type NavProp = StackNavigationProp<AppStackParamList>;
 
+/** The inbox: one row per conversation with its latest message. */
 export const ConversationsScreen = ({ navigation }: { navigation: NavProp }) => {
   const { user } = useAuth();
   const { colors } = useAppTheme();
@@ -91,6 +92,7 @@ export const ConversationsScreen = ({ navigation }: { navigation: NavProp }) => 
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
   list: { padding: 16, paddingBottom: 80 },

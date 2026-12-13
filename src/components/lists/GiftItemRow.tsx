@@ -137,6 +137,7 @@ export const GiftItemRow = ({
   const isClaimedByMe = claim.claimedBy === currentUserId;
   const displayPrice = item.price != undefined && item.price > 0 ? `$${item.price.toFixed(2)}` : 'Price Undetermined';
 
+  /** Opens the item's store link, if the device can handle it. */
   const handleLinkPress = async () => {
     if (item.url) {
         const canOpen = await Linking.canOpenURL(item.url);
@@ -230,6 +231,7 @@ export const GiftItemRow = ({
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   // Wraps the Swipeable so the reveal-to-delete action's rounded corners
   // and outer margin line up with the card underneath it (mirrors

@@ -178,3 +178,50 @@ describe('AuthProvider password recovery', () => {
     expect(get().isRecoveringPassword).toBe(false);
   });
 });
+
+describe('AuthProvider profile loading', () => {
+  const session = { user: { id: 'uid-1', email: 'jane@example.com' } };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(null);
+    jest.spyOn(Linking, 'addEventListener').mockImplementation((() => ({ remove: jest.fn() })) as any);
+    auth.getSession.mockResolvedValue({ data: { session } });
+    auth.onAuthStateChange.mockImplementation((cb: Listener) => {
+      listener = cb;
+      return { data: { subscription: { unsubscribe: jest.fn() } } };
+    });
+    (UserService.getUserProfile as jest.Mock).mockResolvedValue(profile);
+  });
+
+  test('loads the profile once at launch, even though Supabase also sends INITIAL_SESSION', async () => {
+    const get = await renderProvider();
+    await act(async () => {
+      listener('INITIAL_SESSION', session);
+    });
+    expect(UserService.getUserProfile).toHaveBeenCalledTimes(1);
+    expect(get().user).toEqual(profile);
+  });
+
+  test('a token refresh keeps the screens mounted instead of reloading the profile', async () => {
+    const get = await renderProvider();
+    const loadingStates: boolean[] = [];
+    await act(async () => {
+      listener('TOKEN_REFRESHED', session);
+      loadingStates.push(get().loading);
+    });
+    expect(UserService.getUserProfile).toHaveBeenCalledTimes(1);
+    expect(loadingStates).toEqual([false]);
+  });
+
+  test('signing in as someone else after signing out loads their profile', async () => {
+    await renderProvider();
+    await act(async () => {
+      listener('SIGNED_OUT', null);
+    });
+    await act(async () => {
+      listener('SIGNED_IN', { user: { id: 'uid-2', email: 'sam@example.com' } });
+    });
+    expect(UserService.getUserProfile).toHaveBeenLastCalledWith('uid-2');
+  });
+});

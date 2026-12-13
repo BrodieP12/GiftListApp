@@ -27,6 +27,7 @@ import {
  *   0 if v1 === v2
  */
 export function compareSemver(v1: string, v2: string): number {
+  /** Strips a leading "v" and spaces. */
   const sanitize = (v: string) => v.replace(/^v/, '').trim();
   const parts1 = sanitize(v1).split('.').map(num => parseInt(num, 10) || 0);
   const parts2 = sanitize(v2).split('.').map(num => parseInt(num, 10) || 0);
@@ -41,6 +42,7 @@ export function compareSemver(v1: string, v2: string): number {
   return 0;
 }
 
+/** Store-release version checks and Google Play in-app updates. */
 export const UpdateService = {
   /**
    * Retrieves the current installed app version from Expo constants.

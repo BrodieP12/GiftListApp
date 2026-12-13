@@ -129,6 +129,7 @@ export const CreateProfile = ({ navigation }: any) => {
   // blocking the form.
   useEffect(() => {
     if (step === 2) {
+      /** Works out whether the user is in the EU, so GDPR consent is asked for. */
       const checkLocation = async () => {
         setCheckingLocation(true);
         try {
@@ -286,6 +287,7 @@ export const CreateProfile = ({ navigation }: any) => {
     subtext: colors.textDim
   };
 
+  /** The sign-up step indicator. */
   const renderProgressBar = () => {
     const progress = (step / 2) * 100;
     return (
@@ -543,6 +545,7 @@ export const CreateProfile = ({ navigation }: any) => {
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,

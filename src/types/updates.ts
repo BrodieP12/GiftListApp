@@ -16,6 +16,7 @@ export interface AppUpdateConfig {
   force_update?: boolean;
 }
 
+/** The result of a store-version check. */
 export interface AppUpdateInfo {
   isAvailable: boolean;
   isForced: boolean;

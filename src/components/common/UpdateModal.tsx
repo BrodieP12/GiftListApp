@@ -19,6 +19,7 @@ import { Button } from './Button';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 import { AppUpdateInfo } from '../../types/updates';
 
+/** Props for `UpdateModal`. */
 interface UpdateModalProps {
   visible: boolean;
   updateInfo: AppUpdateInfo | null;
@@ -90,6 +91,7 @@ export const UpdateModal = ({
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     overlay: {

@@ -15,6 +15,7 @@ import {
 
 const MAX_SEEN_KEYS = 200;
 
+/** What `startNotificationListener` needs. */
 export interface NotificationListenerOptions {
   userId: string;
   getPreferences: () => NotificationPreferences | null | undefined;
@@ -22,6 +23,7 @@ export interface NotificationListenerOptions {
   onNavigate: (target: NotificationNavigationTarget) => void;
 }
 
+/** The parts of a list the listener needs, cached per list. */
 interface ListSummary {
   id: string;
   title: string;
@@ -30,6 +32,7 @@ interface ListSummary {
   isArchived: boolean;
 }
 
+/** Shared state and cached lookups used by every event handler. */
 interface ListenerContext {
   userId: string;
   getPreferences: () => NotificationPreferences | null | undefined;
@@ -62,6 +65,7 @@ function createSeenTracker(limit = MAX_SEEN_KEYS): (key: string) => boolean {
   };
 }
 
+/** Creates the context with empty caches for one listener session. */
 function createListenerContext(options: NotificationListenerOptions): ListenerContext {
   const markSeen = createSeenTracker();
   const profileNameCache = new Map<string, string>();
@@ -69,6 +73,7 @@ function createListenerContext(options: NotificationListenerOptions): ListenerCo
   const joinedListCache = new Map<string, boolean>();
   const conversationCache = new Map<string, boolean>();
 
+  /** A user's display name, cached. */
   const getDisplayName = async (uid: string): Promise<string> => {
     const cached = profileNameCache.get(uid);
     if (cached) return cached;
@@ -85,6 +90,7 @@ function createListenerContext(options: NotificationListenerOptions): ListenerCo
     }
   };
 
+  /** A list's summary, cached; null if unreadable. */
   const getListSummary = async (listId: string): Promise<ListSummary | null> => {
     const cached = listCache.get(listId);
     if (cached) return cached;
@@ -107,6 +113,7 @@ function createListenerContext(options: NotificationListenerOptions): ListenerCo
     return summary;
   };
 
+  /** Whether the user is a member of a list; only "yes" is cached. */
   const isListMember = async (listId: string): Promise<boolean> => {
     // Only cache confirmed memberships so joining a list mid-session takes effect immediately.
     if (joinedListCache.get(listId) === true) {
@@ -128,6 +135,7 @@ function createListenerContext(options: NotificationListenerOptions): ListenerCo
     return isMember;
   };
 
+  /** Updates the cached membership after joining or leaving. */
   const setListMembership = (listId: string, isMember: boolean): void => {
     if (isMember) {
       joinedListCache.set(listId, true);
@@ -136,6 +144,7 @@ function createListenerContext(options: NotificationListenerOptions): ListenerCo
     }
   };
 
+  /** Refreshes a cached list from a realtime update. */
   const updateListCache = (row: Record<string, any>): void => {
     if (!row?.id) return;
     if (row.owner_id) {
@@ -151,6 +160,7 @@ function createListenerContext(options: NotificationListenerOptions): ListenerCo
     }
   };
 
+  /** Whether the user is in a conversation; only "yes" is cached. */
   const isConversationParticipant = async (conversationId: string): Promise<boolean> => {
     if (conversationCache.get(conversationId)) return true;
 
@@ -194,6 +204,7 @@ function createListenerContext(options: NotificationListenerOptions): ListenerCo
   };
 }
 
+/** Notifies about a friend request received, or one of yours accepted. */
 async function handleFriendChange(
   payload: RealtimePostgresChangesPayload<Record<string, any>>,
   ctx: ListenerContext
@@ -233,6 +244,7 @@ async function handleFriendChange(
   }
 }
 
+/** Notifies about a new message in one of the user's conversations. */
 async function handleMessageInsert(
   payload: RealtimePostgresChangesPayload<Record<string, any>>,
   ctx: ListenerContext
@@ -261,6 +273,7 @@ async function handleMessageInsert(
   });
 }
 
+/** Notifies members when an item is added to a shared list. */
 async function handleItemInsert(
   payload: RealtimePostgresChangesPayload<Record<string, any>>,
   ctx: ListenerContext
@@ -295,6 +308,7 @@ async function handleItemInsert(
   });
 }
 
+/** Tracks the user's own joins, and tells owners when someone joins their list. */
 async function handleListMemberInsert(
   payload: RealtimePostgresChangesPayload<Record<string, any>>,
   ctx: ListenerContext
@@ -329,6 +343,7 @@ async function handleListMemberInsert(
   });
 }
 
+/** Forgets a cached membership when the user leaves or is removed. */
 function handleListMemberDelete(
   payload: RealtimePostgresChangesPayload<Record<string, any>>,
   ctx: ListenerContext
@@ -340,6 +355,7 @@ function handleListMemberDelete(
   }
 }
 
+/** Tells other members when an item is claimed or released (never the owner). */
 async function handleClaimChange(
   payload: RealtimePostgresChangesPayload<Record<string, any>>,
   ctx: ListenerContext
@@ -384,6 +400,7 @@ async function handleClaimChange(
   });
 }
 
+/** Dismisses a shown notification, ignoring failures. */
 async function dismissSafe(notificationId: string): Promise<void> {
   try {
     await Notifications.dismissNotificationAsync(notificationId);
@@ -464,6 +481,7 @@ export function startNotificationListener(options: NotificationListenerOptions):
   const ctx = createListenerContext(options);
   let isDisposed = false;
 
+  /** Runs a handler unless the listener was stopped, logging any error. */
   const safeRun = (label: string, task: () => Promise<void>) => {
     if (isDisposed) return;
     task().catch((err) => CrashLogger.error(err, `notificationListener.${label}`));

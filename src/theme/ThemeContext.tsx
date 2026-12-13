@@ -33,6 +33,7 @@ export type { ThemeColors, ThemeDecor } from './palettes';
 export { lightColors, darkColors } from './palettes';
 export type { AppearanceSettings, ColorMode } from './appearanceSettings';
 
+/** What `useAppTheme` returns. */
 interface ThemeContextProps {
   isDark: boolean;
   colors: ThemeColors;
@@ -91,6 +92,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, []);
 
+  /** Merges a change into the appearance settings and saves them. */
   const update = useCallback((patch: Partial<AppearanceSettings>) => {
     changedRef.current = true;
     const next = { ...appearanceRef.current, ...patch };
@@ -99,7 +101,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     saveAppearance(next);
   }, []);
 
+  /** Sets light, dark or follow-the-system. */
   const setColorMode = useCallback((colorMode: ColorMode) => update({ colorMode }), [update]);
+  /** Turns seasonal themes on or off. */
   const setSeasonalThemes = useCallback((seasonalThemes: boolean) => update({ seasonalThemes }), [update]);
   const setThemedAnimations = useCallback(
     (themedAnimations: boolean) => update({ themedAnimations }),
@@ -109,6 +113,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const isDark =
     appearance.colorMode === 'system' ? systemColorScheme === 'dark' : appearance.colorMode === 'dark';
 
+  /** Switches between light and dark. */
   const toggleTheme = useCallback(() => update({ colorMode: isDark ? 'light' : 'dark' }), [update, isDark]);
 
   // Picks the seasonal theme for today, and checks again whenever the app

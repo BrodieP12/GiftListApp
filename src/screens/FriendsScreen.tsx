@@ -49,6 +49,7 @@ type NavProp = StackNavigationProp<AppStackParamList>;
 const fullNameOrEmail = (p?: UserProfile): string =>
   `${p?.givenName ?? ''} ${p?.familyName ?? ''}`.trim() || p?.email || '';
 
+/** Friends, friend requests and search by username or email. */
 export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
   const { user } = useAuth();
   const { colors } = useAppTheme();
@@ -121,6 +122,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
     }
   };
 
+  /** Declines a friend request. */
   const handleDeclineRequest = async (requestId: string) => {
     try {
       await declineRequest(requestId);
@@ -130,6 +132,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
     }
   };
 
+  /** Removes a friend. */
   const handleRemoveFriend = async (friendshipId: string) => {
     try {
       await removeFriend(friendshipId);
@@ -139,6 +142,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
     }
   };
 
+  /** Opens (or starts) the chat with a friend. */
   const handleMessage = async (friendUserId: string) => {
     try {
       const convId = await openConversation(friendUserId);
@@ -148,6 +152,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
     }
   };
 
+  /** Renders a friend or request row with its actions. */
   const renderFriend = ({ item }: { item: Friend }) => {
     const name = item.profile?.displayName || item.profile?.email || 'Unknown';
     const handle = fullNameOrEmail(item.profile);
@@ -200,6 +205,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
     );
   };
 
+  /** Renders a search result with an "add friend" action. */
   const renderSearchResult = ({ item }: { item: UserProfile }) => {
     const name = item.displayName || item.email;
     const handle = fullNameOrEmail(item);
@@ -284,6 +290,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
   searchRow: {

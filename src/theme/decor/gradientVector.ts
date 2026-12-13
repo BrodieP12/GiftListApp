@@ -7,6 +7,7 @@ export const gradientVector = (angle: number) => {
   const rad = ((angle - 90) * Math.PI) / 180;
   const dx = Math.cos(rad) / 2;
   const dy = Math.sin(rad) / 2;
+  /** Rounds to three decimal places. */
   const round = (n: number) => Math.round(n * 1000) / 1000;
   return {
     x1: round(0.5 - dx),

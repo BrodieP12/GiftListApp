@@ -31,6 +31,7 @@ let currentToken: string | null = null;
 let tokenListener: { remove: () => void } | null = null;
 let registering: Promise<string | null> | null = null;
 
+/** The EAS project id Expo needs to issue a push token. */
 function getProjectId(): string | undefined {
   return (
     (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ??
@@ -38,6 +39,7 @@ function getProjectId(): string | undefined {
   );
 }
 
+/** Gets this device's Expo push token and saves it for the signed-in user. Returns the token, or null. */
 async function registerNow(): Promise<string | null> {
   // Emulators and simulators can't receive pushes.
   if (!Device.isDevice) return null;
@@ -73,6 +75,7 @@ async function registerNow(): Promise<string | null> {
   }
 }
 
+/** Registers and removes this device for remote push notifications. */
 export const PushNotificationService = {
   /**
    * Saves this device's push token for the signed-in user. Needs

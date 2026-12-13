@@ -1,20 +1,11 @@
 import * as cheerio from 'npm:cheerio@1.0.0';
 import { getUser } from '../_shared/supabase.ts';
-import { isPublicHttpUrl } from '../_shared/net.ts';
+import { json, preflight } from '../_shared/cors.ts';
+import { BROWSER_HEADERS, parsePriceFromText } from '../_shared/product.ts';
+import { fetchPublicUrl, isPublicHttpUrl } from '../_shared/net.ts';
 import { captureGeminiGeneration } from '../_shared/aiObservability.ts';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
-
-function jsonResponse(payload: unknown, status = 200) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  });
-}
-
+/** Finds the first schema.org Product object in parsed JSON-LD. */
 function findProductNode(node: unknown): Record<string, unknown> | null {
   if (!node || typeof node !== 'object') return null;
   if (Array.isArray(node)) {
@@ -38,6 +29,7 @@ function findProductNode(node: unknown): Record<string, unknown> | null {
   return null;
 }
 
+/** Guesses a product name from the URL's slug, e.g. ".../red-bike-24in" becomes "Red Bike 24in". */
 function parseNameFromUrl(url: string): string {
   try {
     const parsed = new URL(url);
@@ -54,13 +46,7 @@ function parseNameFromUrl(url: string): string {
   }
 }
 
-function parsePriceFromText(text: string): number | null {
-  const match = text.match(/\$\s?(\d{1,4}(?:,\d{3})*(?:\.\d{2})?)/);
-  if (!match) return null;
-  const num = Number.parseFloat(match[1].replace(/,/g, ''));
-  return Number.isFinite(num) && num > 0 ? num : null;
-}
-
+/** Looks the page up through Tavily search when the store blocks direct fetches. */
 async function fetchViaTavilySearch(
   url: string,
   slugName: string,
@@ -119,17 +105,18 @@ async function fetchViaTavilySearch(
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  const pre = preflight(req);
+  if (pre) return pre;
 
   // Signed-in app users only: this spends Gemini/Tavily credit.
   if (!(await getUser(req))) {
-    return jsonResponse({ error: 'unauthorized' }, 401);
+    return json({ error: 'unauthorized' }, 401);
   }
 
   try {
     const { url } = await req.json();
     if (!url || typeof url !== 'string' || !isPublicHttpUrl(url)) {
-      return jsonResponse({ error: 'A valid public http(s) url is required' }, 400);
+      return json({ error: 'A valid public http(s) url is required' }, 400);
     }
 
     let name = '';
@@ -143,12 +130,8 @@ Deno.serve(async (req) => {
 
     // 1. Try direct fetch first (fastest, $0)
     try {
-      const pageRes = await fetch(url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-          'Accept-Language': 'en-US,en;q=0.9',
-        },
+      const pageRes = await fetchPublicUrl(url, {
+        headers: BROWSER_HEADERS,
         signal: AbortSignal.timeout(8000),
       });
 
@@ -309,7 +292,7 @@ Page Content: ${pageText}`;
     // 4. Last-resort URL slug fallback so blocked sites still pre-fill a readable name
     if (!name) name = parseNameFromUrl(url);
 
-    return jsonResponse({
+    return json({
       name,
       title: name,
       description,
@@ -322,9 +305,8 @@ Page Content: ${pageText}`;
       storefront_url: url,
     });
   } catch (err) {
-    return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Failed to extract product metadata' },
-      500
-    );
+    // Details stay in the function log; callers only learn that it failed.
+    console.error('extract-product failed:', err);
+    return json({ error: 'Failed to extract product metadata' }, 500);
   }
 });

@@ -15,6 +15,7 @@
  */
 export const PASSWORD_RESET_REDIRECT_URL = 'giftlistapp://reset-password';
 
+/** What an opened password-reset link contains: tokens to recover, or an error to show. */
 export type ResetLink =
   | { kind: 'recovery'; accessToken: string; refreshToken: string }
   | { kind: 'error'; message: string };

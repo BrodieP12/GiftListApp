@@ -9,10 +9,10 @@ GiftListApp is a cross-platform mobile application built to help users seamlessl
 - **Navigation:** React Navigation v7 (Stack and Bottom Tabs)
 - **UI & Styling:** Tailwind CSS / NativeWind and custom stylesheet implementations.
 - **Backend:** Supabase
-  - **Database:** PostgreSQL (Tables: `lists`, `items`, `profiles`, `friendships`, `claims`, `conversations`, `messages`, `feedback`, `error_logs`)
+  - **Database:** PostgreSQL (Tables: `lists`, `list_members`, `items`, `profiles`, `friendships`, `claims`, `conversations`, `conversation_participants`, `messages`, `feedback`, `error_logs`, `app_config`). Access is enforced by Row Level Security; migrations live in `supabase/migrations/` with a matching script in `supabase/rollbacks/`.
   - **Auth:** Supabase Auth (`@supabase/supabase-js`)
   - **Storage:** Supabase Storage (`item-images`)
-  - **Functions:** Supabase Edge Functions (`moderate-and-upload-image`, `fetch-item-metadata`)
+  - **Functions:** Supabase Edge Functions (`moderation`, `extract-product`, `find-product-listing`, `sync-feedback-to-sheets`, `delete-account`; shared helpers in `supabase/functions/_shared/`, including `fetchPublicUrl` for SSRF-safe fetches)
 - **Telemetry & Analytics:** PostHog (`posthog-react-native`) and per-account Supabase error logging
 
 ## Key Features & Architecture
@@ -36,6 +36,8 @@ Data fetching and backend logic are strictly encapsulated within dedicated servi
 - **`MessageService.ts`:** Handles direct messaging and conversations.
 - **`ImageUploadService.ts`:** Image compression and moderation via Supabase Edge Function & Storage.
 - **`RetailerService.ts`:** Web scraping and product metadata extraction via Supabase Edge Functions.
+- **`UserService.ts`:** Profiles, usernames and preferences.
+- **`realtime.ts` / `mappers.ts`:** Shared helpers: `subscribeWithRefetch` for every Realtime listener, and the row-to-model mappers. Reuse these instead of writing new channel or mapping code.
 
 ### 4. Folder Structure
 - `/src/components/`: Reusable, presentational UI components.
@@ -49,6 +51,7 @@ Data fetching and backend logic are strictly encapsulated within dedicated servi
 ## Development Guidelines
 - Always use the `ListService` or respective service classes rather than making direct database calls inside screens.
 - Keep UI components functional and use styling derived from `useAppTheme()` to consistently support Light/Dark mode toggles.
+- Share codes are generated and kept stable by a database trigger (migration 012); never trust the client for access rules. Every exported function, class, component and type has a doc comment.
 - Supabase initialization and client references are loaded from `src/api/supabase.ts`.
 - Firebase has been completely removed from this project. Do not re-introduce `@react-native-firebase` or any Firebase backend. The one exception is `google-services.json`, which Android builds need so Expo can deliver push notifications through Firebase Cloud Messaging (see `app.config.js`); it is never committed.
 

@@ -38,6 +38,7 @@ export class ImageUploadError extends Error {
   }
 }
 
+/** Compresses and uploads item photos through the moderation function. */
 export const ImageUploadService = {
   /**
    * Compresses the image at `localUri`, sends it to the moderation/upload

@@ -17,13 +17,16 @@
  */
 import { tokens, ThemeModeTokens, ThemeColors } from './palettes';
 
+/** The seasonal themes. */
 export type SeasonId = 'valentines' | 'halloween' | 'holiday';
 
+/** A calendar date without a year. */
 export interface MonthDay {
   month: number; // 1-12
   day: number; // 1-31
 }
 
+/** When a season starts and ends each year. */
 export interface SeasonDates {
   id: SeasonId;
   /** Human-readable name, e.g. for analytics or a "What's new" note. */
@@ -32,6 +35,7 @@ export interface SeasonDates {
   end: MonthDay;
 }
 
+/** A season's dates plus its color and decoration overrides. */
 export interface Season extends SeasonDates {
   light: ThemeModeTokens<Partial<ThemeColors>>;
   dark: ThemeModeTokens<Partial<ThemeColors>>;

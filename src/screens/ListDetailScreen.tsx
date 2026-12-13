@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert
 } from 'react-native';
@@ -33,6 +33,8 @@ import { posthog } from '../config/posthog';
  * - Owner-only header "edit" button navigates to `ListEdit` with
  *   `{ listId }`.
  * - Owner-only FAB navigates to `AddItem` with `{ listId }`.
+ * - Non-owners get a header "leave" button that removes them from the list
+ *   (releasing their claims) and goes back to the dashboard.
  *
  * Business rule — the core "surprise" guarantee of this app:
  * - `isOwner` is derived by comparing the signed-in user's id to the route's
@@ -48,6 +50,7 @@ import { posthog } from '../config/posthog';
  */
 type Props = StackScreenProps<AppStackParamList, 'ListDetail'>;
 
+/** Screen showing one list's items; see the file comment above. */
 export const ListDetailScreen = ({ route, navigation }: Props) => {
   const { listId, ownerId } = route.params;
   const { user } = useAuth();
@@ -57,6 +60,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [selectedItem, setSelectedItem] = useState<GiftItemUI | null>(null);
+  const [leaveVisible, setLeaveVisible] = useState(false);
 
   const currentUserId = user?.uid ?? '';
   const isOwner = currentUserId === ownerId;
@@ -68,6 +72,22 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
     ownerId, listId, isOwner, currentUserId
   );
 
+  /**
+   * Removes the current (non-owner) user from the list after they confirm.
+   * The database releases their claims on it.
+   */
+  const handleConfirmLeave = async () => {
+    setLeaveVisible(false);
+    try {
+      await ListService.removeMember(listId, currentUserId);
+      posthog?.capture('list_left');
+      navigation.goBack();
+    } catch (error) {
+      CrashLogger.error(error, 'ListDetailScreen.leaveList');
+      Alert.alert('Error', 'Could not leave this list. Please try again.');
+    }
+  };
+
   // Stages an item for deletion and opens the confirmation modal; deletion
   // itself happens in handleConfirmDelete only after the owner confirms.
   const handleDeletePress = (id: string) => {
@@ -75,6 +95,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
     setConfirmVisible(true);
   };
 
+  /** Deletes the staged item once the owner confirms. */
   const handleConfirmDelete = async () => {
     if (!deleteTargetId) return;
     try {
@@ -89,6 +110,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
     }
   };
 
+  /** Claims or releases an item and records which one happened. */
   const handleClaimToggle = async (itemId: string, currentClaimer: string | null) => {
     const succeeded = await handleToggleClaim(itemId, currentClaimer);
     if (succeeded) {
@@ -97,26 +119,33 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
       });
     }
   };
-  // Removed obsolete dashboard components
-
-  // Injects an "Edit" icon into the stack header, but only for the list
-  // owner — non-owners (viewing via a share code) have no edit rights on
-  // someone else's list, so the button simply isn't rendered for them.
+  // Header button: "Edit" for the owner, "Leave" for someone the list was
+  // shared with.
   useEffect(() => {
-    // Set Header button for Edit if owner
-    if (isOwner) {
-      navigation.setOptions({
-        headerRight: () => (
-          <TouchableOpacity 
+    navigation.setOptions({
+      headerRight: () => (
+        isOwner ? (
+          <TouchableOpacity
             onPress={() => navigation.navigate('ListEdit', { listId })}
             style={{ marginRight: 15 }}
+            accessibilityRole="button"
+            accessibilityLabel="Edit list"
           >
             <FontAwesome5 name="edit" size={18} color={colors.primary} />
           </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            onPress={() => setLeaveVisible(true)}
+            style={{ marginRight: 15 }}
+            accessibilityRole="button"
+            accessibilityLabel="Leave list"
+          >
+            <FontAwesome5 name="sign-out-alt" size={18} color={colors.danger} />
+          </TouchableOpacity>
         )
-      });
-    }
-  }, [listId, ownerId, isOwner, navigation, colors.primary]);
+      ),
+    });
+  }, [listId, isOwner, navigation, colors.primary, colors.danger]);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -168,6 +197,15 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
         onCancel={() => setConfirmVisible(false)}
       />
 
+      <ConfirmationModal
+        visible={leaveVisible}
+        title="Leave List"
+        message="You'll stop seeing this list, and anything you've claimed on it will be released. You can rejoin later with its share code."
+        confirmText="Leave"
+        onConfirm={handleConfirmLeave}
+        onCancel={() => setLeaveVisible(false)}
+      />
+
       <ItemDetailModal
         item={selectedItem}
         isOwner={isOwner}
@@ -179,6 +217,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   );
 };
 
+/** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },

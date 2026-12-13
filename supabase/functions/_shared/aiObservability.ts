@@ -1,3 +1,4 @@
+/** The parts of a Gemini REST response that are logged. */
 type GeminiResponse = {
   candidates?: Array<{
     content?: { parts?: Array<{ text?: string }> };
@@ -9,6 +10,7 @@ type GeminiResponse = {
   };
 };
 
+/** What `captureGeminiGeneration` records about one call. */
 type CaptureGeminiGenerationOptions = {
   traceId: string;
   spanName: string;
