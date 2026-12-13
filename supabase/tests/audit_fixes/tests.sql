@@ -1,4 +1,4 @@
--- Tests for 012_audit_fixes.sql. Each block raises on failure.
+-- Tests for 013_audit_fixes.sql. Each block raises on failure.
 -- Users: o = list owner, m = member, x = stranger, f = friend of o.
 insert into auth.users values
   ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b'),

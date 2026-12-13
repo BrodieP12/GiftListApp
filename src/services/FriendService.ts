@@ -18,7 +18,7 @@ import { subscribeWithRefetch } from './realtime';
  * - Requests always start as 'pending' (RLS `friends_insert`). Only the
  *   addressee can accept/decline (`friends_update`), and only the status can
  *   change; either party can view or remove the row.
- * - Messaging needs an accepted friendship (migration 012), so removing a
+ * - Messaging needs an accepted friendship (migration 013), so removing a
  *   friend also stops new messages between you.
  * - `declineRequest` updates `status` to `'declined'` rather than deleting
  *   the row — the row still exists in the DB, it's just filtered out of

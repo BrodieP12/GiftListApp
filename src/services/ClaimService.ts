@@ -19,7 +19,7 @@ import { subscribeWithRefetch } from './realtime';
  * - The owner can never see claims on their own list, so their surprise is
  *   kept. `listenToClaimsForList` therefore returns nothing for the owner.
  * - Only the claimer can release a claim. Claims are also released when the
- *   claimer leaves or is removed from the list (migration 012).
+ *   claimer leaves or is removed from the list (migration 013).
  */
 
 /** Maps a raw `claims` table row (snake_case) to the camelCase `ItemClaim` model used by the UI. */

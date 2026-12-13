@@ -1,6 +1,6 @@
--- 012_rollback.sql — puts messages, list_members, lists, claims, items and
--- profiles back as they were before 012. No data is changed either way, except
--- that share codes made while 012 was live are kept.
+-- 013_rollback.sql — puts messages, list_members, lists, claims, items and
+-- profiles back as they were before 013. No data is changed either way, except
+-- that share codes made while 013 was live are kept.
 
 begin;
 

@@ -11,7 +11,7 @@ import { subscribeWithRefetch } from './realtime';
  * removing members), and the items that belong to each list.
  *
  * Data model / business rules (see `public.lists`, `public.list_members`
- * and `public.items`, migrations 001 and 012):
+ * and `public.items`, migrations 001 and 013):
  * - A list is either private (`is_private: true`, no `share_code`) or
  *   sharable (`is_private: false`, has a 7-character `share_code` used by
  *   `joinListByCode`). The database (`manage_share_code` trigger) has the
@@ -32,14 +32,14 @@ export interface CreateListResult {
   shareCode: string | null;
 }
 
-/** Characters a share code is made of. Must match `generate_share_code` in migration 012. */
+/** Characters a share code is made of. Must match `generate_share_code` in migration 013. */
 const SHARE_CODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const SHARE_CODE_LENGTH = 7;
 
 /**
  * Makes a 7-character share code. Uses `crypto.getRandomValues` when the
  * runtime has it. The database accepts a well-formed code from the app and
- * makes its own otherwise; sending one keeps database versions before 012
+ * makes its own otherwise; sending one keeps database versions before 013
  * working.
  */
 function generateShareCode(): string {

@@ -6,7 +6,7 @@
  */
 import { Linking } from 'react-native';
 
-/** The longest link the database accepts (items.url, migration 012). */
+/** The longest link the database accepts (items.url, migration 013). */
 export const MAX_URL_LENGTH = 2048;
 
 /** The result of reading a link field. */

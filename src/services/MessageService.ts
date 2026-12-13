@@ -14,7 +14,7 @@ import { subscribeWithRefetch } from './realtime';
  * (join table of `conversation_id`/`user_id` pairs), and `messages`
  * (`conversation_id`, `sender_id`, `content`).
  *
- * Business rules (RLS, migrations 008 and 012):
+ * Business rules (RLS, migrations 008 and 013):
  * - Conversations are only created by the `create_conversation` RPC, and only
  *   between accepted friends.
  * - A message can only be sent by a participant who is still an accepted
@@ -38,7 +38,7 @@ function mapRowToMessage(row: any): Message {
 /** Shown when a message is refused because the two people are no longer friends. */
 export const MESSAGING_NOT_ALLOWED = 'You can only message people who are on your friends list.';
 
-/** Longest message the database accepts (migration 012). */
+/** Longest message the database accepts (migration 013). */
 export const MAX_MESSAGE_LENGTH = 2000;
 
 /** Conversations and messages between friends; see the file comment above. */

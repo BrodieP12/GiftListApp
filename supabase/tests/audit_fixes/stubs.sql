@@ -1,4 +1,4 @@
--- Stand-ins for the live schema 012 changes, as it was on 2026-12-13. See run.sh.
+-- Stand-ins for the live schema 013 changes, as it was on 2026-12-13. See run.sh.
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then
     create role anon; create role authenticated; create role service_role;
@@ -76,7 +76,7 @@ alter table public.friends enable row level security;
 alter table public.profiles enable row level security;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 
--- Policies as live before 012.
+-- Policies as live before 013.
 create policy "Owner can do everything with their list" on public.lists for all using (auth.uid() = owner_id);
 create policy "Members can view lists they joined" on public.lists for select using (public.is_list_member(id));
 create policy "Members can view membership rows" on public.list_members for select

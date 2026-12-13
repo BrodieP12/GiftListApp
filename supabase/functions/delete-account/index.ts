@@ -10,7 +10,7 @@
 //   4. Deletes the auth user. ON DELETE CASCADE then removes their profile,
 //      lists (with items, members and claims), claims on other lists,
 //      friendships, conversations' participant rows, messages and push tokens
-//      (see migrations 001, 011 and 012).
+//      (see migrations 001, 011 and 013).
 //
 // Auto-provided by the Supabase platform:
 //   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY

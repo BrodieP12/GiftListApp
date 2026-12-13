@@ -1,5 +1,5 @@
 -- ==============================================================================
--- 012_audit_fixes.sql
+-- 013_audit_fixes.sql
 -- Fixes from the 2026-12-13 audit. Written against the live policy names
 -- (read from pg_policies on 2026-12-13).
 --
@@ -34,7 +34,7 @@
 -- stored code is kept instead of the new one they send. Their extra
 -- list_members upsert after creating a list now fails quietly, as the owner is
 -- already a member through the add_owner_as_member trigger.
--- Undo: supabase/rollbacks/012_rollback.sql
+-- Undo: supabase/rollbacks/013_rollback.sql
 -- ==============================================================================
 
 begin;

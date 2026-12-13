@@ -51,7 +51,7 @@ Data fetching and backend logic are strictly encapsulated within dedicated servi
 ## Development Guidelines
 - Always use the `ListService` or respective service classes rather than making direct database calls inside screens.
 - Keep UI components functional and use styling derived from `useAppTheme()` to consistently support Light/Dark mode toggles.
-- Share codes are generated and kept stable by a database trigger (migration 012); never trust the client for access rules. Every exported function, class, component and type has a doc comment.
+- Share codes are generated and kept stable by a database trigger (migration 013); never trust the client for access rules. Every exported function, class, component and type has a doc comment.
 - Supabase initialization and client references are loaded from `src/api/supabase.ts`.
 - Firebase has been completely removed from this project. Do not re-introduce `@react-native-firebase` or any Firebase backend. The one exception is `google-services.json`, which Android builds need so Expo can deliver push notifications through Firebase Cloud Messaging (see `app.config.js`); it is never committed.
 

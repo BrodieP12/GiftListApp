@@ -42,14 +42,14 @@ import { parseUrlInput, MAX_URL_LENGTH } from '../utils/url';
  * - When editing, only the fields that changed are sent. The database stamps
  *   the edit time, which tells anyone who already claimed the item that it
  *   changed (see `ItemDetailModal`).
- * - Text lengths match the database limits from migration 012.
+ * - Text lengths match the database limits from migration 013.
  *
  * Authorization is enforced by RLS: only the list's owner can add or change
  * its items.
  */
 type Props = StackScreenProps<AppStackParamList, 'AddItem' | 'EditItem'>;
 
-/** Database limits on item text (migration 012). */
+/** Database limits on item text (migration 013). */
 const MAX_NAME_LENGTH = 500;
 const MAX_DESCRIPTION_LENGTH = 5000;
 
