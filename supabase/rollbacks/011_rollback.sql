@@ -4,6 +4,7 @@
 -- deletes every saved device token. The app keeps working; it just can't
 -- save tokens any more (it logs the error and carries on), and in-app
 -- notifications are unaffected. pg_net is left installed.
+-- If 012 is applied, run 012_rollback.sql first.
 
 begin;
 
