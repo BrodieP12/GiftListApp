@@ -8,7 +8,7 @@
  * close state is delegated to `FeedbackContext` so other parts of the app
  * (e.g. a menu item) could also trigger it.
  */
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { StyleSheet, View, Platform } from 'react-native';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import { Accelerometer } from 'expo-sensors';
@@ -26,7 +26,6 @@ import { useFeedback } from '../../theme/FeedbackContext';
  */
 export const FeedbackTrigger = ({ children }: { children: React.ReactNode }) => {
   const { isFeedbackVisible, openFeedback, closeFeedback } = useFeedback();
-  const [subscription, setSubscription] = useState<any>(null);
   const lastUpdate = useRef(0);
 
   // --- SHAKE DETECTION ---
@@ -36,39 +35,30 @@ export const FeedbackTrigger = ({ children }: { children: React.ReactNode }) => 
   // already open doesn't re-trigger it, and by a 2s debounce
   // (`lastUpdate.current`) so a single shake gesture (which produces many
   // accelerometer samples) only opens the modal once.
-  const _subscribe = () => {
+  useEffect(() => {
     // Set update interval to 100ms for responsiveness without too much overhead
     Accelerometer.setUpdateInterval(100);
 
-    setSubscription(
-      Accelerometer.addListener(accelerometerData => {
-        const { x, y, z } = accelerometerData;
+    const subscription = Accelerometer.addListener(accelerometerData => {
+      const { x, y, z } = accelerometerData;
 
-        // Calculate the total force (magnitude)
-        const totalForce = Math.sqrt(x * x + y * y + z * z);
+      // Calculate the total force (magnitude)
+      const totalForce = Math.sqrt(x * x + y * y + z * z);
 
-        // Shake threshold: 1.0 is gravity. 2.5 - 3.0 is a deliberate shake.
-        // Also limit how often it can fire (debounce)
-        const now = Date.now();
-        if (totalForce > 2.5 && now - lastUpdate.current > 2000) {
-          if (!isFeedbackVisible) {
-            lastUpdate.current = now;
-            openFeedback();
-          }
+      // Shake threshold: 1.0 is gravity. 2.5 - 3.0 is a deliberate shake.
+      // Also limit how often it can fire (debounce)
+      const now = Date.now();
+      if (totalForce > 2.5 && now - lastUpdate.current > 2000) {
+        if (!isFeedbackVisible) {
+          lastUpdate.current = now;
+          openFeedback();
         }
-      })
-    );
-  };
+      }
+    });
 
-  const _unsubscribe = () => {
-    subscription && subscription.remove();
-    setSubscription(null);
-  };
-
-  useEffect(() => {
-    _subscribe();
-    return () => _unsubscribe();
-  }, [isFeedbackVisible]); // Resubscribe if modal state changes to ensure we have fresh closure context if needed
+    // Removes this effect's own listener; reading it from state got a stale null and leaked it.
+    return () => subscription.remove();
+  }, [isFeedbackVisible]); // Resubscribe so the listener sees the current modal state
 
   // --- SWIPE GESTURE ---
   // Opens feedback on a fast, mostly-horizontal pan gesture anywhere in the
