@@ -15,9 +15,11 @@ import { PushNotificationService } from '../services/PushNotificationService';
 import { UserService } from '../services/UserService';
 import { CrashLogger } from '../services/LoggingService';
 import { useAuth } from './useAuth';
-import { FeatureFlags, useFlag } from './useFlag';
+import { useFeatureFlag } from 'posthog-react-native';
+import { FeatureFlags } from './useFlag';
 import {
   InAppNotificationPayload,
+  MuteTarget,
   NotificationNavigationTarget,
   NotificationPreferences,
 } from '../types/notifications';
@@ -29,6 +31,8 @@ interface NotificationContextValue {
   showInAppBanner: (payload: InAppNotificationPayload) => void;
   dismissBanner: () => void;
   savePreferences: (next: NotificationPreferences) => Promise<void>;
+  /** Mutes or unmutes one list or chat. */
+  setMuted: (target: MuteTarget, id: string, muted: boolean) => Promise<void>;
 }
 
 const NotificationContext = createContext<NotificationContextValue | undefined>(undefined);
@@ -40,7 +44,9 @@ interface NotificationProviderProps {
 
 export const NotificationProvider = ({ navigationRef, children }: NotificationProviderProps) => {
   const { user, updateNotificationPreferences } = useAuth();
-  const notificationsEnabled = useFlag(FeatureFlags.notifications);
+  // undefined while PostHog is still loading, false once it says the flag is off
+  const notificationsFlag = useFeatureFlag(FeatureFlags.notifications);
+  const notificationsEnabled = notificationsFlag === true;
   const [activeBanner, setActiveBanner] = useState<InAppNotificationPayload | null>(null);
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -155,6 +161,25 @@ export const NotificationProvider = ({ navigationRef, children }: NotificationPr
     };
   }, [user?.uid, notificationsEnabled, showInAppBanner, navigateToTarget, dismissBanner]);
 
+  // Flag turned off for this user: stop the server pushing to their devices.
+  useEffect(() => {
+    if (user?.uid && notificationsFlag === false) {
+      PushNotificationService.unregisterAll();
+    }
+  }, [user?.uid, notificationsFlag]);
+
+  const setMuted = useCallback(
+    async (target: MuteTarget, id: string, muted: boolean) => {
+      const key = target === 'list' ? 'mutedListIds' : 'mutedConversationIds';
+      const current = preferencesRef.current[key].filter((existing) => existing !== id);
+      await savePreferences({
+        ...preferencesRef.current,
+        [key]: muted ? [...current, id] : current,
+      });
+    },
+    [savePreferences]
+  );
+
   useEffect(() => {
     return () => {
       if (bannerTimerRef.current) {
@@ -170,6 +195,7 @@ export const NotificationProvider = ({ navigationRef, children }: NotificationPr
         showInAppBanner,
         dismissBanner,
         savePreferences,
+        setMuted,
       }}
     >
       {children}

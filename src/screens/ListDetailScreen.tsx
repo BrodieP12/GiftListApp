@@ -17,6 +17,7 @@ import { GiftItemUI, ItemClaim } from '../types/models';
 import { ConfirmationModal } from '../components/modals/Confirmation';
 import { ListService } from '../services/ListService';
 import { posthog } from '../config/posthog';
+import { MuteButton } from '../components/common/MuteButton';
 
 /**
  * ListDetailScreen
@@ -99,23 +100,27 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   };
   // Removed obsolete dashboard components
 
-  // Injects an "Edit" icon into the stack header, but only for the list
-  // owner — non-owners (viewing via a share code) have no edit rights on
-  // someone else's list, so the button simply isn't rendered for them.
+  // Header: a mute bell for everyone, plus an "Edit" icon for the list owner
+  // only — non-owners (viewing via a share code) have no edit rights on
+  // someone else's list, so that button simply isn't rendered for them.
   useEffect(() => {
-    // Set Header button for Edit if owner
-    if (isOwner) {
-      navigation.setOptions({
-        headerRight: () => (
-          <TouchableOpacity 
-            onPress={() => navigation.navigate('ListEdit', { listId })}
-            style={{ marginRight: 15 }}
-          >
-            <FontAwesome5 name="edit" size={18} color={colors.primary} />
-          </TouchableOpacity>
-        )
-      });
-    }
+    navigation.setOptions({
+      headerRight: () => (
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <MuteButton target="list" id={listId} />
+          {isOwner && (
+            <TouchableOpacity
+              onPress={() => navigation.navigate('ListEdit', { listId })}
+              style={{ marginRight: 15 }}
+              accessibilityRole="button"
+              accessibilityLabel="Edit list"
+            >
+              <FontAwesome5 name="edit" size={18} color={colors.primary} />
+            </TouchableOpacity>
+          )}
+        </View>
+      )
+    });
   }, [listId, ownerId, isOwner, navigation, colors.primary]);
 
   return (

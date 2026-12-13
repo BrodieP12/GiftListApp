@@ -38,7 +38,7 @@ export const SETTINGS_TILES: SettingsTile[] = [
   {
     route: 'NotificationSettings',
     title: 'Notifications',
-    description: 'Choose what notifies you',
+    description: 'Choose what and who notifies you',
     icon: 'bell',
     visible: flags => flags.notifications,
   },

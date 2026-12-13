@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, FlatList,
   StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator
@@ -11,6 +11,7 @@ import { useMessages } from '../hooks/useConversations';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { Message } from '../types/models';
 import { posthog } from '../config/posthog';
+import { MuteButton } from '../components/common/MuteButton';
 
 /**
  * ConversationScreen
@@ -40,8 +41,14 @@ import { posthog } from '../config/posthog';
  */
 type Props = StackScreenProps<AppStackParamList, 'Conversation'>;
 
-export const ConversationScreen = ({ route }: Props) => {
+export const ConversationScreen = ({ route, navigation }: Props) => {
   const { conversationId } = route.params;
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => <MuteButton target="conversation" id={conversationId} />,
+    });
+  }, [navigation, conversationId]);
   const { user } = useAuth();
   const { colors } = useAppTheme();
   const styles = createStyles(colors);

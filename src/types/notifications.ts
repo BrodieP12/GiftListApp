@@ -38,7 +38,13 @@ export interface NotificationEventConfig {
 export interface NotificationPreferences {
   globalEnabled: boolean;
   events: Record<NotificationEventType, NotificationEventConfig>;
+  /** Lists the user muted: nothing about them is notified (read by migration 011 too). */
+  mutedListIds: string[];
+  /** Chats the user muted. */
+  mutedConversationIds: string[];
 }
+
+export type MuteTarget = 'list' | 'conversation';
 
 export type NotificationNavigationTarget =
   | { tab: 'FriendsTab' }

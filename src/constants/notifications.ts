@@ -79,8 +79,16 @@ export function createDefaultNotificationPreferences(): NotificationPreferences 
   return {
     globalEnabled: true,
     events,
+    mutedListIds: [],
+    mutedConversationIds: [],
   };
 }
+
+const MAX_MUTED = 500;
+const toIdList = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((id): id is string => typeof id === 'string').slice(0, MAX_MUTED)
+    : [];
 
 /**
  * Merges a partial or persisted preferences payload with defaults so newly
@@ -110,6 +118,8 @@ export function mergeNotificationPreferences(
   return {
     globalEnabled: typeof raw.globalEnabled === 'boolean' ? raw.globalEnabled : defaults.globalEnabled,
     events,
+    mutedListIds: toIdList(raw.mutedListIds),
+    mutedConversationIds: toIdList(raw.mutedConversationIds),
   };
 }
 
