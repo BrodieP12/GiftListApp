@@ -3,10 +3,11 @@
     "name": "GiftListApp",
     "slug": "giftlistapp",
     "scheme": "giftlistapp",
-    "version": "1.0.19",
+    "version": "1.0.20",
     "runtimeVersion": {
       "policy": "appVersion"
     },
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/splash.png",
@@ -15,7 +16,11 @@
     },
     "android": {
       "package": "com.brodiepasker.giftlistapp",
-      "versionCode": 20,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "versionCode": 21,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
