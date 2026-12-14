@@ -7,6 +7,7 @@
     "runtimeVersion": {
       "policy": "appVersion"
     },
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/splash.png",
@@ -15,6 +16,10 @@
     },
     "android": {
       "package": "com.brodiepasker.giftlistapp",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
       "versionCode": 20,
       "allowBackup": false,
       "blockedPermissions": [
