@@ -115,7 +115,7 @@ export const UserProfileScreen = () => {
     } catch (error) {
       const isUploadError = error instanceof ImageUploadError;
       Alert.alert(
-        isUploadError && error.reason === 'nsfw' ? 'Photo Not Allowed' : 'Photo Upload Failed',
+        isUploadError && (error.reason === 'nsfw' || error.reason === 'not_allowed') ? 'Photo Not Allowed' : 'Photo Upload Failed',
         isUploadError ? error.message : 'Failed to upload the photo. Please try again.',
       );
     } finally {
@@ -136,6 +136,11 @@ export const UserProfileScreen = () => {
     }
   };
 
+  // Accounts of children under 13 can't add a profile photo (the
+  // profile-photo function refuses it too); they can remove one they have.
+  const isMinor = user?.minorProtection?.isMinor ?? false;
+  const canEditPhoto = !isMinor || Boolean(user?.photoURL);
+
   /** Tapping the avatar: choose a photo, or remove the current one. */
   const handleAvatarPress = () => {
     if (!user?.photoURL) {
@@ -143,9 +148,9 @@ export const UserProfileScreen = () => {
       return;
     }
     Alert.alert('Profile Photo', undefined, [
-      { text: 'Choose New Photo', onPress: choosePhoto },
-      { text: 'Remove Photo', style: 'destructive', onPress: removePhoto },
-      { text: 'Cancel', style: 'cancel' },
+      ...(isMinor ? [] : [{ text: 'Choose New Photo', onPress: choosePhoto }]),
+      { text: 'Remove Photo', style: 'destructive' as const, onPress: removePhoto },
+      { text: 'Cancel', style: 'cancel' as const },
     ]);
   };
 
@@ -183,10 +188,10 @@ export const UserProfileScreen = () => {
             familyName={user?.familyName ?? ''}
             photoURL={user?.photoURL}
             size={100}
-            onPress={savingPhoto ? undefined : handleAvatarPress}
+            onPress={savingPhoto || !canEditPhoto ? undefined : handleAvatarPress}
             accessibilityLabel={user?.photoURL ? 'Change profile photo' : 'Add profile photo'}
           />
-          {savingPhoto ? (
+          {!canEditPhoto ? null : savingPhoto ? (
             <View style={styles.avatarBusy} pointerEvents="none">
               <ActivityIndicator color={colors.onPrimary} />
             </View>

@@ -64,6 +64,17 @@ describe('uploadProfilePhoto', () => {
   });
 });
 
+describe('uploadProfilePhoto refusals', () => {
+  test("reports a child's account being refused as not_allowed, with the server's message", async () => {
+    invoke.mockResolvedValue(functionError(403, { error: 'not_allowed', message: 'Not for under 13s.' }));
+
+    await expect(ImageUploadService.uploadProfilePhoto('file://me.jpg', 'UserProfileScreen')).rejects.toMatchObject({
+      reason: 'not_allowed',
+      message: 'Not for under 13s.',
+    });
+  });
+});
+
 describe('removeProfilePhoto', () => {
   test('asks profile-photo to remove the photo', async () => {
     invoke.mockResolvedValue({ data: { url: null }, error: null });

@@ -32,9 +32,10 @@ const PROFILE_MAX_DIMENSION = 512;
 const JPEG_QUALITY = 0.7;
 
 /** Thrown when an image is rejected — `reason` distinguishes moderation
- * rejections (show the user a specific message) from generic failures. */
+ * rejections and refusals (`not_allowed`: e.g. a profile photo on a child's
+ * account; show the user the message) from generic failures. */
 export class ImageUploadError extends Error {
-  constructor(message: string, public reason: 'nsfw' | 'unavailable' | 'unknown') {
+  constructor(message: string, public reason: 'nsfw' | 'unavailable' | 'not_allowed' | 'unknown') {
     super(message);
   }
 }
@@ -77,6 +78,9 @@ async function invokeImageFunction<T>(name: string, body: Record<string, unknown
 
   if (payload?.error === 'nsfw_detected') {
     throw new ImageUploadError(payload.message ?? 'This image was flagged by our content filter.', 'nsfw');
+  }
+  if (payload?.error === 'not_allowed') {
+    throw new ImageUploadError(payload.message ?? "This photo can't be used here.", 'not_allowed');
   }
   if (payload?.error === 'moderation_unavailable') {
     throw new ImageUploadError(

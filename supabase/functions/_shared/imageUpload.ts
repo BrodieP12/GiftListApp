@@ -49,6 +49,8 @@ function base64ToUint8Array(base64: string): Uint8Array {
  * Reads, checks and moderates the image in a request body. Returns the
  * accepted image, or the error Response to send back:
  * - 400 `bad_request`: no image, invalid base64, wrong type or too large,
+ * - 403 `not_allowed`: the caller passed `blocked` (this user may not upload
+ *   this kind of image); the image is not sent to Sightengine,
  * - 422 `nsfw_detected`: flagged by moderation (the image is not kept),
  * - 503 `moderation_unavailable`: Sightengine could not check it. Fails
  *   closed unless ALLOW_UNMODERATED_UPLOADS=true (local development only).
@@ -57,6 +59,7 @@ function base64ToUint8Array(base64: string): Uint8Array {
 export async function receiveModeratedImage(
   body: unknown,
   userId: string,
+  blocked?: { reason: string; message: string },
 ): Promise<{ image: AcceptedImage } | { response: Response }> {
   const { imageBase64, contentType, source } = (body ?? {}) as Record<string, unknown>;
   if (typeof imageBase64 !== 'string' || typeof contentType !== 'string' || !imageBase64) {
@@ -71,6 +74,11 @@ export async function receiveModeratedImage(
   }
 
   const attempt = { bytes, contentType: contentType.slice(0, 64), userId, source: readUploadSource(source) };
+
+  if (blocked) {
+    await recordUncheckedAttempt(attempt, blocked.reason);
+    return { response: json({ error: 'not_allowed', message: blocked.message }, 403) };
+  }
 
   // Images that can't be accepted whatever Sightengine says are refused
   // without spending a check on them, but still logged.
