@@ -222,7 +222,7 @@ describe('Refine', () => {
     expect(hasText(tree, 'Refine')).toBe(true);
   });
 
-  it('shows a spinner, then asks before replacing anything', async () => {
+  it('shows a spinner, then offers the result in a card without replacing anything', async () => {
     let resolveRefine!: (value: object) => void;
     mockRefine.mockReturnValue(new Promise(r => { resolveRefine = r; }));
     const { tree } = await formWithDetails();
@@ -235,11 +235,12 @@ describe('Refine', () => {
     expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(1);
 
     await act(async () => { resolveRefine(refined); await pressing; });
-    expect(hasText(tree, 'Review Changes')).toBe(true);
+    expect(hasText(tree, 'Refined suggestion')).toBe(true);
+    expect(hasText(tree, 'Dreamer Blanket')).toBe(true);
     expect(input(tree, NAME).props.value).toBe(scraped.name);
 
-    await press(tree, 'Keep Mine');
-    expect(hasText(tree, 'Review Changes')).toBe(false);
+    await press(tree, 'Keep Original');
+    expect(hasText(tree, 'Refined suggestion')).toBe(false);
     expect(input(tree, NAME).props.value).toBe(scraped.name);
   });
 
@@ -247,7 +248,7 @@ describe('Refine', () => {
     mockRefine.mockResolvedValue(refined);
     const { tree } = await formWithDetails();
     await press(tree, 'Refine');
-    await press(tree, 'Use Refined Details');
+    await press(tree, 'Use Refined');
 
     expect(input(tree, NAME).props.value).toBe('Dreamer Blanket');
     expect(input(tree, DESCRIPTION).props.value).toBe('A soft blanket.');
@@ -267,7 +268,7 @@ describe('Refine', () => {
     mockRefine.mockResolvedValue(refined);
     const { tree } = await formWithDetails();
     await press(tree, 'Refine');
-    await press(tree, 'Use Refined Details');
+    await press(tree, 'Use Refined');
     await press(tree, 'Yes, Every Time');
     expect(mockSaveAutoRefine).toHaveBeenCalledWith('owner-1', true);
     expect(mockUpdateAutoRefineInMemory).toHaveBeenCalledWith(true);
@@ -279,7 +280,7 @@ describe('Refine', () => {
     mockAccountAutoRefine = false;
     let { tree } = await formWithDetails();
     await press(tree, 'Refine');
-    await press(tree, 'Use Refined Details');
+    await press(tree, 'Use Refined');
     expect(hasText(tree, 'Refine Every Time?')).toBe(false);
     act(() => tree.unmount());
 
@@ -287,7 +288,7 @@ describe('Refine', () => {
     mockGetList.mockResolvedValue({ id: 'list-1', autoRefineDetails: false });
     ({ tree } = await formWithDetails());
     await press(tree, 'Refine');
-    await press(tree, 'Use Refined Details');
+    await press(tree, 'Use Refined');
     expect(hasText(tree, 'Refine Every Time?')).toBe(false);
     expect(mockSaveAutoRefine).not.toHaveBeenCalled();
   });
@@ -301,24 +302,50 @@ describe('Refine', () => {
     mockRefine.mockRejectedValueOnce(new Error('Refine is not available right now.'));
     await press(tree, 'Refine');
     expect(Alert.alert).toHaveBeenCalledWith('Refine Failed', 'Refine is not available right now.');
-    expect(hasText(tree, 'Review Changes')).toBe(false);
+    expect(hasText(tree, 'Refined suggestion')).toBe(false);
   });
 
-  it('refines link details before filling the form when every time is on', async () => {
+  it('with every time on, fills in the page text at once and offers the refined version to review', async () => {
     mockGetList.mockResolvedValue({ id: 'list-1', autoRefineDetails: true });
     mockFetchMetadata.mockResolvedValue({ title: scraped.name, price: 10, description: scraped.description });
-    mockRefine.mockResolvedValue(refined);
+    let resolveRefine!: (value: object) => void;
+    mockRefine.mockReturnValue(new Promise(r => { resolveRefine = r; }));
     const { tree } = await renderForm('AddItem', { listId: 'list-1' });
     act(() => input(tree, 'https://...').props.onChangeText('https://comfrt.com/products/b'));
     await press(tree, 'Fill In Details From Link');
 
+    // The page text is in, the button is free again, and Save isn't blocked.
+    expect(input(tree, NAME).props.value).toBe(scraped.name);
+    expect(hasText(tree, 'Fill In Details From Link')).toBe(true);
     expect(mockRefine).toHaveBeenCalledWith(scraped, 'https://comfrt.com/products/b');
+
+    await act(async () => { resolveRefine(refined); });
+    expect(hasText(tree, 'Refined automatically')).toBe(true);
+    expect(input(tree, NAME).props.value).toBe(scraped.name);
+
+    await press(tree, 'Use Refined');
     expect(input(tree, NAME).props.value).toBe('Dreamer Blanket');
     expect(input(tree, DESCRIPTION).props.value).toBe('A soft blanket.');
-    expect(hasText(tree, 'Review Changes')).toBe(false);
+    expect(hasText(tree, 'Refine Every Time?')).toBe(false);
   });
 
-  it('fills in the page text as it is when every time is off, or when refining fails', async () => {
+  it('never replaces a field the user changed while the refine was running', async () => {
+    mockAccountAutoRefine = true;
+    mockFetchMetadata.mockResolvedValue({ title: scraped.name, price: 10, description: scraped.description });
+    let resolveRefine!: (value: object) => void;
+    mockRefine.mockReturnValue(new Promise(r => { resolveRefine = r; }));
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    act(() => input(tree, 'https://...').props.onChangeText('https://comfrt.com/products/b'));
+    await press(tree, 'Fill In Details From Link');
+
+    act(() => input(tree, NAME).props.onChangeText('My own name'));
+    await act(async () => { resolveRefine(refined); });
+    await press(tree, 'Use Refined');
+    expect(input(tree, NAME).props.value).toBe('My own name');
+    expect(input(tree, DESCRIPTION).props.value).toBe('A soft blanket.');
+  });
+
+  it('does not refine automatically when every time is off, when the user typed everything, or say anything if it fails', async () => {
     mockFetchMetadata.mockResolvedValue({ title: scraped.name, price: 10, description: scraped.description });
     let { tree } = await renderForm('AddItem', { listId: 'list-1' });
     act(() => input(tree, 'https://...').props.onChangeText('https://comfrt.com/products/b'));
@@ -328,12 +355,22 @@ describe('Refine', () => {
     act(() => tree.unmount());
 
     mockAccountAutoRefine = true;
+    ({ tree } = await renderForm('AddItem', { listId: 'list-1' }));
+    act(() => input(tree, 'https://...').props.onChangeText('https://comfrt.com/products/b'));
+    act(() => input(tree, NAME).props.onChangeText('Mine'));
+    act(() => input(tree, DESCRIPTION).props.onChangeText('Also mine'));
+    await press(tree, 'Fill In Details From Link');
+    expect(mockRefine).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+
     mockRefine.mockRejectedValue(new Error('down'));
     ({ tree } = await renderForm('AddItem', { listId: 'list-1' }));
     act(() => input(tree, 'https://...').props.onChangeText('https://comfrt.com/products/b'));
     await press(tree, 'Fill In Details From Link');
     expect(mockRefine).toHaveBeenCalled();
     expect(input(tree, NAME).props.value).toBe(scraped.name);
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(hasText(tree, 'Refined automatically')).toBe(false);
   });
 });
 

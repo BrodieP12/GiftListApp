@@ -45,13 +45,15 @@ import { parseUrlInput, MAX_URL_LENGTH } from '../utils/url';
  *   the edit time, which tells anyone who already claimed the item that it
  *   changed (see `ItemDetailModal`).
  * - Text lengths match the database limits from migration 013.
- * - "Refine" tidies the name and description (refine-item-details function)
- *   and shows the result for approval before anything is replaced. After the
- *   first approval the user is asked, once, whether to refine every time
- *   details are filled in from a link; that choice is the account setting
+ * - "Refine" tidies the name and description (refine-item-details function).
+ *   The result is offered in a small card under the Refine link; nothing in
+ *   the form changes until the user taps "Use Refined". After the first use
+ *   the user is asked, once, whether to refine every time details are filled
+ *   in from a link; that choice is the account setting
  *   (`profiles.auto_refine_details`), which a list can override
- *   (`lists.auto_refine_details`). When it is on, link details are refined
- *   before they fill the form, without asking.
+ *   (`lists.auto_refine_details`). When it is on, the page's details fill
+ *   the form straight away and the refined version is offered in the same
+ *   card a moment later, so it never blocks and never replaces unasked.
  *
  * Authorization is enforced by RLS: only the list's owner can add or change
  * its items.
@@ -94,14 +96,39 @@ function formsDiffer(a: FormValues, b: FormValues): boolean {
   return (Object.keys(a) as (keyof FormValues)[]).some((key) => a[key] !== b[key]);
 }
 
+/** The one-time question after the first Refine: refine every time, then where to turn it on later. */
+type RefineDialog = 'askAlways' | 'howToEnable';
+
 /**
- * The Refine dialog: reviewing a refined name/description, asking whether to
- * refine every time, or saying where to turn that on later.
+ * Refined text offered in the card under the Refine link. `before` is what
+ * the form held when it was sent, so text typed meanwhile is never replaced.
  */
-type RefineDialog =
-  | { kind: 'review'; before: RefinedDetails; after: RefinedDetails }
-  | { kind: 'askAlways' }
-  | { kind: 'howToEnable' };
+interface RefineSuggestion {
+  before: RefinedDetails;
+  after: RefinedDetails;
+  automatic: boolean;
+}
+
+/** The product details a lookup found, for `mergeMissing`. */
+type FoundDetails = { url?: string | null; price?: number | null; description?: string | null; name?: string | null };
+
+/**
+ * The form with the fields the user left empty filled from a found product.
+ * Fields the user already typed are never overwritten.
+ */
+function mergeMissing(current: FormValues, found: FoundDetails): FormValues {
+  const currentPrice = parsePriceInput(current.price);
+  const priceIsEmpty = currentPrice.ok && !currentPrice.value;
+  return {
+    ...current,
+    name: current.name.trim() || !found.name ? current.name : found.name.slice(0, MAX_NAME_LENGTH),
+    url: current.url.trim() || !found.url ? current.url : found.url,
+    price: priceIsEmpty && found.price ? found.price.toFixed(2) : current.price,
+    description: current.description.trim() || !found.description
+      ? current.description
+      : found.description.slice(0, MAX_DESCRIPTION_LENGTH),
+  };
+}
 
 /** Whether `uri` is a photo picked on this device that still needs uploading. */
 function isLocalImage(uri: string | null): uri is string {
@@ -126,11 +153,9 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   // The compress/moderate/upload step can take a few seconds, so the button
   // says so instead of showing a bare spinner.
   const [uploadingImage, setUploadingImage] = useState(false);
-  // Filling in from a link reads the page, then (when "refine every time" is
-  // on) refines what it read; the button says which.
-  const [autoFillStep, setAutoFillStep] = useState<'reading' | 'refining' | null>(null);
-  const autoFilling = autoFillStep !== null;
+  const [autoFilling, setAutoFilling] = useState(false);
   const [refining, setRefining] = useState(false);
+  const [suggestion, setSuggestion] = useState<RefineSuggestion | null>(null);
   const [refineDialog, setRefineDialog] = useState<RefineDialog | null>(null);
   // This list's "refine every time" choice; null uses the account setting.
   const [listAutoRefine, setListAutoRefine] = useState<boolean | null>(null);
@@ -147,6 +172,12 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   // unsaved changes.
   const savedRef = useRef(false);
   const isDirty = formsDiffer(form, initialForm);
+  // The latest form, for code that runs after an await.
+  const formRef = useRef(form);
+  formRef.current = form;
+  // A refine can finish after the form closed; its answer is then dropped.
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
 
   // "Refine every time": this list's choice if it made one, else the account's.
   const accountAutoRefine = user?.autoRefineDetails ?? null;
@@ -227,24 +258,9 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
     });
   }, [navigation, isDirty, submitting]);
 
-  /**
-   * Fills in the fields the user left empty from a found product. Fields the
-   * user already typed are never overwritten.
-   */
-  const fillMissingFields = (found: { url?: string | null; price?: number | null; description?: string | null; name?: string | null }) => {
-    setForm((current) => {
-      const currentPrice = parsePriceInput(current.price);
-      const priceIsEmpty = currentPrice.ok && !currentPrice.value;
-      return {
-        ...current,
-        name: current.name.trim() || !found.name ? current.name : found.name.slice(0, MAX_NAME_LENGTH),
-        url: current.url.trim() || !found.url ? current.url : found.url,
-        price: priceIsEmpty && found.price ? found.price.toFixed(2) : current.price,
-        description: current.description.trim() || !found.description
-          ? current.description
-          : found.description.slice(0, MAX_DESCRIPTION_LENGTH),
-      };
-    });
+  /** Fills in the fields the user left empty from a found product (see `mergeMissing`). */
+  const fillMissingFields = (found: FoundDetails) => {
+    setForm((current) => mergeMissing(current, found));
   };
 
   /** Applies the product the user chose in the match picker. */
@@ -294,7 +310,9 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
       return;
     }
 
-    setAutoFillStep('reading');
+    setAutoFilling(true);
+    let filled: FormValues;
+    let before: FormValues;
     try {
       // Never throws: resolves to {} when the page couldn't be read.
       const data = await RetailerService.fetchItemMetadata(parsed.value);
@@ -302,68 +320,88 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         Alert.alert('Could Not Read Link', 'We could not get the details from that page. Please type them in.');
         return;
       }
-
-      let details: RefinedDetails = { name: data.title ?? '', description: data.description ?? '' };
-      if (autoRefine && (details.name || details.description)) {
-        setAutoFillStep('refining');
-        try {
-          details = await RetailerService.refineItemDetails(details, parsed.value);
-          posthog?.capture('item_details_refined', { automatic: true });
-        } catch {
-          // Best effort: the page's own text is still better than nothing.
-        }
-      }
-      fillMissingFields({ name: details.name, price: data.price, description: details.description });
+      before = formRef.current;
+      filled = mergeMissing(before, { name: data.title, price: data.price, description: data.description });
+      setForm(filled);
     } finally {
-      setAutoFillStep(null);
+      setAutoFilling(false);
+    }
+
+    // "Refine every time": offer a tidied version of what the page gave, in
+    // the card, without holding up the form. Text the user typed themselves
+    // is left alone.
+    const pageFilledText = filled.name !== before.name || filled.description !== before.description;
+    if (autoRefine && pageFilledText) {
+      refine({ name: filled.name.trim(), description: filled.description.trim() }, parsed.value, true);
     }
   };
 
   /**
-   * Sends the current name and description to be refined, then shows the
-   * result for the user to approve. Nothing in the form changes until then.
+   * Asks for a refined version of `before` and offers it in the card. A
+   * refine the user asked for reports problems; an automatic one is silent,
+   * since the page's own text is already in the form.
    */
-  const handleRefine = async () => {
+  const refine = async (before: RefinedDetails, link: string | null, automatic: boolean) => {
+    setSuggestion(null);
+    setRefining(true);
+    let after: RefinedDetails;
+    try {
+      after = await RetailerService.refineItemDetails(before, link);
+    } catch (err) {
+      if (!automatic && mountedRef.current) {
+        Alert.alert('Refine Failed', err instanceof Error ? err.message : 'Please try again.');
+      }
+      return;
+    } finally {
+      if (mountedRef.current) setRefining(false);
+    }
+    if (!mountedRef.current || savedRef.current) return;
+
+    if (after.name === before.name && after.description === before.description) {
+      if (!automatic) Alert.alert('Already Looks Good', 'Refine didn’t find anything to change.');
+      return;
+    }
+    setSuggestion({ before, after, automatic });
+  };
+
+  /** The Refine link: refines the current name and description. */
+  const handleRefine = () => {
     const before = { name: form.name.trim(), description: form.description.trim() };
     if (!before.name && !before.description) {
       Alert.alert('Nothing to Refine', 'Fill in the details from the link first.');
       return;
     }
     const link = parseUrlInput(form.url);
-
-    setRefining(true);
-    let after: RefinedDetails;
-    try {
-      after = await RetailerService.refineItemDetails(before, link.ok ? link.value : null);
-    } catch (err) {
-      Alert.alert('Refine Failed', err instanceof Error ? err.message : 'Please try again.');
-      return;
-    } finally {
-      setRefining(false);
-    }
-
-    if (after.name === before.name && after.description === before.description) {
-      Alert.alert('Already Looks Good', 'Refine didn’t find anything to change.');
-      return;
-    }
-    setRefineDialog({ kind: 'review', before, after });
+    refine(before, link.ok ? link.value : null, false);
   };
 
-  /** Puts the approved refined text in the form, then maybe asks about "every time". */
-  const applyRefined = (after: RefinedDetails) => {
+  /**
+   * Puts the refined text in the form, except in a field the user changed
+   * since it was sent; then, the first time, asks about "every time".
+   */
+  const acceptSuggestion = () => {
+    if (!suggestion) return;
+    const { before, after, automatic } = suggestion;
     setForm((current) => ({
       ...current,
-      name: after.name.slice(0, MAX_NAME_LENGTH),
-      description: after.description.slice(0, MAX_DESCRIPTION_LENGTH),
+      name: current.name.trim() === before.name ? after.name.slice(0, MAX_NAME_LENGTH) : current.name,
+      description: current.description.trim() === before.description
+        ? after.description.slice(0, MAX_DESCRIPTION_LENGTH)
+        : current.description,
     }));
-    posthog?.capture('item_details_refined', { automatic: false });
+    setSuggestion(null);
+    posthog?.capture('item_details_refined', { automatic, accepted: true });
 
     if (refineChoiceUndecided && !askedAlwaysRef.current) {
       askedAlwaysRef.current = true;
-      setRefineDialog({ kind: 'askAlways' });
-    } else {
-      setRefineDialog(null);
+      setRefineDialog('askAlways');
     }
+  };
+
+  /** Closes the card and keeps the form as it is. */
+  const dismissSuggestion = () => {
+    posthog?.capture('item_details_refined', { automatic: suggestion?.automatic ?? false, accepted: false });
+    setSuggestion(null);
   };
 
   /**
@@ -372,7 +410,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
    * where to turn it on later.
    */
   const answerAlways = async (always: boolean) => {
-    setRefineDialog(always ? null : { kind: 'howToEnable' });
+    setRefineDialog(always ? null : 'howToEnable');
     posthog?.capture('auto_refine_prompt_answered', { enabled: always });
     if (!user) return;
     try {
@@ -515,7 +553,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   }
 
   // One lookup or save at a time, so a late answer can't land after a save.
-  const busy = submitting || autoFilling || findingOnline || refining;
+  // A refine doesn't block saving: its card is just dropped if the form closes.
+  const busy = submitting || autoFilling || findingOnline;
   const showRefine = Boolean(form.url.trim() && (form.name.trim() || form.description.trim()));
   const showFindOnline = Boolean(
     form.name.trim() && (!form.url.trim() || !form.price.trim() || !form.description.trim())
@@ -575,7 +614,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
             { borderColor: colors.primary, backgroundColor: colors.card },
           ]}
           onPress={handleAutoFillFromLink}
-          disabled={busy}
+          disabled={busy || refining}
           accessibilityRole="button"
           accessibilityLabel="Fill in details from link"
           accessibilityState={{ busy: autoFilling, disabled: busy }}
@@ -586,9 +625,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
             <FontAwesome5 name="magic" size={14} color={colors.primary} />
           )}
           <Text style={[styles.autoFillText, { color: colors.primary }]}>
-            {autoFillStep === 'refining'
-              ? 'Refining details...'
-              : autoFilling ? 'Reading link...' : 'Fill In Details From Link'}
+              {autoFilling ? 'Reading link...' : 'Fill In Details From Link'}
           </Text>
         </TouchableOpacity>
       ) : (
@@ -600,17 +637,26 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         <TouchableOpacity
           style={styles.refineLink}
           onPress={handleRefine}
-          disabled={busy}
+          disabled={busy || refining}
           accessibilityRole="button"
           accessibilityLabel="Refine name and description"
           accessibilityHint="Tidies up details read from the store page. You can review the changes first."
-          accessibilityState={{ busy: refining, disabled: busy }}
+          accessibilityState={{ busy: refining, disabled: busy || refining }}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <FontAwesome5 name="pencil-alt" size={11} color={colors.primary} />
           <Text style={[styles.refineText, { color: colors.primary }]}>Refine</Text>
           {refining && <ActivityIndicator size="small" color={colors.primary} />}
         </TouchableOpacity>
+      )}
+      {suggestion && (
+        <RefineSuggestionCard
+          suggestion={suggestion}
+          colors={colors}
+          styles={styles}
+          onUse={acceptSuggestion}
+          onDismiss={dismissSuggestion}
+        />
       )}
 
       <Text style={styles.label}>Item Name</Text>
@@ -686,9 +732,6 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         type="info"
         onCancel={() => setRefineDialog(null)}
         {...refineDialogProps(refineDialog, {
-          colors,
-          styles,
-          approve: applyRefined,
           close: () => setRefineDialog(null),
           answerAlways,
         })}
@@ -705,51 +748,79 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   );
 };
 
-/** Title, message, content and buttons of the Refine dialog for its current step. */
+/**
+ * The refined name/description, offered under the Refine link. Shows only
+ * the fields that changed, old text struck through above the new.
+ */
+function RefineSuggestionCard({
+  suggestion,
+  colors,
+  styles,
+  onUse,
+  onDismiss,
+}: {
+  suggestion: RefineSuggestion;
+  colors: ThemeColors;
+  styles: ReturnType<typeof createStyles>;
+  onUse: () => void;
+  onDismiss: () => void;
+}) {
+  const { before, after, automatic } = suggestion;
+  const rows = [
+    { label: 'Name', before: before.name, after: after.name },
+    { label: 'Description', before: before.description, after: after.description },
+  ].filter((row) => row.before !== row.after);
+
+  return (
+    <View
+      style={[styles.suggestionCard, { borderColor: colors.primary, backgroundColor: colors.card }]}
+      accessibilityLiveRegion="polite"
+    >
+      <View style={styles.suggestionHeader}>
+        <FontAwesome5 name="pencil-alt" size={11} color={colors.primary} />
+        <Text style={[styles.suggestionTitle, { color: colors.primary }]}>
+          {automatic ? 'Refined automatically' : 'Refined suggestion'}
+        </Text>
+      </View>
+      <ScrollView style={styles.suggestionScroll} contentContainerStyle={{ gap: 10 }} nestedScrollEnabled>
+        {rows.map((row) => (
+          <View key={row.label}>
+            <Text style={[styles.reviewLabel, { color: colors.textDim }]}>{row.label}</Text>
+            {!!row.before && (
+              <Text style={[styles.reviewBefore, { color: colors.textDim }]} numberOfLines={3}>
+                {row.before}
+              </Text>
+            )}
+            <Text style={[styles.reviewAfter, { color: colors.text }]}>{row.after || '(no description)'}</Text>
+          </View>
+        ))}
+      </ScrollView>
+      <View style={styles.suggestionActions}>
+        <TouchableOpacity
+          style={[styles.suggestionUse, { backgroundColor: colors.primary }]}
+          onPress={onUse}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.suggestionUseText, { color: colors.onPrimary }]}>Use Refined</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={onDismiss} accessibilityRole="button" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Text style={[styles.suggestionKeep, { color: colors.textDim }]}>Keep Original</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+/** Title, message and buttons of the one-time "refine every time?" dialog. */
 function refineDialogProps(
   dialog: RefineDialog | null,
-  ctx: {
-    colors: ThemeColors;
-    styles: ReturnType<typeof createStyles>;
-    approve: (after: RefinedDetails) => void;
-    close: () => void;
-    answerAlways: (always: boolean) => void;
-  }
-): { title: string; message: string; customContent?: React.ReactNode; buttons: ConfirmationButton[] } {
-  if (dialog?.kind === 'review') {
-    const { before, after } = dialog;
-    const rows = [
-      { label: 'Name', before: before.name, after: after.name },
-      { label: 'Description', before: before.description, after: after.description },
-    ].filter((row) => row.before !== row.after);
-    return {
-      title: 'Review Changes',
-      message: 'Use the refined details? They’ll replace what’s in the form.',
-      customContent: (
-        <ScrollView style={ctx.styles.reviewScroll} contentContainerStyle={{ gap: 14 }}>
-          {rows.map((row) => (
-            <View key={row.label}>
-              <Text style={[ctx.styles.reviewLabel, { color: ctx.colors.textDim }]}>{row.label}</Text>
-              {!!row.before && (
-                <Text style={[ctx.styles.reviewBefore, { color: ctx.colors.textDim }]}>{row.before}</Text>
-              )}
-              <Text style={[ctx.styles.reviewAfter, { color: ctx.colors.text }]}>
-                {row.after || '(no description)'}
-              </Text>
-            </View>
-          ))}
-        </ScrollView>
-      ),
-      buttons: [
-        { text: 'Use Refined Details', variant: 'primary', onPress: () => ctx.approve(after) },
-        { text: 'Keep Mine', variant: 'cancel', onPress: ctx.close },
-      ],
-    };
-  }
-  if (dialog?.kind === 'askAlways') {
+  ctx: { close: () => void; answerAlways: (always: boolean) => void }
+): { title: string; message: string; buttons: ConfirmationButton[] } {
+  if (dialog === 'askAlways') {
     return {
       title: 'Refine Every Time?',
-      message: 'Would you like Refine to tidy up the details every time you fill them in from a link?',
+      message:
+        'Would you like Refine to tidy up the details every time you fill them in from a link? You’ll still get to check them first.',
       buttons: [
         { text: 'Yes, Every Time', variant: 'primary', onPress: () => ctx.answerAlways(true) },
         { text: 'No Thanks', variant: 'cancel', onPress: () => ctx.answerAlways(false) },
@@ -873,8 +944,21 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: 20,
   },
   refineText: { fontSize: 13, fontWeight: '600', textDecorationLine: 'underline' },
-  reviewScroll: { maxHeight: 280, width: '100%', marginBottom: 20 },
+  suggestionCard: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    marginTop: -8,
+    marginBottom: 20,
+  },
+  suggestionHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
+  suggestionTitle: { fontSize: 13, fontWeight: '700' },
+  suggestionScroll: { maxHeight: 200 },
+  suggestionActions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12 },
+  suggestionUse: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 8 },
+  suggestionUseText: { fontSize: 13, fontWeight: '700' },
+  suggestionKeep: { fontSize: 13, fontWeight: '600' },
   reviewLabel: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', marginBottom: 4 },
   reviewBefore: { fontSize: 14, textDecorationLine: 'line-through', marginBottom: 4 },
-  reviewAfter: { fontSize: 15, fontWeight: '600' },
+  reviewAfter: { fontSize: 14, fontWeight: '600' },
 });
