@@ -76,6 +76,10 @@ Items hold up to 6 photos in `items.image_urls` (the first, the cover, is copied
 versions). The app may only put photos stored in `item-images` there; photos from a store's page are downloaded
 by the app and uploaded through `moderation` on save (`supabase/migrations/017_item_photo_carousel.sql`).
 
+A list's cover photo is `lists.cover_photo_url`, shown on the dashboard. It's uploaded through `moderation`
+(logged with source `ListEdit`) and, like item photos, must be a file in `item-images`
+(`supabase/migrations/018_list_cover_photos.sql`).
+
 Bucket `profile-photos` (public read): written only by the `profile-photo` Edge Function, which also sets
 `profiles.photo_url`; the app can't change that column itself (`supabase/migrations/016_profile_photos.sql`).
 

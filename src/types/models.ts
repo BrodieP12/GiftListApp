@@ -84,6 +84,8 @@ export interface GiftList {
   preferredRetailers?: string[] | null;
   /** This list's "refine every time" choice; `null` uses the account setting. */
   autoRefineDetails?: boolean | null;
+  /** The list's cover photo (stored in item-images after moderation), or null. */
+  coverPhotoUrl?: string | null;
   createdAt: string | null;
   updatedAt?: string | null;
 }

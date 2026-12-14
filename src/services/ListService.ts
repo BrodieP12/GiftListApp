@@ -55,7 +55,11 @@ function generateShareCode(): string {
 
 /** The fields `updateList` can change. */
 export type ListUpdates = Partial<
-  Pick<GiftList, 'title' | 'isPrivate' | 'shareCode' | 'inheritStorePreferences' | 'preferredRetailers' | 'autoRefineDetails'>
+  Pick<
+    GiftList,
+    'title' | 'isPrivate' | 'shareCode' | 'inheritStorePreferences' | 'preferredRetailers' | 'autoRefineDetails'
+    | 'coverPhotoUrl'
+  >
 >;
 
 /** Lists, membership and items; see the file comment above. */
@@ -131,6 +135,10 @@ export const ListService = {
     }
     if (updates.autoRefineDetails !== undefined) {
       payload.auto_refine_details = updates.autoRefineDetails;
+    }
+    // Must already be in item-images (migration 018); null removes it.
+    if (updates.coverPhotoUrl !== undefined) {
+      payload.cover_photo_url = updates.coverPhotoUrl;
     }
 
     const { error } = await supabase.from('lists').update(payload).eq('id', listId);
