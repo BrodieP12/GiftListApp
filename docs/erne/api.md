@@ -25,6 +25,7 @@ createClient(EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, {
 | `extract-product` | `RetailerService.fetchItemMetadata` (`RetailerService.ts:125`) | `{ url }` | handler checks `getUser(req)` | `supabase/functions/extract-product/index.ts` |
 | `find-product-listing` | `RetailerService.findProductListing` (`RetailerService.ts:87`) | `{ productName, imageUrl?, imageBase64?, contentType?, preferredRetailers? }` | handler checks `getUser(req)` | `supabase/functions/find-product-listing/index.ts` |
 | `moderation` | `ImageUploadService.uploadItemImage` (`ImageUploadService.ts:74`) | `{ imageBase64, contentType: 'image/jpeg', source }` (`source` = the screen's route name), returns `{ url }` | `verify_jwt = false` in `config.toml`, but the handler calls `getUser(req)` and returns 401 itself | `supabase/functions/moderation/index.ts` |
+| `profile-photo` | `ImageUploadService.uploadProfilePhoto` / `removeProfilePhoto` | `{ imageBase64, contentType: 'image/jpeg', source }` returns `{ url }`; `{ remove: true }` returns `{ url: null }` | as `moderation` | `supabase/functions/profile-photo/index.ts` |
 | `sync-feedback-to-sheets` | not called by the client | — | — | `supabase/functions/sync-feedback-to-sheets/index.ts` |
 
 The secrets these functions use are `GEMINI_API_KEY`, `TAVILY_API_KEY`, `SIGHTENGINE_API_USER` and
@@ -70,6 +71,9 @@ registers its token. Rollback: `supabase/rollbacks/011_rollback.sql`. SQL tests:
 `supabase/tests/push_notifications/`.
 
 ## Storage
+
+Bucket `profile-photos` (public read): written only by the `profile-photo` Edge Function, which also sets
+`profiles.photo_url`; the app can't change that column itself (`supabase/migrations/016_profile_photos.sql`).
 
 Bucket `item-images`. Clients upload only through the `moderation` Edge Function, which writes with the admin
 client after the image passes moderation (`supabase/migrations/003_item_images_storage.sql`).

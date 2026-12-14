@@ -1,7 +1,7 @@
 # ProfileImage.tsx Documentation
 
 ## 1. Overview & Role
-The `ProfileImage.tsx` file provides a component to display a user's avatar. Since users might not upload a photo, this component generates a consistent, aesthetically pleasing pastel-colored circle with their initials based on their name or email.
+The `ProfileImage.tsx` file provides a component to display a user's avatar. It shows the user's profile photo (`photoURL`) when they have one and it loads; otherwise it generates a consistent, aesthetically pleasing pastel-colored circle with their initials based on their name or email.
 
 ## 2. Imports & Dependencies
 - `React`, `useMemo`: For creating the component and caching the color generation so it doesn't recalculate on every frame.
@@ -49,7 +49,7 @@ The `ProfileImage.tsx` file provides a component to display a user's avatar. Sin
   4. Uses `useMemo` to call `getAccessibleTextColor` to set the text color.
   5. Calculates font size as 40% of the avatar size.
   6. Renders a `TouchableOpacity` containing the initials text.
-- **Modification Guide**: To support a custom uploaded profile picture, add an `imageUrl?: string` prop. In the render function, check if `imageUrl` exists; if so, render an `Image` component; if not, render the initials logic.
+- **Profile photo**: when `photoURL` is set, an `Image` is rendered instead of the initials; if it fails to load, the initials show. Photos are set on the Profile tab (UserProfileScreen) through `ImageUploadService.uploadProfilePhoto`.
 
 ## 5. Code Examples
 ```tsx

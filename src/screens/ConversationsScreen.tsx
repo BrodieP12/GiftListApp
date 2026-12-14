@@ -8,6 +8,7 @@ import { ThemePattern } from '../theme/decor/ThemePattern';
 import { Conversation } from '../types/models';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { AppStackParamList } from '../navigation/AppNavigator';
+import { RowAvatar } from '../components/common/RowAvatar';
 
 /**
  * ConversationsScreen
@@ -49,16 +50,13 @@ export const ConversationsScreen = ({ navigation }: { navigation: NavProp }) => 
     const other = item.participants[0];
     const name = other?.displayName || other?.email || 'Unknown';
     const lastMsg = item.lastMessage?.content ?? 'No messages yet';
-    const initials = name.charAt(0).toUpperCase();
 
     return (
       <TouchableOpacity
         style={styles.row}
         onPress={() => navigation.navigate('Conversation', { conversationId: item.id })}
       >
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials}</Text>
-        </View>
+        <RowAvatar photoURL={other?.photoURL} name={name} style={styles.avatar} textStyle={styles.avatarText} />
         <View style={styles.rowInfo}>
           <Text style={styles.rowName}>{name}</Text>
           <Text style={[styles.rowSub, { color: colors.textDim }]} numberOfLines={1}>{lastMsg}</Text>

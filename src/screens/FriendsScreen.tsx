@@ -14,6 +14,7 @@ import { Friend, UserProfile } from '../types/models';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { AppStackParamList } from '../navigation/AppNavigator';
 import { posthog } from '../config/posthog';
+import { RowAvatar } from '../components/common/RowAvatar';
 
 /**
  * FriendsScreen
@@ -161,9 +162,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
     if (item.status === 'pending') {
       return (
         <View style={styles.row}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
-          </View>
+          <RowAvatar photoURL={item.profile?.photoURL} name={name} style={styles.avatar} textStyle={styles.avatarText} />
           <View style={styles.rowInfo}>
             <Text style={styles.rowName}>{name}</Text>
             <Text style={[styles.rowSub, { color: colors.textDim }]}>
@@ -186,9 +185,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
 
     return (
       <View style={styles.row}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
-        </View>
+        <RowAvatar photoURL={item.profile?.photoURL} name={name} style={styles.avatar} textStyle={styles.avatarText} />
         <View style={styles.rowInfo}>
           <Text style={styles.rowName}>{name}</Text>
           <Text style={[styles.rowSub, { color: colors.textDim }]}>{handle}</Text>
@@ -212,9 +209,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
     const alreadyFriend = [...accepted, ...pending].some(f => f.userId === item.id || f.friendId === item.id);
     return (
       <View style={styles.row}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
-        </View>
+        <RowAvatar photoURL={item.photoURL} name={name} style={styles.avatar} textStyle={styles.avatarText} />
         <View style={styles.rowInfo}>
           <Text style={styles.rowName}>{name}</Text>
           <Text style={[styles.rowSub, { color: colors.textDim }]}>{handle}</Text>

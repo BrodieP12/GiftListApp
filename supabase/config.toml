@@ -1,2 +1,5 @@
 [functions.moderation]
 verify_jwt = false
+
+[functions.profile-photo]
+verify_jwt = false
