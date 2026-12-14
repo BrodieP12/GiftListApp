@@ -8,14 +8,15 @@
  *
  * `moderateImage`:
  *   1. Sends the image to Sightengine (models and thresholds: moderationRules.ts).
- *   2. If it is flagged, saves a copy in the private `moderation-flagged`
- *      bucket (`<userId>/<attemptId>.<ext>`), so a person can look at it in
- *      the Supabase dashboard (Storage) and judge whether it should have passed.
- *   3. Logs the attempt in `public.image_uploads` (migration 015): who, image
+ *   2. Logs the attempt in `public.image_uploads` (migration 015): who, image
  *      SHA-256, size, source page, Sightengine's full answer and a summary.
  *
- * Logging and saving flagged copies never change the verdict: if either fails,
- * the error is logged and the result is still returned.
+ * Flagged images are never kept: not here, and callers must not store them
+ * either. Sightengine's per-category scores in the log are what to review
+ * when judging whether a rejection was right.
+ *
+ * Logging never changes the verdict: if it fails, the error is logged and the
+ * result is still returned.
  *
  * Required secrets: SIGHTENGINE_API_USER, SIGHTENGINE_API_SECRET.
  * Auto-provided: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
@@ -34,18 +35,7 @@ import {
 
 export type { ModerationFlag, ModerationRule, ModerationVerdict } from './moderationRules.ts';
 
-/** Private bucket holding copies of flagged images for review (migration 015). */
-export const FLAGGED_BUCKET = 'moderation-flagged';
-
 const SIGHTENGINE_URL = 'https://api.sightengine.com/1.0/check.json';
-
-/** File extension per image type, for flagged copies. */
-const EXTENSIONS: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-};
 
 /** An image to check, and who sent it from where. */
 export interface ImageModerationInput {
@@ -79,8 +69,6 @@ export interface ImageModerationResult {
   sizeBytes: number;
   /** The `image_uploads` row for this attempt; null if logging failed. */
   attemptId: string | null;
-  /** Where the flagged copy was saved in FLAGGED_BUCKET, if it was. */
-  flaggedImagePath: string | null;
 }
 
 /** Hex SHA-256 of some bytes. */
@@ -131,23 +119,6 @@ async function callSightengine(
   return { response: body };
 }
 
-/** Saves a flagged image for review. Returns its path, or null if saving failed. */
-async function saveFlaggedCopy(
-  db: ReturnType<typeof adminClient>,
-  input: ImageModerationInput,
-  attemptId: string,
-): Promise<string | null> {
-  const path = `${input.userId}/${attemptId}.${EXTENSIONS[input.contentType] ?? 'bin'}`;
-  const { error } = await db.storage
-    .from(FLAGGED_BUCKET)
-    .upload(path, input.bytes, { contentType: input.contentType, upsert: false });
-  if (error) {
-    console.error('Saving flagged image for review failed:', error);
-    return null;
-  }
-  return path;
-}
-
 /** Inserts an `image_uploads` row. Returns false (after logging) if it failed. */
 async function insertAttempt(db: ReturnType<typeof adminClient>, row: Record<string, unknown>): Promise<boolean> {
   const { error } = await db.from('image_uploads').insert(row);
@@ -159,8 +130,7 @@ async function insertAttempt(db: ReturnType<typeof adminClient>, row: Record<str
 }
 
 /**
- * Checks an image with Sightengine, saves a copy if it is flagged and logs
- * the attempt. Never throws: problems reaching Sightengine come back as
+ * Checks an image with Sightengine and logs the attempt. Never throws: problems reaching Sightengine come back as
  * verdict `error` (the caller should refuse the image unless it allows
  * unchecked images on purpose).
  */
@@ -176,10 +146,7 @@ export async function moderateImage(input: ImageModerationInput): Promise<ImageM
   const verdict: ModerationVerdict = sightengine.error ? 'error' : flags.length > 0 ? 'flagged' : 'passed';
   const summary = summarizeModeration(verdict, flags, sightengine.error);
 
-  const db = adminClient();
-  const flaggedImagePath = verdict === 'flagged' ? await saveFlaggedCopy(db, input, attemptId) : null;
-
-  const logged = await insertAttempt(db, {
+  const logged = await insertAttempt(adminClient(), {
     id: attemptId,
     user_id: input.userId,
     image_sha256: sha256,
@@ -190,7 +157,6 @@ export async function moderateImage(input: ImageModerationInput): Promise<ImageM
     moderation_result: summary,
     passed_moderation: verdict === 'error' ? null : verdict === 'passed',
     upload_succeeded: false,
-    flagged_image_path: flaggedImagePath,
   });
 
   if (verdict !== 'passed') {
@@ -206,7 +172,6 @@ export async function moderateImage(input: ImageModerationInput): Promise<ImageM
     sha256,
     sizeBytes: input.bytes.byteLength,
     attemptId: logged ? attemptId : null,
-    flaggedImagePath,
   };
 }
 

@@ -76,9 +76,9 @@ client after the image passes moderation (`supabase/migrations/003_item_images_s
 
 Every upload attempt goes through `moderateImage` in `supabase/functions/_shared/imageModeration.ts` first
 (rules in `_shared/moderationRules.ts`). It logs the attempt in `image_uploads` (user, SHA-256, size, source
-page, Sightengine's full answer, a plain summary, `passed_moderation`, `upload_succeeded`) and saves a copy of
-each flagged image in the private `moderation-flagged` bucket (`supabase/migrations/015_image_upload_moderation_log.sql`).
-Neither is readable by clients; review them in the Supabase dashboard.
+page, Sightengine's full answer, a plain summary, `passed_moderation`, `upload_succeeded`;
+`supabase/migrations/015_image_upload_moderation_log.sql`). Clients can't read it; review it in the Supabase
+dashboard. Flagged images are never kept: judge a rejection from Sightengine's per-category scores.
 
 ## Auth patterns
 

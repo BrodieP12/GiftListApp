@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the 015_image_upload_moderation_log database tests against a throwaway
 # local Postgres (16+). stubs.sql stands in for the parts of Supabase 015
-# relies on (auth.users, storage.buckets and the API roles).
+# relies on (auth.users and the API roles).
 #
 # Usage: PGHOST=... PGPORT=... PGUSER=postgres supabase/tests/image_uploads/run.sh
 # Creates and drops a database named image_uploads_test.

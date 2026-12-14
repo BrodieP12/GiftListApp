@@ -1,13 +1,6 @@
 -- Tests for 015_image_upload_moderation_log. Each block raises on failure.
 insert into auth.users values ('00000000-0000-0000-0000-000000000001');
 
--- The private review bucket exists.
-do $$ begin
-  if not exists (select 1 from storage.buckets where id = 'moderation-flagged' and public = false) then
-    raise exception 'moderation-flagged bucket missing or public';
-  end if;
-end $$;
-
 -- service_role can log attempts; defaults fill in.
 set role service_role;
 insert into public.image_uploads (user_id, image_sha256, size_bytes, content_type, source_page,

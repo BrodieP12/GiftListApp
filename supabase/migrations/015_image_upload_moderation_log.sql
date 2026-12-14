@@ -1,20 +1,17 @@
 -- 015_image_upload_moderation_log.sql
 --
--- Tracking for every image upload attempt, and a place to review images that
--- failed moderation.
+-- Tracking for every image upload attempt and its moderation result.
 --
--- - public.image_uploads: one row per attempt, written only by Edge Functions
---   (service_role) through _shared/imageModeration.ts. No client can read or
---   write it; view it in the Supabase dashboard (Table Editor or SQL).
--- - Storage bucket `moderation-flagged` (private): a copy of each image that
---   Sightengine flagged, at `<userId>/<attempt id>.<ext>`, so a person can
---   look at it (dashboard > Storage) and judge whether it should have passed.
---   image_uploads.flagged_image_path points at it.
+-- public.image_uploads: one row per attempt, written only by Edge Functions
+-- (service_role) through _shared/imageModeration.ts. No client can read or
+-- write it; view it in the Supabase dashboard (Table Editor or SQL).
 --
--- A user's rows go with their account (ON DELETE CASCADE); delete-account
--- removes their flagged copies.
+-- Flagged images themselves are never kept. To judge whether a rejection was
+-- right, read sightengine_response (a score per category).
 --
--- Safe for every shipped app: no app reads or writes either directly.
+-- A user's rows go with their account (ON DELETE CASCADE).
+--
+-- Safe for every shipped app: no app reads or writes it directly.
 --
 -- Undo: supabase/rollbacks/015_rollback.sql
 
@@ -32,7 +29,6 @@ create table if not exists public.image_uploads (
   moderation_result text not null,
   passed_moderation boolean,
   upload_succeeded boolean not null default false,
-  flagged_image_path text,
   image_url text
 );
 
@@ -47,7 +43,6 @@ comment on column public.image_uploads.sightengine_response is 'Sightengine''s f
 comment on column public.image_uploads.moderation_result is 'Plain words: Passed, Flagged: <reasons and scores>, or Not checked: <why>.';
 comment on column public.image_uploads.passed_moderation is 'true = passed, false = flagged, null = not checked (Sightengine unavailable or image refused before the check).';
 comment on column public.image_uploads.upload_succeeded is 'Whether the image was stored.';
-comment on column public.image_uploads.flagged_image_path is 'Path of the flagged copy in the private moderation-flagged bucket.';
 comment on column public.image_uploads.image_url is 'Public URL of the stored image, when it was stored.';
 
 create index if not exists image_uploads_attempted_at_idx on public.image_uploads (attempted_at desc);
@@ -57,11 +52,5 @@ create index if not exists image_uploads_user_id_idx on public.image_uploads (us
 -- and service_role bypasses RLS.
 alter table public.image_uploads enable row level security;
 revoke all on public.image_uploads from anon, authenticated;
-
--- Private bucket: no storage policies, so only service_role (and the
--- dashboard) can read or write it.
-insert into storage.buckets (id, name, public)
-values ('moderation-flagged', 'moderation-flagged', false)
-on conflict (id) do update set public = false;
 
 commit;

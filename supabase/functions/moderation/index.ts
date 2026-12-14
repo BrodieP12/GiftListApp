@@ -5,10 +5,9 @@
 //   1. Verifies the caller is a signed-in user (via their JWT).
 //   2. Sends the image to Sightengine through the shared `moderateImage`
 //      (_shared/imageModeration.ts) BEFORE anything else is done with it.
-//      That logs the attempt in `image_uploads` and, if the image is flagged,
-//      keeps a copy in the private `moderation-flagged` bucket for review.
-//   3. If the image is flagged, rejects the request: nothing is stored in
-//      `item-images`.
+//      That logs the attempt in `image_uploads`.
+//   3. If the image is flagged, rejects the request: the image is not stored
+//      anywhere.
 //   4. If the image passed (or ALLOW_UNMODERATED_UPLOADS=true is set for
 //      local development without keys), uploads it to the `item-images`
 //      bucket using the service_role key, records the result on the

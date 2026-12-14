@@ -6,8 +6,6 @@ do $$ begin
 end $$;
 create schema auth;
 create table auth.users (id uuid primary key);
-create schema storage;
-create table storage.buckets (id text primary key, name text not null, public boolean default false);
 grant usage on schema public to anon, authenticated, service_role;
 -- Supabase grants the API roles everything on new public tables by default.
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
