@@ -52,8 +52,10 @@ import { parseUrlInput, MAX_URL_LENGTH } from '../utils/url';
  *   in from a link; that choice is the account setting
  *   (`profiles.auto_refine_details`), which a list can override
  *   (`lists.auto_refine_details`). When it is on, the page's details fill
- *   the form straight away and the refined version is offered in the same
- *   card a moment later, so it never blocks and never replaces unasked.
+ *   the form straight away and are replaced by the refined version a moment
+ *   later, without blocking anything.
+ * - Whenever refined text went into the form, an "Undo" link puts back what
+ *   was there before (only in fields the user hasn't changed since).
  *
  * Authorization is enforced by RLS: only the list's owner can add or change
  * its items.
@@ -100,13 +102,37 @@ function formsDiffer(a: FormValues, b: FormValues): boolean {
 type RefineDialog = 'askAlways' | 'howToEnable';
 
 /**
- * Refined text offered in the card under the Refine link. `before` is what
- * the form held when it was sent, so text typed meanwhile is never replaced.
+ * Refined text: offered in the card under the Refine link, or (once in the
+ * form) kept so it can be undone. `before` is what the form held when it was
+ * sent, so text typed meanwhile is never replaced or undone.
  */
 interface RefineSuggestion {
   before: RefinedDetails;
   after: RefinedDetails;
   automatic: boolean;
+}
+
+/**
+ * The form with refined text put in, in each field that still holds what was
+ * sent to be refined; a field the user changed meanwhile is left alone.
+ * @returns The new form, and the text as it went in (for Undo).
+ */
+function applyRefinement(current: FormValues, { before, after }: RefineSuggestion): {
+  form: FormValues;
+  applied: RefinedDetails;
+} {
+  const applied = {
+    name: after.name.slice(0, MAX_NAME_LENGTH),
+    description: after.description.slice(0, MAX_DESCRIPTION_LENGTH),
+  };
+  return {
+    applied,
+    form: {
+      ...current,
+      name: current.name.trim() === before.name ? applied.name : current.name,
+      description: current.description.trim() === before.description ? applied.description : current.description,
+    },
+  };
 }
 
 /** The product details a lookup found, for `mergeMissing`. */
@@ -156,6 +182,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   const [autoFilling, setAutoFilling] = useState(false);
   const [refining, setRefining] = useState(false);
   const [suggestion, setSuggestion] = useState<RefineSuggestion | null>(null);
+  // The last refinement that went into the form, for Undo.
+  const [undoable, setUndoable] = useState<RefineSuggestion | null>(null);
   const [refineDialog, setRefineDialog] = useState<RefineDialog | null>(null);
   // This list's "refine every time" choice; null uses the account setting.
   const [listAutoRefine, setListAutoRefine] = useState<boolean | null>(null);
@@ -311,6 +339,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
     }
 
     setAutoFilling(true);
+    setSuggestion(null);
+    setUndoable(null);
     let filled: FormValues;
     let before: FormValues;
     try {
@@ -327,9 +357,9 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
       setAutoFilling(false);
     }
 
-    // "Refine every time": offer a tidied version of what the page gave, in
-    // the card, without holding up the form. Text the user typed themselves
-    // is left alone.
+    // "Refine every time": tidy what the page gave once it comes back, without
+    // holding up the form (Undo puts the page text back). Text the user typed
+    // themselves is left alone.
     const pageFilledText = filled.name !== before.name || filled.description !== before.description;
     if (autoRefine && pageFilledText) {
       refine({ name: filled.name.trim(), description: filled.description.trim() }, parsed.value, true);
@@ -343,6 +373,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
    */
   const refine = async (before: RefinedDetails, link: string | null, automatic: boolean) => {
     setSuggestion(null);
+    setUndoable(null);
     setRefining(true);
     let after: RefinedDetails;
     try {
@@ -361,7 +392,15 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
       if (!automatic) Alert.alert('Already Looks Good', 'Refine didn’t find anything to change.');
       return;
     }
-    setSuggestion({ before, after, automatic });
+    if (automatic) {
+      // Straight in, with Undo; nothing to approve.
+      const { form: next, applied } = applyRefinement(formRef.current, { before, after, automatic });
+      setForm(next);
+      setUndoable({ before, after: applied, automatic });
+      posthog?.capture('item_details_refined', { automatic, accepted: true });
+    } else {
+      setSuggestion({ before, after, automatic });
+    }
   };
 
   /** The Refine link: refines the current name and description. */
@@ -381,21 +420,32 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
    */
   const acceptSuggestion = () => {
     if (!suggestion) return;
-    const { before, after, automatic } = suggestion;
-    setForm((current) => ({
-      ...current,
-      name: current.name.trim() === before.name ? after.name.slice(0, MAX_NAME_LENGTH) : current.name,
-      description: current.description.trim() === before.description
-        ? after.description.slice(0, MAX_DESCRIPTION_LENGTH)
-        : current.description,
-    }));
+    const { form: next, applied } = applyRefinement(form, suggestion);
+    setForm(next);
     setSuggestion(null);
-    posthog?.capture('item_details_refined', { automatic, accepted: true });
+    setUndoable({ ...suggestion, after: applied });
+    posthog?.capture('item_details_refined', { automatic: suggestion.automatic, accepted: true });
 
     if (refineChoiceUndecided && !askedAlwaysRef.current) {
       askedAlwaysRef.current = true;
       setRefineDialog('askAlways');
     }
+  };
+
+  /**
+   * Puts back the text from before the refinement, in each field that still
+   * holds the refined text (a field edited since keeps the edit).
+   */
+  const undoRefine = () => {
+    if (!undoable) return;
+    const { before, after, automatic } = undoable;
+    setForm((current) => ({
+      ...current,
+      name: current.name.trim() === after.name ? before.name : current.name,
+      description: current.description.trim() === after.description ? before.description : current.description,
+    }));
+    setUndoable(null);
+    posthog?.capture('item_refine_undone', { automatic });
   };
 
   /** Closes the card and keeps the form as it is. */
@@ -556,6 +606,12 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   // A refine doesn't block saving: its card is just dropped if the form closes.
   const busy = submitting || autoFilling || findingOnline;
   const showRefine = Boolean(form.url.trim() && (form.name.trim() || form.description.trim()));
+  // Undo stays while a field still holds the refined text and differs from before.
+  const canUndo = Boolean(undoable && (
+    (form.name.trim() === undoable.after.name && undoable.after.name !== undoable.before.name) ||
+    (form.description.trim() === undoable.after.description &&
+      undoable.after.description !== undoable.before.description)
+  ));
   const showFindOnline = Boolean(
     form.name.trim() && (!form.url.trim() || !form.price.trim() || !form.description.trim())
   );
@@ -648,6 +704,24 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
           <Text style={[styles.refineText, { color: colors.primary }]}>Refine</Text>
           {refining && <ActivityIndicator size="small" color={colors.primary} />}
         </TouchableOpacity>
+      )}
+      {canUndo && undoable && (
+        <View style={styles.undoRow} accessibilityLiveRegion="polite">
+          <FontAwesome5 name="check" size={11} color={colors.textDim} />
+          <Text style={[styles.undoText, { color: colors.textDim }]}>
+            {undoable.automatic ? 'Refined automatically' : 'Refined'}
+          </Text>
+          <TouchableOpacity
+            style={styles.undoBtn}
+            onPress={undoRefine}
+            accessibilityRole="button"
+            accessibilityLabel="Undo refine"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <FontAwesome5 name="undo" size={11} color={colors.primary} />
+            <Text style={[styles.refineText, { color: colors.primary }]}>Undo</Text>
+          </TouchableOpacity>
+        </View>
       )}
       {suggestion && (
         <RefineSuggestionCard
@@ -765,7 +839,7 @@ function RefineSuggestionCard({
   onUse: () => void;
   onDismiss: () => void;
 }) {
-  const { before, after, automatic } = suggestion;
+  const { before, after } = suggestion;
   const rows = [
     { label: 'Name', before: before.name, after: after.name },
     { label: 'Description', before: before.description, after: after.description },
@@ -779,7 +853,7 @@ function RefineSuggestionCard({
       <View style={styles.suggestionHeader}>
         <FontAwesome5 name="pencil-alt" size={11} color={colors.primary} />
         <Text style={[styles.suggestionTitle, { color: colors.primary }]}>
-          {automatic ? 'Refined automatically' : 'Refined suggestion'}
+          Refined suggestion
         </Text>
       </View>
       <ScrollView style={styles.suggestionScroll} contentContainerStyle={{ gap: 10 }} nestedScrollEnabled>
@@ -820,7 +894,7 @@ function refineDialogProps(
     return {
       title: 'Refine Every Time?',
       message:
-        'Would you like Refine to tidy up the details every time you fill them in from a link? You’ll still get to check them first.',
+        'Would you like Refine to tidy up the details every time you fill them in from a link? You can always undo it.',
       buttons: [
         { text: 'Yes, Every Time', variant: 'primary', onPress: () => ctx.answerAlways(true) },
         { text: 'No Thanks', variant: 'cancel', onPress: () => ctx.answerAlways(false) },
@@ -944,6 +1018,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: 20,
   },
   refineText: { fontSize: 13, fontWeight: '600', textDecorationLine: 'underline' },
+  undoRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -12, marginBottom: 20 },
+  undoText: { fontSize: 13 },
+  undoBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 6 },
   suggestionCard: {
     borderWidth: 1,
     borderRadius: 10,

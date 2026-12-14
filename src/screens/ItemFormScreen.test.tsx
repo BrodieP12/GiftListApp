@@ -305,7 +305,7 @@ describe('Refine', () => {
     expect(hasText(tree, 'Refined suggestion')).toBe(false);
   });
 
-  it('with every time on, fills in the page text at once and offers the refined version to review', async () => {
+  it('with every time on, fills in the page text at once, then swaps in the refined text with Undo', async () => {
     mockGetList.mockResolvedValue({ id: 'list-1', autoRefineDetails: true });
     mockFetchMetadata.mockResolvedValue({ title: scraped.name, price: 10, description: scraped.description });
     let resolveRefine!: (value: object) => void;
@@ -314,22 +314,25 @@ describe('Refine', () => {
     act(() => input(tree, 'https://...').props.onChangeText('https://comfrt.com/products/b'));
     await press(tree, 'Fill In Details From Link');
 
-    // The page text is in, the button is free again, and Save isn't blocked.
+    // The page text is in and the button is free again while Refine runs.
     expect(input(tree, NAME).props.value).toBe(scraped.name);
     expect(hasText(tree, 'Fill In Details From Link')).toBe(true);
     expect(mockRefine).toHaveBeenCalledWith(scraped, 'https://comfrt.com/products/b');
 
     await act(async () => { resolveRefine(refined); });
-    expect(hasText(tree, 'Refined automatically')).toBe(true);
-    expect(input(tree, NAME).props.value).toBe(scraped.name);
-
-    await press(tree, 'Use Refined');
     expect(input(tree, NAME).props.value).toBe('Dreamer Blanket');
     expect(input(tree, DESCRIPTION).props.value).toBe('A soft blanket.');
+    expect(hasText(tree, 'Refined automatically')).toBe(true);
+    expect(hasText(tree, 'Refined suggestion')).toBe(false);
     expect(hasText(tree, 'Refine Every Time?')).toBe(false);
+
+    await press(tree, 'Undo');
+    expect(input(tree, NAME).props.value).toBe(scraped.name);
+    expect(input(tree, DESCRIPTION).props.value).toBe(scraped.description);
+    expect(hasText(tree, 'Undo')).toBe(false);
   });
 
-  it('never replaces a field the user changed while the refine was running', async () => {
+  it('never replaces or undoes a field the user changed themselves', async () => {
     mockAccountAutoRefine = true;
     mockFetchMetadata.mockResolvedValue({ title: scraped.name, price: 10, description: scraped.description });
     let resolveRefine!: (value: object) => void;
@@ -338,11 +341,30 @@ describe('Refine', () => {
     act(() => input(tree, 'https://...').props.onChangeText('https://comfrt.com/products/b'));
     await press(tree, 'Fill In Details From Link');
 
+    // Typed while Refine was running: kept.
     act(() => input(tree, NAME).props.onChangeText('My own name'));
     await act(async () => { resolveRefine(refined); });
-    await press(tree, 'Use Refined');
     expect(input(tree, NAME).props.value).toBe('My own name');
     expect(input(tree, DESCRIPTION).props.value).toBe('A soft blanket.');
+
+    // Edited after: Undo leaves the edit alone, and goes once nothing refined is left.
+    act(() => input(tree, DESCRIPTION).props.onChangeText('A soft blanket. Lavender please!'));
+    expect(hasText(tree, 'Undo')).toBe(false);
+  });
+
+  it('offers Undo after using a manual refine too', async () => {
+    mockAccountAutoRefine = false;
+    mockRefine.mockResolvedValue(refined);
+    const { tree } = await formWithDetails();
+    await press(tree, 'Refine');
+    await press(tree, 'Use Refined');
+    expect(input(tree, NAME).props.value).toBe('Dreamer Blanket');
+    expect(hasText(tree, 'Refined')).toBe(true);
+
+    act(() => input(tree, DESCRIPTION).props.onChangeText('Changed by me'));
+    await press(tree, 'Undo');
+    expect(input(tree, NAME).props.value).toBe(scraped.name);
+    expect(input(tree, DESCRIPTION).props.value).toBe('Changed by me');
   });
 
   it('does not refine automatically when every time is off, when the user typed everything, or say anything if it fails', async () => {
