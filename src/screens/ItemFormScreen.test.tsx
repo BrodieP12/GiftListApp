@@ -323,6 +323,8 @@ describe('Refine', () => {
     expect(input(tree, NAME).props.value).toBe('Dreamer Blanket');
     expect(input(tree, DESCRIPTION).props.value).toBe('A soft blanket.');
     expect(hasText(tree, 'Refined automatically')).toBe(true);
+    // Undo takes the Refine link's place: one refine line, never two.
+    expect(hasText(tree, 'Refine')).toBe(false);
     expect(hasText(tree, 'Refined suggestion')).toBe(false);
     expect(hasText(tree, 'Refine Every Time?')).toBe(false);
 
@@ -330,6 +332,7 @@ describe('Refine', () => {
     expect(input(tree, NAME).props.value).toBe(scraped.name);
     expect(input(tree, DESCRIPTION).props.value).toBe(scraped.description);
     expect(hasText(tree, 'Undo')).toBe(false);
+    expect(hasText(tree, 'Refine')).toBe(true);
   });
 
   it('never replaces or undoes a field the user changed themselves', async () => {
@@ -360,6 +363,7 @@ describe('Refine', () => {
     await press(tree, 'Use Refined');
     expect(input(tree, NAME).props.value).toBe('Dreamer Blanket');
     expect(hasText(tree, 'Refined')).toBe(true);
+    expect(hasText(tree, 'Refine')).toBe(false);
 
     act(() => input(tree, DESCRIPTION).props.onChangeText('Changed by me'));
     await press(tree, 'Undo');

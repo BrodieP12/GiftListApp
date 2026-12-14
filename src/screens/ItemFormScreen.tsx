@@ -689,7 +689,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
           Paste a store link to fill in the details for you.
         </Text>
       )}
-      {showRefine && (
+      {/* One refine line at a time: Undo takes the Refine link's place. */}
+      {showRefine && !canUndo && (
         <TouchableOpacity
           style={styles.refineLink}
           onPress={handleRefine}
@@ -1018,7 +1019,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: 20,
   },
   refineText: { fontSize: 13, fontWeight: '600', textDecorationLine: 'underline' },
-  undoRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -12, marginBottom: 20 },
+  undoRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginBottom: 20 },
   undoText: { fontSize: 13 },
   undoBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 6 },
   suggestionCard: {
