@@ -9,8 +9,8 @@
 //   3. Anonymizes their feedback rows (feedback.user_id has no foreign key).
 //   4. Deletes the auth user. ON DELETE CASCADE then removes their profile,
 //      lists (with items, members and claims), claims on other lists,
-//      friendships, conversations' participant rows, messages and push tokens
-//      (see migrations 001, 011 and 013).
+//      friendships, conversations' participant rows, messages, push tokens
+//      and image upload log rows (see migrations 001, 011, 013 and 015).
 //
 // Auto-provided by the Supabase platform:
 //   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY

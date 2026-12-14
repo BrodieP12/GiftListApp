@@ -513,7 +513,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
     if (!isLocalImage(uri)) return uri;
     setUploadingImage(true);
     try {
-      return await ImageUploadService.uploadItemImage(uri);
+      return await ImageUploadService.uploadItemImage(uri, route.name);
     } catch (uploadError) {
       const isUploadError = uploadError instanceof ImageUploadError;
       Alert.alert(
