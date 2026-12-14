@@ -43,6 +43,15 @@ export interface ScrapedData {
   description?: string;
 }
 
+/** An item's name and description, before or after Refine. */
+export interface RefinedDetails {
+  name: string;
+  description: string;
+}
+
+/** Shown when Refine fails without a more specific message from the server. */
+const REFINE_FAILED = 'Could not refine these details. Please try again.';
+
 /** Returns true if `urlString` parses as a well-formed URL (protocol, host, etc. all valid). */
 function isValidUrl(urlString: string): boolean {
   try { return Boolean(new URL(urlString)); } catch { return false; }
@@ -142,6 +151,42 @@ export const RetailerService = {
   },
 
 
+
+  /**
+   * Tidies up a name and description that came from a store page, through
+   * the refine-item-details Edge Function (store names, SEO words, promo and
+   * shipping text removed; nothing invented). The caller decides whether to
+   * use the result.
+   *
+   * @param details - The current name and description.
+   * @param url - The item's link, which helps the model tell what it is.
+   * @returns The refined name and description.
+   * @throws {Error} With a message to show the user if it could not be refined.
+   */
+  async refineItemDetails(details: RefinedDetails, url?: string | null): Promise<RefinedDetails> {
+    const { data, error } = await supabase.functions.invoke('refine-item-details', {
+      body: { name: details.name, description: details.description, url: url ?? null },
+    });
+
+    if (error) {
+      // `FunctionsHttpError.context` is the raw Response from the function.
+      let message: string | undefined;
+      try {
+        const context = (error as { context?: Response }).context;
+        const payload = context ? await context.json() : null;
+        if (typeof payload?.error === 'string' && payload.error !== 'unauthorized') message = payload.error;
+      } catch {
+        // Not JSON: fall back to the generic message.
+      }
+      CrashLogger.error(error, 'RetailerService.refineItemDetails');
+      throw new Error(message ?? REFINE_FAILED);
+    }
+    if (!data || typeof data.name !== 'string') throw new Error(REFINE_FAILED);
+    return {
+      name: data.name,
+      description: typeof data.description === 'string' ? data.description : '',
+    };
+  },
 
   /** Re-exported so callers (e.g. form validation in the UI) can validate a URL before submitting, without duplicating the parsing logic. */
   isValidUrl,

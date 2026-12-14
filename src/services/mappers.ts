@@ -37,6 +37,7 @@ export function mapRowToList(row: any): GiftList {
     shareCode: row.share_code ?? null,
     inheritStorePreferences: row.inherit_store_preferences ?? true,
     preferredRetailers: Array.isArray(row.preferred_retailers) ? row.preferred_retailers : null,
+    autoRefineDetails: typeof row.auto_refine_details === 'boolean' ? row.auto_refine_details : null,
     createdAt: row.created_at ?? null,
     updatedAt: row.updated_at ?? null,
   };

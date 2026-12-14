@@ -51,6 +51,7 @@ interface AuthContextType {
   updateUserPreferences: (retailers: string[]) => void;
   updateNotificationPreferences: (preferences: NotificationPreferences) => void;
   updateUsername: (username: string) => void;
+  updateAutoRefineDetails: (enabled: boolean) => void;
   /** True from an accepted reset link until the new password is saved. */
   isRecoveringPassword: boolean;
   /** Saves the new password, ends recovery and signs the user in. */
@@ -69,6 +70,7 @@ const AuthContext = createContext<AuthContextType>({
   updateUserPreferences: () => {},
   updateNotificationPreferences: () => {},
   updateUsername: () => {},
+  updateAutoRefineDetails: () => {},
   isRecoveringPassword: false,
   setNewPassword: async () => {},
   cancelPasswordRecovery: async () => {},
@@ -328,6 +330,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser((prev) => (prev ? { ...prev, notificationPreferences } : null));
   };
 
+  /** Updates the in-memory profile after the "refine every time" setting was saved. */
+  const updateAutoRefineDetails = (autoRefineDetails: boolean) => {
+    setUser((prev) => (prev ? { ...prev, autoRefineDetails } : null));
+  };
+
   /** Updates the in-memory profile after the username was saved. */
   const updateUsername = (username: string) => {
     setUser((prev) => (prev ? { ...prev, displayName: username } : null));
@@ -338,7 +345,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     {
       value: {
         user, session, loading, logout,
-        updateUserPreferences, updateNotificationPreferences, updateUsername,
+        updateUserPreferences, updateNotificationPreferences, updateUsername, updateAutoRefineDetails,
         isRecoveringPassword, setNewPassword, cancelPasswordRecovery, deleteAccount,
       },
     },

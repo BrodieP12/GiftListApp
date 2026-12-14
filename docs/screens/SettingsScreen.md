@@ -6,7 +6,7 @@ settings page.
 
 | Tile | Route | Shown |
 |---|---|---|
-| Store Preferences | `AccountSettings` | Always |
+| List Preferences | `AccountSettings` | Always |
 | Appearance | `AppearanceSettings` | Always |
 | Notifications | `NotificationSettings` | Only with the `notifications` feature flag |
 

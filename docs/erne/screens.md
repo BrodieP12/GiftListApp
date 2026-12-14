@@ -240,13 +240,13 @@ A grid of tiles, one per settings page.
 | | |
 |---|---|
 | Hooks | `useNavigation<any>` (`:48`), `useFlag(FeatureFlags.notifications)` (`:49`) |
-| Data | `SETTINGS_TILES` (`:25`): Store Preferences, Appearance, and Notifications (flag-gated) |
+| Data | `SETTINGS_TILES` (`:25`): List Preferences, Appearance, and Notifications (flag-gated) |
 | Navigates to | `tile.route` (`:62`) |
 | Test | `SettingsScreen.test.tsx` |
 
 ### AccountSettingsScreen
 
-Global preferred retailers ("Store Preferences").
+Account-wide list settings ("List Preferences"): the "Refine Link Details" switch (`profiles.auto_refine_details`) and preferred retailers.
 
 | | |
 |---|---|
