@@ -97,6 +97,18 @@ describe('ListService.updateList', () => {
     expect(builder.update.mock.calls[0][0]).not.toHaveProperty('share_code');
   });
 
+  it('saves the Refine choice, including null for "use the account setting"', async () => {
+    const builder = awaitableBuilder({ error: null });
+    mockFrom.mockReturnValue(builder);
+
+    await ListService.updateList('list1', { autoRefineDetails: null });
+    expect(builder.update.mock.calls[0][0]).toMatchObject({ auto_refine_details: null });
+    await ListService.updateList('list1', { autoRefineDetails: true });
+    expect(builder.update.mock.calls[1][0]).toMatchObject({ auto_refine_details: true });
+    await ListService.updateList('list1', { title: 'x' });
+    expect(builder.update.mock.calls[2][0]).not.toHaveProperty('auto_refine_details');
+  });
+
   it('throws when the update fails', async () => {
     mockFrom.mockReturnValue(awaitableBuilder({ error: { message: 'denied' } }));
     await expect(ListService.updateList('list1', { title: 'x' })).rejects.toEqual({ message: 'denied' });

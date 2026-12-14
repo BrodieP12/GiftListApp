@@ -72,7 +72,7 @@ graph TD
 
     subgraph ProfileStack
         UserProfileScreen["UserProfileScreen<br/>'Profile'"] --> Settings["Settings<br/>tile grid"]
-        Settings --> AccountSettings["AccountSettings<br/>'Store Preferences'"]
+        Settings --> AccountSettings["AccountSettings<br/>'List Preferences'"]
         Settings --> AppearanceSettings["AppearanceSettings<br/>'Appearance'"]
         Settings -->|"flag: notifications"| NotificationSettings["NotificationSettings<br/>'Notification Preferences'"]
     end
@@ -109,7 +109,7 @@ graph TD
 | MessagesStack | `Conversation` | `ConversationScreen` | `{ conversationId: string }` | "Chat" | `AppNavigator.tsx:169` |
 | ProfileStack | `UserProfileScreen` | `UserProfileScreen` | — | "Profile" | `AppNavigator.tsx:179` |
 | ProfileStack | `Settings` | `SettingsScreen` | — | "Settings" | `AppNavigator.tsx:180` |
-| ProfileStack | `AccountSettings` | `AccountSettingsScreen` | — | "Store Preferences" | `AppNavigator.tsx:181` |
+| ProfileStack | `AccountSettings` | `AccountSettingsScreen` | — | "List Preferences" | `AppNavigator.tsx:181` |
 | ProfileStack | `NotificationSettings` | `NotificationSettingsScreen` | — | "Notification Preferences" | `AppNavigator.tsx:186` |
 | ProfileStack | `AppearanceSettings` | `AppearanceSettingsScreen` | — | "Appearance" | `AppNavigator.tsx:191` |
 

@@ -35,6 +35,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     highlights: [
       'Paste a store link, then tap “Fill In Details From Link”. A spinner shows while we read the page, and only the fields you left empty are filled in.',
       'Links that pick a colour or size (like “?variant=” links on many online stores) now fill in that exact option and its price.',
+      'Name or description look messy? Tap Refine under the button to tidy them up. You’ll see the changes before anything is replaced.',
+      'Want it every time? Turn on Refine for all your lists in Settings › List Preferences, or for one list in its settings.',
     ],
   },
   {

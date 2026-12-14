@@ -55,7 +55,7 @@ function generateShareCode(): string {
 
 /** The fields `updateList` can change. */
 export type ListUpdates = Partial<
-  Pick<GiftList, 'title' | 'isPrivate' | 'shareCode' | 'inheritStorePreferences' | 'preferredRetailers'>
+  Pick<GiftList, 'title' | 'isPrivate' | 'shareCode' | 'inheritStorePreferences' | 'preferredRetailers' | 'autoRefineDetails'>
 >;
 
 /** Lists, membership and items; see the file comment above. */
@@ -128,6 +128,9 @@ export const ListService = {
     }
     if (updates.preferredRetailers !== undefined) {
       payload.preferred_retailers = updates.preferredRetailers;
+    }
+    if (updates.autoRefineDetails !== undefined) {
+      payload.auto_refine_details = updates.autoRefineDetails;
     }
 
     const { error } = await supabase.from('lists').update(payload).eq('id', listId);

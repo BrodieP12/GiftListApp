@@ -49,6 +49,8 @@ import { ShareService, sharerNameFor } from '../services/ShareService';
  * - Saving keeps the list's current share code, so codes already sent to
  *   people keep working. Making a sharable list private clears the code;
  *   making it sharable again gives it a new one.
+ * - "Refine Link Details" either follows the account setting (stored as
+ *   null) or is this list's own on/off choice.
  * - `participants` are the list's non-owner members
  *   (`ListService.getMemberIds`), resolved to display profiles via
  *   `UserService.getUserProfiles`. The owner can remove a participant, which
@@ -75,6 +77,10 @@ export const ListEditScreen = () => {
   const [isPrivate, setIsPrivate] = useState(true);
   const [inheritStores, setInheritStores] = useState(true);
   const [selectedRetailers, setSelectedRetailers] = useState<string[]>([]);
+  // Refine: follow the account setting, or this list's own choice.
+  const [inheritRefine, setInheritRefine] = useState(true);
+  const [refineOn, setRefineOn] = useState(false);
+  const accountRefineOn = user?.autoRefineDetails ?? false;
   const [participants, setParticipants] = useState<UserProfile[]>([]);
 
   /**
@@ -110,6 +116,9 @@ export const ListEditScreen = () => {
               ? user.preferredRetailers
               : DEFAULT_PREFERRED_RETAILERS)
       );
+
+      setInheritRefine(listData.autoRefineDetails == null);
+      setRefineOn(listData.autoRefineDetails ?? user?.autoRefineDetails ?? false);
 
       const memberIds = await ListService.getMemberIds(listId);
       setParticipants(memberIds.length > 0 ? await UserService.getUserProfiles(memberIds) : []);
@@ -180,6 +189,7 @@ export const ListEditScreen = () => {
         shareCode: list?.shareCode ?? null,
         inheritStorePreferences: inheritStores,
         preferredRetailers: inheritStores ? null : selectedRetailers,
+        autoRefineDetails: inheritRefine ? null : refineOn,
       });
       posthog?.capture('list_updated', { is_private: isPrivate });
       Alert.alert('Success', 'List updated successfully');
@@ -337,6 +347,47 @@ export const ListEditScreen = () => {
                 );
               })}
             </View>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.section}>
+        <View style={styles.row}>
+          <View style={{ flex: 1, marginRight: 10 }}>
+            <Text style={styles.label}>Refine Link Details</Text>
+            <Text style={styles.subLabel}>
+              {inheritRefine
+                ? `Using your account setting (${accountRefineOn ? 'on' : 'off'})`
+                : 'Custom setting for this list'}
+            </Text>
+          </View>
+          <Switch
+            value={inheritRefine}
+            onValueChange={(value) => {
+              setInheritRefine(value);
+              if (!value) setRefineOn(accountRefineOn);
+            }}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor={colors.switchThumb}
+            accessibilityLabel="Use account setting for Refine"
+          />
+        </View>
+
+        {!inheritRefine && (
+          <View style={[styles.row, styles.customStoresContainer]}>
+            <View style={{ flex: 1, marginRight: 10 }}>
+              <Text style={styles.refineRowTitle}>Refine every time</Text>
+              <Text style={styles.storeSelectPrompt}>
+                Tidy up the name and description whenever you fill in an item on this list from a link.
+              </Text>
+            </View>
+            <Switch
+              value={refineOn}
+              onValueChange={setRefineOn}
+              trackColor={{ false: colors.border, true: colors.primary }}
+              thumbColor={colors.switchThumb}
+              accessibilityLabel="Refine every time on this list"
+            />
           </View>
         )}
       </View>
@@ -577,6 +628,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+  refineRowTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.text,
+    marginBottom: 4,
   },
   storeSelectPrompt: {
     fontSize: 13,

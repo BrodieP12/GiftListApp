@@ -8,6 +8,7 @@ import {
   Alert,
   ActivityIndicator,
   Platform,
+  Switch,
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
@@ -25,8 +26,11 @@ import {
 /**
  * AccountSettingsScreen
  * ---------------------------------------------------------------------------
- * Global user account settings screen for configuring preferred retailer stores
- * used by the product extractor.
+ * "List Preferences": account-wide settings for all of the user's lists.
+ * - Refine Link Details: tidy up details every time they are filled in from
+ *   a link (`profiles.auto_refine_details`). Saved as soon as it is switched.
+ *   A list can override it in its own settings.
+ * - Preferred stores used by the product extractor (saved on the way back).
  *
  * Behaviors:
  * - Hides the bottom tab bar when active.
@@ -36,7 +40,8 @@ import {
  */
 export const AccountSettingsScreen = () => {
   const navigation = useNavigation<any>();
-  const { user, updateUserPreferences } = useAuth();
+  const { user, updateUserPreferences, updateAutoRefineDetails } = useAuth();
+  const [savingRefine, setSavingRefine] = useState(false);
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
 
@@ -110,7 +115,7 @@ export const AccountSettingsScreen = () => {
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      title: 'Store Preferences',
+      title: 'List Preferences',
       headerLeft: () => (
         <TouchableOpacity
           onPress={handleBack}
@@ -150,6 +155,21 @@ export const AccountSettingsScreen = () => {
     });
     return unsubscribe;
   }, [navigation, isDirty]);
+
+  /** Saves the "refine every time" switch straight away. */
+  const toggleAutoRefine = async (enabled: boolean) => {
+    if (!user?.uid) return;
+    setSavingRefine(true);
+    try {
+      await UserService.updateAutoRefineDetails(user.uid, enabled);
+      updateAutoRefineDetails(enabled);
+    } catch (err) {
+      CrashLogger.error(err, 'AccountSettingsScreen.toggleAutoRefine');
+      Alert.alert('Save Issue', 'Could not save this setting. Please try again.');
+    } finally {
+      setSavingRefine(false);
+    }
+  };
 
   // Toggle retailer selection
   const toggleRetailer = (domain: string) => {
@@ -229,6 +249,30 @@ export const AccountSettingsScreen = () => {
       overScrollMode="always"
       bounces={true}
     >
+      {/* Refine Link Details */}
+      <View style={styles.card}>
+        <View style={styles.refineRow}>
+          <View style={{ flex: 1, marginRight: 12 }}>
+            <Text style={styles.cardTitle}>Refine Link Details</Text>
+            <Text style={[styles.cardSubtitle, { marginBottom: 0 }]}>
+              Tidy up the name and description every time you fill in an item from a link, on all your
+              lists. You can change this for one list in its settings.
+            </Text>
+          </View>
+          {savingRefine ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : (
+            <Switch
+              value={user?.autoRefineDetails ?? false}
+              onValueChange={toggleAutoRefine}
+              trackColor={{ false: colors.border, true: colors.primary }}
+              thumbColor={colors.switchThumb}
+              accessibilityLabel="Refine link details every time"
+            />
+          )}
+        </View>
+      </View>
+
       {/* Informational Cloud Banner */}
       <View style={styles.banner}>
         <FontAwesome5 name="cloud" size={20} color={colors.primary} style={styles.bannerIcon} />
@@ -439,6 +483,10 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: 16,
       borderWidth: 1,
       borderColor: colors.border,
+    },
+    refineRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
     },
     cardTitle: {
       fontSize: 16,

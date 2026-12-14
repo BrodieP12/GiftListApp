@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Switch, Image,
+  View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Switch, Image, ScrollView,
 } from 'react-native';
 import { StackScreenProps } from '@react-navigation/stack';
 import { AppStackParamList } from '../navigation/AppNavigator';
 import { ListService } from '../services/ListService';
 import { useAuth } from '../hooks/useAuth';
-import { RetailerService, ProductMatchCandidate } from '../services/RetailerService';
+import { RetailerService, ProductMatchCandidate, RefinedDetails } from '../services/RetailerService';
+import { UserService } from '../services/UserService';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import * as ImagePicker from 'expo-image-picker';
 import { FontAwesome5 } from '@expo/vector-icons';
@@ -14,6 +15,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view
 import { CrashLogger } from '../services/LoggingService';
 import { ImageUploadService, ImageUploadError } from '../services/ImageUploadService';
 import { ProductMatchModal } from '../components/modals/ProductMatchModal';
+import { ConfirmationModal, ConfirmationButton } from '../components/modals/Confirmation';
 import { posthog } from '../config/posthog';
 import { GiftItem } from '../types/models';
 import { parsePriceInput, formatPriceForInput } from '../utils/price';
@@ -43,6 +45,13 @@ import { parseUrlInput, MAX_URL_LENGTH } from '../utils/url';
  *   the edit time, which tells anyone who already claimed the item that it
  *   changed (see `ItemDetailModal`).
  * - Text lengths match the database limits from migration 013.
+ * - "Refine" tidies the name and description (refine-item-details function)
+ *   and shows the result for approval before anything is replaced. After the
+ *   first approval the user is asked, once, whether to refine every time
+ *   details are filled in from a link; that choice is the account setting
+ *   (`profiles.auto_refine_details`), which a list can override
+ *   (`lists.auto_refine_details`). When it is on, link details are refined
+ *   before they fill the form, without asking.
  *
  * Authorization is enforced by RLS: only the list's owner can add or change
  * its items.
@@ -85,6 +94,15 @@ function formsDiffer(a: FormValues, b: FormValues): boolean {
   return (Object.keys(a) as (keyof FormValues)[]).some((key) => a[key] !== b[key]);
 }
 
+/**
+ * The Refine dialog: reviewing a refined name/description, asking whether to
+ * refine every time, or saying where to turn that on later.
+ */
+type RefineDialog =
+  | { kind: 'review'; before: RefinedDetails; after: RefinedDetails }
+  | { kind: 'askAlways' }
+  | { kind: 'howToEnable' };
+
 /** Whether `uri` is a photo picked on this device that still needs uploading. */
 function isLocalImage(uri: string | null): uri is string {
   return Boolean(uri) && !/^https?:\/\//i.test(uri as string);
@@ -93,7 +111,7 @@ function isLocalImage(uri: string | null): uri is string {
 /** Add or edit an item; see the file comment above. */
 export const ItemFormScreen = ({ route, navigation }: Props) => {
   const { colors } = useAppTheme();
-  const { user } = useAuth();
+  const { user, updateAutoRefineDetails } = useAuth();
   const styles = createStyles(colors);
 
   const listId = route.params?.listId;
@@ -108,7 +126,16 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   // The compress/moderate/upload step can take a few seconds, so the button
   // says so instead of showing a bare spinner.
   const [uploadingImage, setUploadingImage] = useState(false);
-  const [autoFilling, setAutoFilling] = useState(false);
+  // Filling in from a link reads the page, then (when "refine every time" is
+  // on) refines what it read; the button says which.
+  const [autoFillStep, setAutoFillStep] = useState<'reading' | 'refining' | null>(null);
+  const autoFilling = autoFillStep !== null;
+  const [refining, setRefining] = useState(false);
+  const [refineDialog, setRefineDialog] = useState<RefineDialog | null>(null);
+  // This list's "refine every time" choice; null uses the account setting.
+  const [listAutoRefine, setListAutoRefine] = useState<boolean | null>(null);
+  // Ask "refine every time?" at most once per visit to the form.
+  const askedAlwaysRef = useRef(false);
 
   const [findingOnline, setFindingOnline] = useState(false);
   const [matchModalVisible, setMatchModalVisible] = useState(false);
@@ -120,6 +147,12 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   // unsaved changes.
   const savedRef = useRef(false);
   const isDirty = formsDiffer(form, initialForm);
+
+  // "Refine every time": this list's choice if it made one, else the account's.
+  const accountAutoRefine = user?.autoRefineDetails ?? null;
+  const autoRefine = listAutoRefine ?? accountAutoRefine ?? false;
+  // Nobody has chosen yet, so the first approved Refine asks.
+  const refineChoiceUndecided = listAutoRefine === null && accountAutoRefine === null;
 
   /** Changes one field of the form. */
   const setField = <K extends keyof FormValues>(key: K, value: FormValues[K]) =>
@@ -171,6 +204,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
     if (!listId) return;
     ListService.getList(listId).then((l) => {
       if (!l) return;
+      setListAutoRefine(l.autoRefineDetails ?? null);
       if (!l.inheritStorePreferences && l.preferredRetailers && l.preferredRetailers.length > 0) {
         setEffectiveRetailers(l.preferredRetailers);
       } else if (user?.preferredRetailers && user.preferredRetailers.length > 0) {
@@ -260,7 +294,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
       return;
     }
 
-    setAutoFilling(true);
+    setAutoFillStep('reading');
     try {
       // Never throws: resolves to {} when the page couldn't be read.
       const data = await RetailerService.fetchItemMetadata(parsed.value);
@@ -268,9 +302,87 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         Alert.alert('Could Not Read Link', 'We could not get the details from that page. Please type them in.');
         return;
       }
-      fillMissingFields({ name: data.title, price: data.price, description: data.description });
+
+      let details: RefinedDetails = { name: data.title ?? '', description: data.description ?? '' };
+      if (autoRefine && (details.name || details.description)) {
+        setAutoFillStep('refining');
+        try {
+          details = await RetailerService.refineItemDetails(details, parsed.value);
+          posthog?.capture('item_details_refined', { automatic: true });
+        } catch {
+          // Best effort: the page's own text is still better than nothing.
+        }
+      }
+      fillMissingFields({ name: details.name, price: data.price, description: details.description });
     } finally {
-      setAutoFilling(false);
+      setAutoFillStep(null);
+    }
+  };
+
+  /**
+   * Sends the current name and description to be refined, then shows the
+   * result for the user to approve. Nothing in the form changes until then.
+   */
+  const handleRefine = async () => {
+    const before = { name: form.name.trim(), description: form.description.trim() };
+    if (!before.name && !before.description) {
+      Alert.alert('Nothing to Refine', 'Fill in the details from the link first.');
+      return;
+    }
+    const link = parseUrlInput(form.url);
+
+    setRefining(true);
+    let after: RefinedDetails;
+    try {
+      after = await RetailerService.refineItemDetails(before, link.ok ? link.value : null);
+    } catch (err) {
+      Alert.alert('Refine Failed', err instanceof Error ? err.message : 'Please try again.');
+      return;
+    } finally {
+      setRefining(false);
+    }
+
+    if (after.name === before.name && after.description === before.description) {
+      Alert.alert('Already Looks Good', 'Refine didn’t find anything to change.');
+      return;
+    }
+    setRefineDialog({ kind: 'review', before, after });
+  };
+
+  /** Puts the approved refined text in the form, then maybe asks about "every time". */
+  const applyRefined = (after: RefinedDetails) => {
+    setForm((current) => ({
+      ...current,
+      name: after.name.slice(0, MAX_NAME_LENGTH),
+      description: after.description.slice(0, MAX_DESCRIPTION_LENGTH),
+    }));
+    posthog?.capture('item_details_refined', { automatic: false });
+
+    if (refineChoiceUndecided && !askedAlwaysRef.current) {
+      askedAlwaysRef.current = true;
+      setRefineDialog({ kind: 'askAlways' });
+    } else {
+      setRefineDialog(null);
+    }
+  };
+
+  /**
+   * Saves the answer to "refine every time?" as the account setting. A "no"
+   * is saved too, so the question isn't asked again, and is followed by
+   * where to turn it on later.
+   */
+  const answerAlways = async (always: boolean) => {
+    setRefineDialog(always ? null : { kind: 'howToEnable' });
+    posthog?.capture('auto_refine_prompt_answered', { enabled: always });
+    if (!user) return;
+    try {
+      await UserService.updateAutoRefineDetails(user.uid, always);
+      updateAutoRefineDetails(always);
+    } catch (err) {
+      CrashLogger.error(err, 'ItemFormScreen.saveAutoRefine');
+      if (always) {
+        Alert.alert('Not Saved', 'Could not turn on Refine for every link. You can turn it on in Settings › List Preferences.');
+      }
     }
   };
 
@@ -403,7 +515,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   }
 
   // One lookup or save at a time, so a late answer can't land after a save.
-  const busy = submitting || autoFilling || findingOnline;
+  const busy = submitting || autoFilling || findingOnline || refining;
+  const showRefine = Boolean(form.url.trim() && (form.name.trim() || form.description.trim()));
   const showFindOnline = Boolean(
     form.name.trim() && (!form.url.trim() || !form.price.trim() || !form.description.trim())
   );
@@ -455,7 +568,12 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
       </View>
       {form.url.trim() ? (
         <TouchableOpacity
-          style={[styles.autoFillBtn, styles.linkFillBtn, { borderColor: colors.primary, backgroundColor: colors.card }]}
+          style={[
+            styles.autoFillBtn,
+            styles.linkFillBtn,
+            showRefine && styles.linkFillBtnWithRefine,
+            { borderColor: colors.primary, backgroundColor: colors.card },
+          ]}
           onPress={handleAutoFillFromLink}
           disabled={busy}
           accessibilityRole="button"
@@ -468,13 +586,31 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
             <FontAwesome5 name="magic" size={14} color={colors.primary} />
           )}
           <Text style={[styles.autoFillText, { color: colors.primary }]}>
-            {autoFilling ? 'Reading link...' : 'Fill In Details From Link'}
+            {autoFillStep === 'refining'
+              ? 'Refining details...'
+              : autoFilling ? 'Reading link...' : 'Fill In Details From Link'}
           </Text>
         </TouchableOpacity>
       ) : (
         <Text style={[styles.helperText, { color: colors.textDim }]}>
           Paste a store link to fill in the details for you.
         </Text>
+      )}
+      {showRefine && (
+        <TouchableOpacity
+          style={styles.refineLink}
+          onPress={handleRefine}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel="Refine name and description"
+          accessibilityHint="Tidies up details read from the store page. You can review the changes first."
+          accessibilityState={{ busy: refining, disabled: busy }}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <FontAwesome5 name="pencil-alt" size={11} color={colors.primary} />
+          <Text style={[styles.refineText, { color: colors.primary }]}>Refine</Text>
+          {refining && <ActivityIndicator size="small" color={colors.primary} />}
+        </TouchableOpacity>
       )}
 
       <Text style={styles.label}>Item Name</Text>
@@ -545,6 +681,19 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         )}
       </TouchableOpacity>
 
+      <ConfirmationModal
+        visible={refineDialog !== null}
+        type="info"
+        onCancel={() => setRefineDialog(null)}
+        {...refineDialogProps(refineDialog, {
+          colors,
+          styles,
+          approve: applyRefined,
+          close: () => setRefineDialog(null),
+          answerAlways,
+        })}
+      />
+
       <ProductMatchModal
         visible={matchModalVisible}
         searchQuery={lastSearchQuery}
@@ -555,6 +704,65 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
     </KeyboardAwareScrollView>
   );
 };
+
+/** Title, message, content and buttons of the Refine dialog for its current step. */
+function refineDialogProps(
+  dialog: RefineDialog | null,
+  ctx: {
+    colors: ThemeColors;
+    styles: ReturnType<typeof createStyles>;
+    approve: (after: RefinedDetails) => void;
+    close: () => void;
+    answerAlways: (always: boolean) => void;
+  }
+): { title: string; message: string; customContent?: React.ReactNode; buttons: ConfirmationButton[] } {
+  if (dialog?.kind === 'review') {
+    const { before, after } = dialog;
+    const rows = [
+      { label: 'Name', before: before.name, after: after.name },
+      { label: 'Description', before: before.description, after: after.description },
+    ].filter((row) => row.before !== row.after);
+    return {
+      title: 'Review Changes',
+      message: 'Use the refined details? They’ll replace what’s in the form.',
+      customContent: (
+        <ScrollView style={ctx.styles.reviewScroll} contentContainerStyle={{ gap: 14 }}>
+          {rows.map((row) => (
+            <View key={row.label}>
+              <Text style={[ctx.styles.reviewLabel, { color: ctx.colors.textDim }]}>{row.label}</Text>
+              {!!row.before && (
+                <Text style={[ctx.styles.reviewBefore, { color: ctx.colors.textDim }]}>{row.before}</Text>
+              )}
+              <Text style={[ctx.styles.reviewAfter, { color: ctx.colors.text }]}>
+                {row.after || '(no description)'}
+              </Text>
+            </View>
+          ))}
+        </ScrollView>
+      ),
+      buttons: [
+        { text: 'Use Refined Details', variant: 'primary', onPress: () => ctx.approve(after) },
+        { text: 'Keep Mine', variant: 'cancel', onPress: ctx.close },
+      ],
+    };
+  }
+  if (dialog?.kind === 'askAlways') {
+    return {
+      title: 'Refine Every Time?',
+      message: 'Would you like Refine to tidy up the details every time you fill them in from a link?',
+      buttons: [
+        { text: 'Yes, Every Time', variant: 'primary', onPress: () => ctx.answerAlways(true) },
+        { text: 'No Thanks', variant: 'cancel', onPress: () => ctx.answerAlways(false) },
+      ],
+    };
+  }
+  return {
+    title: 'No Problem',
+    message:
+      'You can turn it on for one list in that list’s settings, or for all your lists in Settings › List Preferences.',
+    buttons: [{ text: 'OK', variant: 'primary', onPress: ctx.close }],
+  };
+}
 
 /**
  * The fields of `values` that differ from the item as it was loaded, so an
@@ -656,4 +864,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   autoFillText: { fontSize: 13, fontWeight: '600' },
   linkFillBtn: { marginTop: 0 },
+  linkFillBtnWithRefine: { marginBottom: 10 },
+  refineLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    marginBottom: 20,
+  },
+  refineText: { fontSize: 13, fontWeight: '600', textDecorationLine: 'underline' },
+  reviewScroll: { maxHeight: 280, width: '100%', marginBottom: 20 },
+  reviewLabel: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', marginBottom: 4 },
+  reviewBefore: { fontSize: 14, textDecorationLine: 'line-through', marginBottom: 4 },
+  reviewAfter: { fontSize: 15, fontWeight: '600' },
 });

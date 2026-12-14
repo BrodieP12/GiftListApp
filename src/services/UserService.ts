@@ -229,6 +229,15 @@ export const UserService = {
   },
 
   /**
+   * Saves whether link details are refined every time they are filled in,
+   * on all of the user's lists (lists can override it).
+   * @throws {PostgrestError} On a database error.
+   */
+  async updateAutoRefineDetails(uid: string, enabled: boolean): Promise<void> {
+    await updateOwnProfile(uid, { auto_refine_details: enabled });
+  },
+
+  /**
    * Saves the user's notification preferences, filling in defaults for any
    * missing setting first.
    * @throws {PostgrestError} On a database error.
@@ -250,6 +259,7 @@ function mapRowToUser(row: any): User {
     birthday: row.birthday ?? null,
     isPremium: row.is_premium ?? false,
     preferredRetailers: Array.isArray(row.preferred_retailers) ? row.preferred_retailers : undefined,
+    autoRefineDetails: typeof row.auto_refine_details === 'boolean' ? row.auto_refine_details : null,
     notificationPreferences: row.notification_preferences
       ? mergeNotificationPreferences(row.notification_preferences)
       : undefined,

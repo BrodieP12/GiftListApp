@@ -4,6 +4,7 @@ import renderer, { act } from 'react-test-renderer';
 import { ItemFormScreen, changedFields } from './ItemFormScreen';
 import { ListService } from '../services/ListService';
 import { RetailerService } from '../services/RetailerService';
+import { UserService } from '../services/UserService';
 
 jest.mock('../services/ListService', () => ({
   ListService: {
@@ -13,8 +14,20 @@ jest.mock('../services/ListService', () => ({
     addItem: jest.fn().mockResolvedValue(undefined),
   },
 }));
-jest.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { uid: 'owner-1' } }) }));
-jest.mock('../services/RetailerService', () => ({ RetailerService: { fetchItemMetadata: jest.fn() } }));
+let mockAccountAutoRefine: boolean | null = null;
+const mockUpdateAutoRefineInMemory = jest.fn();
+jest.mock('../hooks/useAuth', () => ({
+  useAuth: () => ({
+    user: { uid: 'owner-1', autoRefineDetails: mockAccountAutoRefine },
+    updateAutoRefineDetails: mockUpdateAutoRefineInMemory,
+  }),
+}));
+jest.mock('../services/RetailerService', () => ({
+  RetailerService: { fetchItemMetadata: jest.fn(), refineItemDetails: jest.fn() },
+}));
+jest.mock('../services/UserService', () => ({
+  UserService: { updateAutoRefineDetails: jest.fn().mockResolvedValue(undefined) },
+}));
 jest.mock('../services/ImageUploadService', () => ({
   ImageUploadService: { uploadItemImage: jest.fn() },
   ImageUploadError: class extends Error {},
@@ -32,6 +45,9 @@ const mockGetItem = ListService.getItem as jest.Mock;
 const mockUpdateItem = ListService.updateItem as jest.Mock;
 const mockAddItem = ListService.addItem as jest.Mock;
 const mockFetchMetadata = RetailerService.fetchItemMetadata as jest.Mock;
+const mockRefine = RetailerService.refineItemDetails as jest.Mock;
+const mockSaveAutoRefine = UserService.updateAutoRefineDetails as jest.Mock;
+const mockGetList = ListService.getList as jest.Mock;
 
 const existingItem = {
   id: 'item-1', listId: 'list-1', name: 'Bike', description: 'Red', price: 120,
@@ -64,6 +80,8 @@ async function press(tree: renderer.ReactTestRenderer, label: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockAccountAutoRefine = null;
+  mockGetList.mockResolvedValue(null);
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
 
@@ -175,6 +193,147 @@ describe('filling in details from a link', () => {
     mockFetchMetadata.mockResolvedValueOnce({});
     await press(tree, LINK_BUTTON);
     expect(Alert.alert).toHaveBeenCalledWith('Could Not Read Link', expect.any(String));
+  });
+});
+
+describe('Refine', () => {
+  const NAME = 'e.g. Lego Star Wars Set';
+  const DESCRIPTION = 'Size, color, or specific details';
+  const scraped = { name: 'Dreamer Blanket | Comfrt | SALE', description: 'Free shipping! A soft blanket.' };
+  const refined = { name: 'Dreamer Blanket', description: 'A soft blanket.' };
+  const hasText = (tree: renderer.ReactTestRenderer, text: string) =>
+    tree.root.findAll(n => n.props.children === text).length > 0;
+
+  /** The add form with a link, name and description typed in. */
+  async function formWithDetails() {
+    const view = await renderForm('AddItem', { listId: 'list-1' });
+    act(() => input(view.tree, 'https://...').props.onChangeText('https://comfrt.com/products/b'));
+    act(() => input(view.tree, NAME).props.onChangeText(scraped.name));
+    act(() => input(view.tree, DESCRIPTION).props.onChangeText(scraped.description));
+    return view;
+  }
+
+  it('shows Refine only once there is a link and details to refine', async () => {
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    expect(hasText(tree, 'Refine')).toBe(false);
+    act(() => input(tree, 'https://...').props.onChangeText('https://comfrt.com/products/b'));
+    expect(hasText(tree, 'Refine')).toBe(false);
+    act(() => input(tree, NAME).props.onChangeText('Blanket'));
+    expect(hasText(tree, 'Refine')).toBe(true);
+  });
+
+  it('shows a spinner, then asks before replacing anything', async () => {
+    let resolveRefine!: (value: object) => void;
+    mockRefine.mockReturnValue(new Promise(r => { resolveRefine = r; }));
+    const { tree } = await formWithDetails();
+
+    let refineLink = tree.root.find(n => n.props.children === 'Refine');
+    while (!refineLink.props.onPress) refineLink = refineLink.parent!;
+    let pressing!: Promise<void>;
+    act(() => { pressing = refineLink.props.onPress(); });
+    expect(mockRefine).toHaveBeenCalledWith(scraped, 'https://comfrt.com/products/b');
+    expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(1);
+
+    await act(async () => { resolveRefine(refined); await pressing; });
+    expect(hasText(tree, 'Review Changes')).toBe(true);
+    expect(input(tree, NAME).props.value).toBe(scraped.name);
+
+    await press(tree, 'Keep Mine');
+    expect(hasText(tree, 'Review Changes')).toBe(false);
+    expect(input(tree, NAME).props.value).toBe(scraped.name);
+  });
+
+  it('replaces the details once approved, then asks about every time; "no" says where to turn it on', async () => {
+    mockRefine.mockResolvedValue(refined);
+    const { tree } = await formWithDetails();
+    await press(tree, 'Refine');
+    await press(tree, 'Use Refined Details');
+
+    expect(input(tree, NAME).props.value).toBe('Dreamer Blanket');
+    expect(input(tree, DESCRIPTION).props.value).toBe('A soft blanket.');
+    expect(hasText(tree, 'Refine Every Time?')).toBe(true);
+
+    await press(tree, 'No Thanks');
+    expect(mockSaveAutoRefine).toHaveBeenCalledWith('owner-1', false);
+    expect(mockUpdateAutoRefineInMemory).toHaveBeenCalledWith(false);
+    const howTo = tree.root.findAll(n => typeof n.props.children === 'string' && n.props.children.includes('that list’s settings'));
+    expect(howTo.length).toBeGreaterThan(0);
+    expect(tree.root.findAll(n => typeof n.props.children === 'string' && n.props.children.includes('Settings › List Preferences')).length).toBeGreaterThan(0);
+    await press(tree, 'OK');
+    expect(hasText(tree, 'No Problem')).toBe(false);
+  });
+
+  it('"yes" turns it on for all lists', async () => {
+    mockRefine.mockResolvedValue(refined);
+    const { tree } = await formWithDetails();
+    await press(tree, 'Refine');
+    await press(tree, 'Use Refined Details');
+    await press(tree, 'Yes, Every Time');
+    expect(mockSaveAutoRefine).toHaveBeenCalledWith('owner-1', true);
+    expect(mockUpdateAutoRefineInMemory).toHaveBeenCalledWith(true);
+    expect(hasText(tree, 'No Problem')).toBe(false);
+  });
+
+  it('does not ask again once a choice was made, on the account or the list', async () => {
+    mockRefine.mockResolvedValue(refined);
+    mockAccountAutoRefine = false;
+    let { tree } = await formWithDetails();
+    await press(tree, 'Refine');
+    await press(tree, 'Use Refined Details');
+    expect(hasText(tree, 'Refine Every Time?')).toBe(false);
+    act(() => tree.unmount());
+
+    mockAccountAutoRefine = null;
+    mockGetList.mockResolvedValue({ id: 'list-1', autoRefineDetails: false });
+    ({ tree } = await formWithDetails());
+    await press(tree, 'Refine');
+    await press(tree, 'Use Refined Details');
+    expect(hasText(tree, 'Refine Every Time?')).toBe(false);
+    expect(mockSaveAutoRefine).not.toHaveBeenCalled();
+  });
+
+  it('says so when there is nothing to change or the refine fails', async () => {
+    const { tree } = await formWithDetails();
+    mockRefine.mockResolvedValueOnce(scraped);
+    await press(tree, 'Refine');
+    expect(Alert.alert).toHaveBeenCalledWith('Already Looks Good', expect.any(String));
+
+    mockRefine.mockRejectedValueOnce(new Error('Refine is not available right now.'));
+    await press(tree, 'Refine');
+    expect(Alert.alert).toHaveBeenCalledWith('Refine Failed', 'Refine is not available right now.');
+    expect(hasText(tree, 'Review Changes')).toBe(false);
+  });
+
+  it('refines link details before filling the form when every time is on', async () => {
+    mockGetList.mockResolvedValue({ id: 'list-1', autoRefineDetails: true });
+    mockFetchMetadata.mockResolvedValue({ title: scraped.name, price: 10, description: scraped.description });
+    mockRefine.mockResolvedValue(refined);
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    act(() => input(tree, 'https://...').props.onChangeText('https://comfrt.com/products/b'));
+    await press(tree, 'Fill In Details From Link');
+
+    expect(mockRefine).toHaveBeenCalledWith(scraped, 'https://comfrt.com/products/b');
+    expect(input(tree, NAME).props.value).toBe('Dreamer Blanket');
+    expect(input(tree, DESCRIPTION).props.value).toBe('A soft blanket.');
+    expect(hasText(tree, 'Review Changes')).toBe(false);
+  });
+
+  it('fills in the page text as it is when every time is off, or when refining fails', async () => {
+    mockFetchMetadata.mockResolvedValue({ title: scraped.name, price: 10, description: scraped.description });
+    let { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    act(() => input(tree, 'https://...').props.onChangeText('https://comfrt.com/products/b'));
+    await press(tree, 'Fill In Details From Link');
+    expect(mockRefine).not.toHaveBeenCalled();
+    expect(input(tree, NAME).props.value).toBe(scraped.name);
+    act(() => tree.unmount());
+
+    mockAccountAutoRefine = true;
+    mockRefine.mockRejectedValue(new Error('down'));
+    ({ tree } = await renderForm('AddItem', { listId: 'list-1' }));
+    act(() => input(tree, 'https://...').props.onChangeText('https://comfrt.com/products/b'));
+    await press(tree, 'Fill In Details From Link');
+    expect(mockRefine).toHaveBeenCalled();
+    expect(input(tree, NAME).props.value).toBe(scraped.name);
   });
 });
 

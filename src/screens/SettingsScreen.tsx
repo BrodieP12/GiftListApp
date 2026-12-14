@@ -27,8 +27,8 @@ export interface SettingsTile {
 export const SETTINGS_TILES: SettingsTile[] = [
   {
     route: 'AccountSettings',
-    title: 'Store Preferences',
-    description: 'Stores for product links',
+    title: 'List Preferences',
+    description: 'Refine and stores for product links',
     icon: 'store',
   },
   {

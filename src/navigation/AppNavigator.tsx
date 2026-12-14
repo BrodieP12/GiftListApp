@@ -188,7 +188,7 @@ const ProfileStack = () => {
       <AppStack.Screen
         name="AccountSettings"
         component={AccountSettingsScreen}
-        options={{ title: 'Store Preferences' }}
+        options={{ title: 'List Preferences' }}
       />
       <AppStack.Screen
         name="NotificationSettings"

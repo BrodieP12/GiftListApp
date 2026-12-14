@@ -38,6 +38,11 @@ export interface User {
   createdAt: string | null; // ISO date string
   preferredRetailers?: string[];
   notificationPreferences?: NotificationPreferences;
+  /**
+   * Refine details every time they are filled in from a link, on all lists
+   * (a list can override it). `null`: not chosen yet, so the app asks once.
+   */
+  autoRefineDetails?: boolean | null;
 
   /** Child-safety/compliance fields required before a minor can use sharing features. */
   minorProtection: {
@@ -77,6 +82,8 @@ export interface GiftList {
   shareCode?: string | null;
   inheritStorePreferences?: boolean;
   preferredRetailers?: string[] | null;
+  /** This list's "refine every time" choice; `null` uses the account setting. */
+  autoRefineDetails?: boolean | null;
   createdAt: string | null;
   updatedAt?: string | null;
 }
