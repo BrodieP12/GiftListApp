@@ -1,4 +1,4 @@
-import { ImageUploadError, ImageUploadService } from './ImageUploadService';
+import { ImageUploadError, ImageUploadService, isStoredItemImage } from './ImageUploadService';
 
 jest.mock('../api/supabase', () => ({
   supabase: { functions: { invoke: jest.fn() } },
@@ -18,6 +18,15 @@ jest.mock('expo-image-manipulator', () => ({
 }));
 
 jest.mock('./LoggingService', () => ({ CrashLogger: { error: jest.fn() } }));
+
+const mockDownload = jest.fn();
+const mockDelete = jest.fn();
+jest.mock('expo-file-system', () => ({
+  Paths: { cache: 'file:///cache' },
+  File: class {
+    static downloadFileAsync(...args: unknown[]) { return mockDownload(...args); }
+  },
+}));
 
 import { supabase } from '../api/supabase';
 
@@ -99,5 +108,53 @@ describe('uploadItemImage', () => {
     expect(invoke).toHaveBeenCalledWith('moderation', {
       body: { imageBase64: 'BASE64', contentType: 'image/jpeg', source: 'AddItem' },
     });
+  });
+});
+
+describe('uploadItemImageFromUrl', () => {
+  beforeEach(() => {
+    mockDownload.mockReset();
+    mockDelete.mockReset();
+  });
+
+  test('downloads a photo from the link, uploads it through moderation and deletes the copy', async () => {
+    mockDownload.mockResolvedValue({ uri: 'file:///cache/link-photo-1', delete: mockDelete });
+    invoke.mockResolvedValue({ data: { url: 'https://cdn/i.jpg' }, error: null });
+
+    await expect(ImageUploadService.uploadItemImageFromUrl('https://shop.example/a.jpg', 'AddItem:link'))
+      .resolves.toBe('https://cdn/i.jpg');
+    expect(mockDownload).toHaveBeenCalledWith('https://shop.example/a.jpg', expect.anything());
+    expect(invoke).toHaveBeenCalledWith('moderation', {
+      body: { imageBase64: 'BASE64', contentType: 'image/jpeg', source: 'AddItem:link' },
+    });
+    expect(mockDelete).toHaveBeenCalled();
+  });
+
+  test('deletes the copy when the photo is flagged too', async () => {
+    mockDownload.mockResolvedValue({ uri: 'file:///cache/link-photo-2', delete: mockDelete });
+    invoke.mockResolvedValue(functionError(422, { error: 'nsfw_detected' }));
+
+    await expect(ImageUploadService.uploadItemImageFromUrl('https://shop.example/b.jpg', 'AddItem:link'))
+      .rejects.toMatchObject({ reason: 'nsfw' });
+    expect(mockDelete).toHaveBeenCalled();
+  });
+
+  test('says so when the photo cannot be downloaded', async () => {
+    mockDownload.mockRejectedValue(new Error('404'));
+
+    const error = await ImageUploadService.uploadItemImageFromUrl('https://shop.example/c.jpg', 'AddItem:link')
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(ImageUploadError);
+    expect(error.reason).toBe('unknown');
+    expect(invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('isStoredItemImage', () => {
+  test('tells stored item photos from others', () => {
+    expect(isStoredItemImage('https://proj.supabase.co/storage/v1/object/public/item-images/u/a.jpg')).toBe(true);
+    expect(isStoredItemImage('https://proj.supabase.co/storage/v1/object/public/profile-photos/u/a.jpg')).toBe(false);
+    expect(isStoredItemImage('https://shop.example/item-images/a.jpg')).toBe(false);
+    expect(isStoredItemImage('file:///picked.jpg')).toBe(false);
   });
 });

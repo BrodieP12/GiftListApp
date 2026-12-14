@@ -331,7 +331,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   avatarBusy: {
     ...StyleSheet.absoluteFillObject, borderRadius: 50,
-    backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center',
+    backgroundColor: colors.mediaControl, justifyContent: 'center', alignItems: 'center',
   },
   userName: { fontSize: 24, fontWeight: 'bold', marginTop: 16, color: colors.text },
   userEmail: { fontSize: 16, marginTop: 4, color: colors.textDim },

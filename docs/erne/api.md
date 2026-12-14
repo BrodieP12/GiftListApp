@@ -22,7 +22,7 @@ createClient(EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, {
 
 | Function | Called from | Body | Auth | Server source |
 |---|---|---|---|---|
-| `extract-product` | `RetailerService.fetchItemMetadata` (`RetailerService.ts:125`) | `{ url }` | handler checks `getUser(req)` | `supabase/functions/extract-product/index.ts` |
+| `extract-product` | `RetailerService.fetchItemMetadata` (`RetailerService.ts:125`) | `{ url }`; returns the product's details and `images` (up to 6 photo links from the page, best first) | handler checks `getUser(req)` | `supabase/functions/extract-product/index.ts` |
 | `find-product-listing` | `RetailerService.findProductListing` (`RetailerService.ts:87`) | `{ productName, imageUrl?, imageBase64?, contentType?, preferredRetailers? }` | handler checks `getUser(req)` | `supabase/functions/find-product-listing/index.ts` |
 | `moderation` | `ImageUploadService.uploadItemImage` (`ImageUploadService.ts:74`) | `{ imageBase64, contentType: 'image/jpeg', source }` (`source` = the screen's route name), returns `{ url }` | `verify_jwt = false` in `config.toml`, but the handler calls `getUser(req)` and returns 401 itself | `supabase/functions/moderation/index.ts` |
 | `profile-photo` | `ImageUploadService.uploadProfilePhoto` / `removeProfilePhoto` | `{ imageBase64, contentType: 'image/jpeg', source }` returns `{ url }`; `{ remove: true }` returns `{ url: null }`; refuses setting a photo with 403 `not_allowed` for accounts of children under 13 (`is_minor`) | as `moderation` | `supabase/functions/profile-photo/index.ts` |
@@ -71,6 +71,10 @@ registers its token. Rollback: `supabase/rollbacks/011_rollback.sql`. SQL tests:
 `supabase/tests/push_notifications/`.
 
 ## Storage
+
+Items hold up to 6 photos in `items.image_urls` (the first, the cover, is copied to `image_uri` for older app
+versions). The app may only put photos stored in `item-images` there; photos from a store's page are downloaded
+by the app and uploaded through `moderation` on save (`supabase/migrations/017_item_photo_carousel.sql`).
 
 Bucket `profile-photos` (public read): written only by the `profile-photo` Edge Function, which also sets
 `profiles.photo_url`; the app can't change that column itself (`supabase/migrations/016_profile_photos.sql`).

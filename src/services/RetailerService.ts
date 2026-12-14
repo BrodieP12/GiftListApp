@@ -40,6 +40,8 @@ export interface ScrapedData {
   title?: string;
   price?: number;
   image?: string;
+  /** Every product photo found on the page (links on the store's site), best first. */
+  images?: string[];
   description?: string;
 }
 
@@ -142,6 +144,10 @@ export const RetailerService = {
         title: data?.title ?? '',
         price: typeof data?.price === 'number' ? data.price : 0,
         image: data?.image ?? '',
+        // `images` comes from extract-product versions with the carousel; older ones send just `image`.
+        images: Array.isArray(data?.images)
+          ? data.images.filter((u: unknown): u is string => typeof u === 'string' && /^https?:\/\//i.test(u))
+          : data?.image ? [data.image] : [],
         description: data?.description ?? '',
       };
     } catch (error) {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Switch, Image, ScrollView,
+  View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Switch, ScrollView,
 } from 'react-native';
 import { StackScreenProps } from '@react-navigation/stack';
 import { AppStackParamList } from '../navigation/AppNavigator';
@@ -13,7 +13,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { CrashLogger } from '../services/LoggingService';
-import { ImageUploadService, ImageUploadError } from '../services/ImageUploadService';
+import { ImageUploadService, ImageUploadError, isStoredItemImage } from '../services/ImageUploadService';
+import { PhotoCarousel } from '../components/common/PhotoCarousel';
 import { ProductMatchModal } from '../components/modals/ProductMatchModal';
 import { ConfirmationModal, ConfirmationButton } from '../components/modals/Confirmation';
 import { posthog } from '../config/posthog';
@@ -65,6 +66,8 @@ type Props = StackScreenProps<AppStackParamList, 'AddItem' | 'EditItem'>;
 /** Database limits on item text (migration 013). */
 const MAX_NAME_LENGTH = 500;
 const MAX_DESCRIPTION_LENGTH = 5000;
+/** Most photos an item can have (migration 017). */
+export const MAX_ITEM_PHOTOS = 6;
 
 /** The form's editable values. */
 interface FormValues {
@@ -73,12 +76,17 @@ interface FormValues {
   description: string;
   url: string;
   substitutions: boolean;
-  imageUri: string | null;
+  /**
+   * The photos in order, the first being the cover. Each is a stored photo
+   * (item-images), one picked on this device, or one from the store's page
+   * at the link; the last two are uploaded through moderation on save.
+   */
+  imageUris: string[];
 }
 
 /** An empty form, for adding a new item. */
 const EMPTY_FORM: FormValues = {
-  name: '', price: '', description: '', url: '', substitutions: false, imageUri: null,
+  name: '', price: '', description: '', url: '', substitutions: false, imageUris: [],
 };
 
 /** The form values that show an existing item. */
@@ -89,13 +97,19 @@ function itemToForm(item: GiftItem): FormValues {
     description: item.description ?? '',
     url: item.url ?? '',
     substitutions: item.substitutions,
-    imageUri: item.imageUri ?? null,
+    imageUris: item.imageUris ?? (item.imageUri ? [item.imageUri] : []),
   };
+}
+
+/** Whether two photo lists hold the same photos in the same order. */
+function samePhotos(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((uri, i) => uri === b[i]);
 }
 
 /** Whether two sets of form values differ. */
 function formsDiffer(a: FormValues, b: FormValues): boolean {
-  return (Object.keys(a) as (keyof FormValues)[]).some((key) => a[key] !== b[key]);
+  return (Object.keys(a) as (keyof FormValues)[]).some((key) =>
+    key === 'imageUris' ? !samePhotos(a.imageUris, b.imageUris) : a[key] !== b[key]);
 }
 
 /** The one-time question after the first Refine: refine every time, then where to turn it on later. */
@@ -136,11 +150,20 @@ function applyRefinement(current: FormValues, { before, after }: RefineSuggestio
 }
 
 /** The product details a lookup found, for `mergeMissing`. */
-type FoundDetails = { url?: string | null; price?: number | null; description?: string | null; name?: string | null };
+type FoundDetails = {
+  url?: string | null; price?: number | null; description?: string | null; name?: string | null;
+  images?: string[] | null;
+};
+
+/** A store-search match as found details (its one photo, if any). */
+function matchDetails(match: ProductMatchCandidate): FoundDetails {
+  return { ...match, images: match.image ? [match.image] : null };
+}
 
 /**
  * The form with the fields the user left empty filled from a found product.
- * Fields the user already typed are never overwritten.
+ * Fields the user already typed are never overwritten; photos are added only
+ * when the item has none.
  */
 function mergeMissing(current: FormValues, found: FoundDetails): FormValues {
   const currentPrice = parsePriceInput(current.price);
@@ -153,12 +176,15 @@ function mergeMissing(current: FormValues, found: FoundDetails): FormValues {
     description: current.description.trim() || !found.description
       ? current.description
       : found.description.slice(0, MAX_DESCRIPTION_LENGTH),
+    imageUris: current.imageUris.length > 0 || !found.images?.length
+      ? current.imageUris
+      : found.images.slice(0, MAX_ITEM_PHOTOS),
   };
 }
 
-/** Whether `uri` is a photo picked on this device that still needs uploading. */
-function isLocalImage(uri: string | null): uri is string {
-  return Boolean(uri) && !/^https?:\/\//i.test(uri as string);
+/** Whether `uri` is a photo from a store's page (a web address we haven't stored). */
+function isLinkImage(uri: string): boolean {
+  return /^https?:\/\//i.test(uri) && !isStoredItemImage(uri);
 }
 
 /** Add or edit an item; see the file comment above. */
@@ -176,9 +202,11 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   const [loadingItem, setLoadingItem] = useState(isEditing);
 
   const [submitting, setSubmitting] = useState(false);
-  // The compress/moderate/upload step can take a few seconds, so the button
-  // says so instead of showing a bare spinner.
-  const [uploadingImage, setUploadingImage] = useState(false);
+  // The compress/moderate/upload step can take a few seconds per photo, so
+  // the button says which photo it is on instead of showing a bare spinner.
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
+  // The photo the carousel shows; set to scroll to a photo just added.
+  const [photoFocus, setPhotoFocus] = useState<number | undefined>(undefined);
   const [autoFilling, setAutoFilling] = useState(false);
   const [refining, setRefining] = useState(false);
   const [suggestion, setSuggestion] = useState<RefineSuggestion | null>(null);
@@ -293,7 +321,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
 
   /** Applies the product the user chose in the match picker. */
   const handleMatchSelected = (match: ProductMatchCandidate) => {
-    fillMissingFields(match);
+    fillMissingFields(matchDetails(match));
     setMatchModalVisible(false);
   };
 
@@ -306,7 +334,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
 
     setFindingOnline(true);
     try {
-      const result = await RetailerService.findProductListing(form.name, form.imageUri, effectiveRetailers);
+      const result = await RetailerService.findProductListing(form.name, form.imageUris[0] ?? null, effectiveRetailers);
       setLastSearchQuery(result.searchQuery);
 
       if (!result.candidates.length) {
@@ -315,7 +343,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
       }
 
       if (result.candidates.length === 1) {
-        fillMissingFields(result.candidates[0]);
+        fillMissingFields(matchDetails(result.candidates[0]));
       } else {
         setMatchCandidates(result.candidates);
         setMatchModalVisible(true);
@@ -346,12 +374,14 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
     try {
       // Never throws: resolves to {} when the page couldn't be read.
       const data = await RetailerService.fetchItemMetadata(parsed.value);
-      if (!data.title && !data.price && !data.description) {
+      if (!data.title && !data.price && !data.description && !data.images?.length) {
         Alert.alert('Could Not Read Link', 'We could not get the details from that page. Please type them in.');
         return;
       }
       before = formRef.current;
-      filled = mergeMissing(before, { name: data.title, price: data.price, description: data.description });
+      filled = mergeMissing(before, {
+        name: data.title, price: data.price, description: data.description, images: data.images,
+      });
       setForm(filled);
     } finally {
       setAutoFilling(false);
@@ -475,7 +505,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   };
 
   /**
-   * Opens the system photo picker so the user can attach a picture.
+   * Opens the system photo picker so the user can add a picture (up to
+   * MAX_ITEM_PHOTOS).
    *
    * No permission is requested first: the picker (Android's Photo Picker,
    * iOS's PHPicker) hands back only the photo the user chooses, so it needs
@@ -486,6 +517,10 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
    * The photo stays on the device until the form is saved (see `handleSave`).
    */
   const handlePickImage = async () => {
+    if (form.imageUris.length >= MAX_ITEM_PHOTOS) {
+      Alert.alert('Photo Limit', `An item can have up to ${MAX_ITEM_PHOTOS} photos. Remove one to add another.`);
+      return;
+    }
     let result: ImagePicker.ImagePickerResult;
     try {
       result = await ImagePicker.launchImageLibraryAsync({
@@ -500,35 +535,73 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
     }
 
     if (!result.canceled) {
-      setField('imageUri', result.assets[0].uri);
+      const uri = result.assets[0].uri;
+      const next = [...formRef.current.imageUris, uri].slice(0, MAX_ITEM_PHOTOS);
+      setField('imageUris', next);
+      setPhotoFocus(next.length - 1);
     }
   };
 
+  /** Removes the photo at `index`. */
+  const removePhoto = (index: number) => {
+    setField('imageUris', form.imageUris.filter((_, i) => i !== index));
+  };
+
+  /** Moves the photo at `index` to the front, making it the cover. */
+  const makeCover = (index: number) => {
+    const uris = form.imageUris;
+    setField('imageUris', [uris[index], ...uris.filter((_, i) => i !== index)]);
+    setPhotoFocus(0);
+  };
+
   /**
-   * Uploads a newly picked photo. Returns its public URL, the unchanged URL of
-   * an existing photo, or `null` for none; returns `undefined` (after telling
-   * the user) if the upload failed, so the save stops.
+   * Uploads every photo not yet stored (picked on this device, or from the
+   * store's page), in order, through moderation. Returns the stored photos'
+   * URLs, or `undefined` (after telling the user) if one failed, so the save
+   * stops. Photos uploaded before a failure stay uploaded, and a flagged
+   * photo is taken out of the form, so saving again picks up where it was.
    */
-  const uploadPhotoIfNeeded = async (uri: string | null): Promise<string | null | undefined> => {
-    if (!isLocalImage(uri)) return uri;
-    setUploadingImage(true);
-    try {
-      return await ImageUploadService.uploadItemImage(uri, route.name);
-    } catch (uploadError) {
-      const isUploadError = uploadError instanceof ImageUploadError;
-      Alert.alert(
-        isUploadError && uploadError.reason === 'nsfw' ? 'Photo Not Allowed' : 'Photo Upload Failed',
-        isUploadError ? uploadError.message : 'Failed to upload the photo. Please try again.'
-      );
-      return undefined;
-    } finally {
-      setUploadingImage(false);
+  const uploadPhotosIfNeeded = async (uris: string[]): Promise<string[] | undefined> => {
+    const pending = uris.filter((uri) => !isStoredItemImage(uri)).length;
+    if (pending === 0) return uris;
+
+    const stored: string[] = [];
+    let current = 0;
+    for (let i = 0; i < uris.length; i++) {
+      const uri = uris[i];
+      if (isStoredItemImage(uri)) {
+        stored.push(uri);
+        continue;
+      }
+      current += 1;
+      setUploadProgress(pending > 1 ? `Uploading photo ${current} of ${pending}...` : 'Uploading photo...');
+      try {
+        stored.push(isLinkImage(uri)
+          ? await ImageUploadService.uploadItemImageFromUrl(uri, `${route.name}:link`)
+          : await ImageUploadService.uploadItemImage(uri, route.name));
+      } catch (uploadError) {
+        const flagged = uploadError instanceof ImageUploadError && uploadError.reason === 'nsfw';
+        setField('imageUris', [...stored, ...(flagged ? [] : [uri]), ...uris.slice(i + 1)]);
+        setUploadProgress(null);
+        Alert.alert(
+          flagged ? 'Photo Not Allowed' : 'Photo Upload Failed',
+          flagged
+            ? `${(uploadError as Error).message} It has been removed from this item.`
+            : uploadError instanceof ImageUploadError
+              ? uploadError.message
+              : 'Failed to upload the photo. Please try again.',
+        );
+        return undefined;
+      }
     }
+    setUploadProgress(null);
+    setField('imageUris', stored);
+    return stored;
   };
 
   /**
-   * Validates the form, uploads a new photo if one was picked, then adds the
-   * item or saves the changed fields, and goes back.
+   * Validates the form, uploads any new photos, then adds the item or saves
+   * the changed fields, and goes back.
    */
   const handleSave = async () => {
     if (!listId || !user) return;
@@ -555,8 +628,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
 
     setSubmitting(true);
     try {
-      const imageUri = await uploadPhotoIfNeeded(form.imageUri);
-      if (imageUri === undefined) return;
+      const imageUris = await uploadPhotosIfNeeded(form.imageUris);
+      if (imageUris === undefined) return;
 
       const values: Partial<GiftItem> = {
         name,
@@ -564,7 +637,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         description: form.description.trim(),
         url: url.value,
         substitutions: form.substitutions,
-        imageUri,
+        imageUris,
       };
 
       if (itemId) {
@@ -574,7 +647,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
       } else {
         await ListService.addItem(listId, user.uid, values);
         posthog?.capture('item_created', {
-          has_image: Boolean(imageUri),
+          has_image: imageUris.length > 0,
+          photo_count: imageUris.length,
           has_product_url: Boolean(url.value),
           has_price: price.value !== null,
           allows_substitutions: form.substitutions,
@@ -624,26 +698,71 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
       extraScrollHeight={120}
       contentContainerStyle={styles.scrollContent}>
 
-      <TouchableOpacity
-        style={styles.imageBtn}
-        onPress={handlePickImage}
-        accessibilityRole="button"
-        accessibilityLabel={form.imageUri ? 'Change photo' : 'Add photo'}
-      >
-        {form.imageUri ? (
-          <Image source={{ uri: form.imageUri }} style={styles.image} />
-        ) : (
-          <>
-            <FontAwesome5 name="camera" size={32} color={colors.textDim} style={{ marginBottom: 8 }} />
-            <Text style={styles.imageBtnText}>Add Photo</Text>
-          </>
-        )}
-      </TouchableOpacity>
-      {form.imageUri && (
-        <TouchableOpacity style={styles.removePhotoBtn} onPress={() => setField('imageUri', null)}>
-          <FontAwesome5 name="trash-alt" size={12} color={colors.danger} style={{ marginRight: 6 }} />
-          <Text style={[styles.removePhotoText, { color: colors.danger }]}>Remove photo</Text>
+      {form.imageUris.length === 0 ? (
+        <TouchableOpacity
+          style={styles.imageBtn}
+          onPress={handlePickImage}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel="Add photo"
+        >
+          <FontAwesome5 name="camera" size={32} color={colors.textDim} style={{ marginBottom: 8 }} />
+          <Text style={styles.imageBtnText}>Add Photo</Text>
         </TouchableOpacity>
+      ) : (
+        <>
+          <PhotoCarousel
+            uris={form.imageUris}
+            height={200}
+            focusIndex={photoFocus}
+            style={styles.photoCarousel}
+            accessibilityLabel="Item photo"
+            renderOverlay={(index) => (
+              <View style={styles.photoActions} pointerEvents="box-none">
+                {index === 0 ? (
+                  <View style={styles.photoChip}>
+                    <Text style={styles.photoChipText}>Cover</Text>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.photoChip}
+                    onPress={() => makeCover(index)}
+                    disabled={busy}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.photoChipText}>Make cover</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  style={styles.photoChip}
+                  onPress={() => removePhoto(index)}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove photo"
+                >
+                  <FontAwesome5 name="trash-alt" size={12} color={colors.onPrimary} />
+                  <Text style={[styles.photoChipText, { marginLeft: 6 }]}>Remove</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          />
+          <View style={styles.photoFooter}>
+            <Text style={[styles.photoCount, { color: colors.textDim }]}>
+              {form.imageUris.length} of {MAX_ITEM_PHOTOS} photos
+            </Text>
+            {form.imageUris.length < MAX_ITEM_PHOTOS && (
+              <TouchableOpacity
+                style={styles.addPhotoBtn}
+                onPress={handlePickImage}
+                disabled={busy}
+                accessibilityRole="button"
+              >
+                <FontAwesome5 name="plus" size={12} color={colors.primary} style={{ marginRight: 6 }} />
+                <Text style={[styles.addPhotoText, { color: colors.primary }]}>Add photo</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </>
       )}
 
       <Text style={styles.label}>Link (Optional)</Text>
@@ -795,7 +914,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         {submitting ? (
           <View style={styles.btnLoadingRow}>
             <ActivityIndicator color={colors.onPrimary} />
-            {uploadingImage && <Text style={styles.btnLoadingText}>Uploading photo...</Text>}
+            {uploadProgress && <Text style={styles.btnLoadingText}>{uploadProgress}</Text>}
           </View>
         ) : (
           <Text style={styles.btnText}>{isEditing ? 'Save Changes' : 'Save Item'}</Text>
@@ -922,7 +1041,6 @@ export function changedFields(values: Partial<GiftItem>, initial: FormValues): P
     description: initial.description.trim(),
     url: initial.url.trim() || null,
     substitutions: initial.substitutions,
-    imageUri: initial.imageUri,
   };
   const changed: Partial<GiftItem> = {};
   (Object.keys(before) as (keyof typeof before)[]).forEach((key) => {
@@ -930,6 +1048,9 @@ export function changedFields(values: Partial<GiftItem>, initial: FormValues): P
       (changed as Record<string, unknown>)[key] = values[key];
     }
   });
+  if (values.imageUris !== undefined && !samePhotos(values.imageUris, initial.imageUris)) {
+    changed.imageUris = values.imageUris;
+  }
   return changed;
 }
 
@@ -992,9 +1113,21 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.card,
   },
   imageBtnText: { fontSize: 16, fontWeight: '600', color: colors.textDim },
-  image: { width: '100%', height: '100%' },
-  removePhotoBtn: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', marginBottom: 12 },
-  removePhotoText: { fontSize: 13, fontWeight: '600' },
+  photoCarousel: { borderRadius: 8, overflow: 'hidden', marginBottom: 4 },
+  photoActions: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', padding: 8,
+  },
+  photoChip: {
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6,
+    borderRadius: 14, backgroundColor: colors.mediaControl,
+  },
+  photoChipText: { color: colors.onPrimary, fontSize: 12, fontWeight: '700' },
+  photoFooter: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12,
+  },
+  photoCount: { fontSize: 13 },
+  addPhotoBtn: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
+  addPhotoText: { fontSize: 13, fontWeight: '600' },
   scrollContent: { padding: 20, paddingBottom: 40 },
   autoFillBtn: {
     flexDirection: 'row',

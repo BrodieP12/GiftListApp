@@ -157,7 +157,15 @@ export const GiftItemRow = ({
         >
           {/* Image Section */}
           {item.imageUri ? (
-            <Image source={{ uri: item.imageUri }} style={styles.image} />
+            <View>
+              <Image source={{ uri: item.imageUri }} style={styles.image} />
+              {(item.imageUris?.length ?? 0) > 1 && (
+                <View style={styles.photoCount} accessibilityLabel={`${item.imageUris!.length} photos`}>
+                  <FontAwesome5 name="images" size={9} color={colors.onPrimary} />
+                  <Text style={styles.photoCountText}>{item.imageUris!.length}</Text>
+                </View>
+              )}
+            </View>
           ) : (
             <View style={[styles.placeholderImage, { backgroundColor: colors.background }]}>
               <FontAwesome5 name="image" size={24} color={colors.textDim} />
@@ -260,6 +268,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: 8,
     backgroundColor: colors.surfaceMuted,
   },
+  photoCount: {
+    position: 'absolute', right: 4, bottom: 4, flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: 5, paddingVertical: 2, borderRadius: 8, backgroundColor: colors.mediaControl,
+  },
+  photoCountText: { color: colors.onPrimary, fontSize: 10, fontWeight: '700', marginLeft: 3 },
   placeholderImage: {
     width: 70,
     height: 70,

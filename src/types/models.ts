@@ -96,8 +96,10 @@ export interface GiftList {
  *   scoped to a list, never globally.
  * - `substitutions` tells gift-givers whether the list owner is OK
  *   receiving a similar-but-not-identical item (e.g. different color/size).
- * - `price`/`imageUri`/`url` are optional enrichment fields, some of which
+ * - `price`/`imageUris`/`url` are optional enrichment fields, some of which
  *   may be auto-populated from a retailer link via RetailerService.
+ * - `imageUris` are the item's photos in order (at most 6, migration 017);
+ *   `imageUri` is the first one, the cover.
  */
 export interface GiftItem {
   id: string;
@@ -106,6 +108,7 @@ export interface GiftItem {
   description?: string;
   price?: number | null;
   imageUri?: string | null;
+  imageUris?: string[];
   url?: string | null;
   substitutions: boolean;
   createdAt: string | null;

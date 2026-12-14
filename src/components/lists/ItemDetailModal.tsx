@@ -1,8 +1,8 @@
 /**
  * ItemDetailModal.tsx
  *
- * Bottom-sheet modal showing full detail for a single gift item (large
- * image, name, price, description, substitutions badge, external link, and
+ * Bottom-sheet modal showing full detail for a single gift item (swipeable
+ * photos, name, price, description, substitutions badge, external link, and
  * a claim/unclaim button) — an expanded view compared to the compact
  * {@link GiftItemRow} used in list rows. Presence of `item` (non-null)
  * controls the modal's visibility, so the parent screen conditionally
@@ -15,9 +15,10 @@
  */
 import React, { useEffect, useState } from 'react';
 import {
-  Modal, View, Text, Image, ScrollView, TouchableOpacity,
-  StyleSheet, Pressable,
+  Modal, View, Text, ScrollView, TouchableOpacity,
+  StyleSheet, Pressable, useWindowDimensions,
 } from 'react-native';
+import { PhotoCarousel } from '../common/PhotoCarousel';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { GiftItemUI, ItemClaim } from '../../types/models';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
@@ -39,10 +40,13 @@ interface Props {
 export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggleClaim, onEdit }: Props) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
-  const [imageExpanded, setImageExpanded] = useState(false);
+  // The photo shown full screen, or null when none is.
+  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
+  const imageExpanded = expandedIndex !== null;
+  const { height: windowHeight } = useWindowDimensions();
 
   useEffect(() => {
-    setImageExpanded(false);
+    setExpandedIndex(null);
   }, [item?.id]);
 
   // No item selected -> render nothing (hooks must stay above this line).
@@ -53,6 +57,7 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
   const isClaimedByMe = claim?.claimedBy === currentUserId;
   const changedSinceMyClaim = isClaimedByMe && isChangedSinceClaimed(item, claim);
   const displayPrice = item.price && item.price > 0 ? `$${item.price.toFixed(2)}` : 'Price not set';
+  const photos = item.imageUris?.length ? item.imageUris : item.imageUri ? [item.imageUri] : [];
 
 
   return (
@@ -60,7 +65,7 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
       visible={!!item}
       transparent
       animationType="slide"
-      onRequestClose={() => (imageExpanded ? setImageExpanded(false) : onClose())}
+      onRequestClose={() => (imageExpanded ? setExpandedIndex(null) : onClose())}
     >
       <Pressable style={styles.backdrop} onPress={onClose} />
       <View style={[styles.sheet, { backgroundColor: colors.card }]}>
@@ -69,14 +74,14 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
         </TouchableOpacity>
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          {item.imageUri ? (
-            <TouchableOpacity
+          {photos.length > 0 ? (
+            <PhotoCarousel
+              uris={photos}
+              height={220}
               style={styles.imageWrapper}
-              activeOpacity={0.9}
-              onPress={() => setImageExpanded(true)}
-            >
-              <Image source={{ uri: item.imageUri }} style={styles.image} resizeMode="cover" />
-            </TouchableOpacity>
+              onPressPhoto={setExpandedIndex}
+              accessibilityLabel={`${item.name}, photo`}
+            />
           ) : (
             <View style={[styles.imagePlaceholder, { backgroundColor: colors.background }]}>
               <FontAwesome5 name="gift" size={48} color={colors.textDim} />
@@ -143,24 +148,27 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
         </ScrollView>
       </View>
 
-      {imageExpanded && !!item.imageUri && (
-        <Pressable
-          style={styles.fullscreenOverlay}
-          onPress={() => setImageExpanded(false)}
-        >
+      {imageExpanded && photos.length > 0 && (
+        <View style={styles.fullscreenOverlay}>
           <TouchableOpacity
             style={styles.fullscreenClose}
-            onPress={() => setImageExpanded(false)}
+            onPress={() => setExpandedIndex(null)}
             hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Close photo"
           >
             <FontAwesome5 name="times" size={20} color={colors.onPrimary} />
           </TouchableOpacity>
-          <Image
-            source={{ uri: item.imageUri }}
-            style={styles.fullscreenImage}
+          <PhotoCarousel
+            uris={photos}
+            height={windowHeight * 0.8}
             resizeMode="contain"
+            initialIndex={expandedIndex ?? 0}
+            activeDotColor={colors.onPrimary}
+            style={styles.fullscreenCarousel}
+            accessibilityLabel={`${item.name}, photo`}
           />
-        </Pressable>
+        </View>
       )}
     </Modal>
   );
@@ -194,11 +202,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   imageWrapper: {
     width: '100%',
     marginBottom: 16,
-  },
-  image: {
-    width: '100%',
-    height: 220,
-    borderRadius: 12,
   },
   imagePlaceholder: {
     width: '100%',
@@ -297,8 +300,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  fullscreenImage: {
-    width: '94%',
-    height: '82%',
+  fullscreenCarousel: {
+    width: '100%',
   },
 });

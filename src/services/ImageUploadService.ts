@@ -1,4 +1,5 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { File, Paths } from 'expo-file-system';
 import { supabase } from '../api/supabase';
 import { CrashLogger } from './LoggingService';
 
@@ -98,6 +99,14 @@ async function invokeImageFunction<T>(name: string, body: Record<string, unknown
   throw new ImageUploadError(message, 'unknown');
 }
 
+/**
+ * Whether `uri` is a photo already stored in the item-images bucket (so it
+ * passed moderation), as opposed to one on this device or on a store's site.
+ */
+export function isStoredItemImage(uri: string): boolean {
+  return /^https?:\/\/[^/]+\/storage\/v1\/object\/public\/item-images\//i.test(uri);
+}
+
 /** Compresses and uploads photos through the moderating Edge Functions. */
 export const ImageUploadService = {
   /**
@@ -126,6 +135,37 @@ export const ImageUploadService = {
       throw new ImageUploadError('Upload succeeded but no image URL was returned.', 'unknown');
     }
     return data.url;
+  },
+
+  /**
+   * Stores a photo found on a store's page (from a pasted link) as an item
+   * photo: downloads it to the cache, then uploads it like a picked photo,
+   * so it is compressed, moderated and stored in item-images.
+   *
+   * @param url - The photo's web address.
+   * @param source - The page it was added on; logged with the attempt.
+   * @returns The stored photo's public URL.
+   * @throws {ImageUploadError} As for {@link ImageUploadService.uploadItemImage};
+   *   `reason: 'unknown'` if it couldn't be downloaded.
+   */
+  async uploadItemImageFromUrl(url: string, source: string): Promise<string> {
+    const destination = new File(Paths.cache, `link-photo-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    let downloaded: Awaited<ReturnType<typeof File.downloadFileAsync>>;
+    try {
+      downloaded = await File.downloadFileAsync(url, destination);
+    } catch (error) {
+      CrashLogger.error(error, 'ImageUploadService.uploadItemImageFromUrl.download');
+      throw new ImageUploadError("Couldn't download a photo from the link. Remove it or try again.", 'unknown');
+    }
+    try {
+      return await ImageUploadService.uploadItemImage(downloaded.uri, source);
+    } finally {
+      try {
+        downloaded.delete();
+      } catch {
+        // Only a cache file; the OS clears the cache anyway.
+      }
+    }
   },
 
   /**
