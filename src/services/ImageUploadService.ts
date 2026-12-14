@@ -14,7 +14,8 @@ import { CrashLogger } from './LoggingService';
  * it always compresses the image client-side (to keep upload size/cost
  * down, see the Supabase Storage cost discussion this was built from) and
  * then hands the bytes to the `moderation` Edge Function,
- * which runs the actual moderation check and is the only thing with
+ * which runs the actual moderation check (and logs every attempt, with the
+ * page it came from, in `image_uploads`) and is the only thing with
  * permission to write to the `item-images` bucket. See
  * supabase/functions/moderation/index.ts and
  * supabase/migrations/003_item_images_storage.sql for the server side of
@@ -46,13 +47,15 @@ export const ImageUploadService = {
    *
    * @param localUri - A local file URI as returned by `expo-image-picker`
    *   (e.g. `file://...`).
+   * @param source - The page the photo was picked on (its route name, e.g.
+   *   `AddItem`), logged with the upload attempt in `image_uploads`.
    * @throws {ImageUploadError} with `reason: 'nsfw'` if the image is
    *   flagged by content moderation, `reason: 'unavailable'` if the
    *   moderation service couldn't be reached (fails closed — the image is
    *   never uploaded unmoderated), or `reason: 'unknown'` for any other
    *   failure (network error, storage failure, etc).
    */
-  async uploadItemImage(localUri: string): Promise<string> {
+  async uploadItemImage(localUri: string, source: string): Promise<string> {
     let base64: string | undefined;
     try {
       const context = ImageManipulator.manipulate(localUri).resize({ width: MAX_DIMENSION });
@@ -74,7 +77,7 @@ export const ImageUploadService = {
 
     const { data, error } = await supabase.functions.invoke<{ url: string }>(
       'moderation',
-      { body: { imageBase64: base64, contentType: 'image/jpeg' } },
+      { body: { imageBase64: base64, contentType: 'image/jpeg', source } },
     );
 
     if (error) {

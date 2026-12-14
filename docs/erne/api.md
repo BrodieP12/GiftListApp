@@ -24,7 +24,7 @@ createClient(EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, {
 |---|---|---|---|---|
 | `extract-product` | `RetailerService.fetchItemMetadata` (`RetailerService.ts:125`) | `{ url }` | handler checks `getUser(req)` | `supabase/functions/extract-product/index.ts` |
 | `find-product-listing` | `RetailerService.findProductListing` (`RetailerService.ts:87`) | `{ productName, imageUrl?, imageBase64?, contentType?, preferredRetailers? }` | handler checks `getUser(req)` | `supabase/functions/find-product-listing/index.ts` |
-| `moderation` | `ImageUploadService.uploadItemImage` (`ImageUploadService.ts:74`) | `{ imageBase64, contentType: 'image/jpeg' }`, returns `{ url }` | `verify_jwt = false` in `config.toml`, but the handler calls `getUser(req)` and returns 401 itself | `supabase/functions/moderation/index.ts` |
+| `moderation` | `ImageUploadService.uploadItemImage` (`ImageUploadService.ts:74`) | `{ imageBase64, contentType: 'image/jpeg', source }` (`source` = the screen's route name), returns `{ url }` | `verify_jwt = false` in `config.toml`, but the handler calls `getUser(req)` and returns 401 itself | `supabase/functions/moderation/index.ts` |
 | `sync-feedback-to-sheets` | not called by the client | — | — | `supabase/functions/sync-feedback-to-sheets/index.ts` |
 
 The secrets these functions use are `GEMINI_API_KEY`, `TAVILY_API_KEY`, `SIGHTENGINE_API_USER` and
@@ -73,6 +73,12 @@ registers its token. Rollback: `supabase/rollbacks/011_rollback.sql`. SQL tests:
 
 Bucket `item-images`. Clients upload only through the `moderation` Edge Function, which writes with the admin
 client after the image passes moderation (`supabase/migrations/003_item_images_storage.sql`).
+
+Every upload attempt goes through `moderateImage` in `supabase/functions/_shared/imageModeration.ts` first
+(rules in `_shared/moderationRules.ts`). It logs the attempt in `image_uploads` (user, SHA-256, size, source
+page, Sightengine's full answer, a plain summary, `passed_moderation`, `upload_succeeded`) and saves a copy of
+each flagged image in the private `moderation-flagged` bucket (`supabase/migrations/015_image_upload_moderation_log.sql`).
+Neither is readable by clients; review them in the Supabase dashboard.
 
 ## Auth patterns
 
