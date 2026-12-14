@@ -4,6 +4,12 @@ import { json, preflight } from '../_shared/cors.ts';
 import { BROWSER_HEADERS, parsePriceFromText } from '../_shared/product.ts';
 import { fetchPublicUrl, isPublicHttpUrl } from '../_shared/net.ts';
 import { captureGeminiGeneration } from '../_shared/aiObservability.ts';
+import {
+  parseShopifyProductUrl,
+  pickOffer,
+  readShopifyProduct,
+  type ShopifyProductDetails,
+} from '../_shared/shopify.ts';
 
 /** Finds the first schema.org Product object in parsed JSON-LD. */
 function findProductNode(node: unknown): Record<string, unknown> | null {
@@ -43,6 +49,29 @@ function parseNameFromUrl(url: string): string {
       .trim();
   } catch {
     return '';
+  }
+}
+
+/**
+ * Reads a Shopify product link through the store's `/products/<handle>.js`
+ * JSON, which names every variant and its price. Null for links that aren't
+ * Shopify product links, or when the store doesn't answer with a product.
+ */
+async function fetchShopifyProduct(url: string): Promise<ShopifyProductDetails | null> {
+  const link = parseShopifyProductUrl(url);
+  if (!link) return null;
+  try {
+    const res = await fetchPublicUrl(link.jsonUrl, {
+      headers: { ...BROWSER_HEADERS, Accept: 'application/json' },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) {
+      await res.body?.cancel();
+      return null;
+    }
+    return readShopifyProduct(await res.json(), link.variantId);
+  } catch {
+    return null;
   }
 }
 
@@ -127,6 +156,11 @@ Deno.serve(async (req) => {
     let currency = 'USD';
     let pageText = '';
     const jsonLdBlocks: unknown[] = [];
+    const variantId = parseShopifyProductUrl(url)?.variantId ?? null;
+
+    // 0. Shopify stores: ask for the product's JSON alongside the page. It has
+    //    the price of the exact colour/size in the link.
+    const shopifyPromise = fetchShopifyProduct(url);
 
     // 1. Try direct fetch first (fastest, $0)
     try {
@@ -166,8 +200,7 @@ Deno.serve(async (req) => {
               }
             }
             if (price === null && product.offers) {
-              const offer = Array.isArray(product.offers) ? product.offers[0] : product.offers;
-              const offerObj = offer as Record<string, unknown>;
+              const offerObj = pickOffer(product.offers, variantId);
               const rawPrice = offerObj?.price ?? offerObj?.lowPrice;
               if (rawPrice !== undefined && rawPrice !== null) {
                 const num = Number.parseFloat(String(rawPrice).replace(/[^0-9.]/g, ''));
@@ -207,9 +240,21 @@ Deno.serve(async (req) => {
       // Direct fetch timed out or failed; continue to fallbacks
     }
 
+    // The store's own product JSON beats the page for the name (it can name
+    // the variant) and the price (the page usually shows the first variant's).
+    const shopify = await shopifyPromise;
+    if (shopify) {
+      name = shopify.name;
+      if (shopify.price !== null) price = shopify.price;
+      description = shopify.description || description;
+      image = shopify.image || image;
+      brand = brand || shopify.brand;
+    }
+    const haveShopifyBasics = Boolean(shopify && shopify.price !== null);
+
     // 2. If direct fetch was blocked (403/503) or missed the price, pull from Tavily Search snippets
     const tavilyKey = Deno.env.get('TAVILY_API_KEY') ?? '';
-    if (!pageText || price === null) {
+    if (!haveShopifyBasics && (!pageText || price === null)) {
       const slugName = name || parseNameFromUrl(url);
       const searchFallback = await fetchViaTavilySearch(url, slugName, tavilyKey);
       if (searchFallback.text) {
@@ -222,7 +267,10 @@ Deno.serve(async (req) => {
 
     // 3. Gemini Flash Free Tier fallback if name, price, or brand is still missing
     const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
-    if (geminiKey && (!name || price === null || !brand) && (pageText || jsonLdBlocks.length > 0)) {
+    if (
+      geminiKey && !haveShopifyBasics &&
+      (!name || price === null || !brand) && (pageText || jsonLdBlocks.length > 0)
+    ) {
       try {
         const geminiPrompt = `Extract product details as JSON with keys: name (string), description (string), price (number or null), image (string), brand (string).
 URL: ${url}

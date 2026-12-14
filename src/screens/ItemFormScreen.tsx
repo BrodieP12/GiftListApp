@@ -402,7 +402,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
     );
   }
 
-  const busy = submitting || autoFilling;
+  // One lookup or save at a time, so a late answer can't land after a save.
+  const busy = submitting || autoFilling || findingOnline;
   const showFindOnline = Boolean(
     form.name.trim() && (!form.url.trim() || !form.price.trim() || !form.description.trim())
   );
@@ -451,11 +452,30 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
           value={form.url}
           onChangeText={(text) => setField('url', text)}
         />
-        {autoFilling && <ActivityIndicator style={styles.loadingIcon} color={colors.primary} />}
       </View>
-      <TouchableOpacity onPress={handleAutoFillFromLink} disabled={busy}>
-        <Text style={styles.helperText}>Paste a link and tap here to fill in missing details.</Text>
-      </TouchableOpacity>
+      {form.url.trim() ? (
+        <TouchableOpacity
+          style={[styles.autoFillBtn, styles.linkFillBtn, { borderColor: colors.primary, backgroundColor: colors.card }]}
+          onPress={handleAutoFillFromLink}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel="Fill in details from link"
+          accessibilityState={{ busy: autoFilling, disabled: busy }}
+        >
+          {autoFilling ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : (
+            <FontAwesome5 name="magic" size={14} color={colors.primary} />
+          )}
+          <Text style={[styles.autoFillText, { color: colors.primary }]}>
+            {autoFilling ? 'Reading link...' : 'Fill In Details From Link'}
+          </Text>
+        </TouchableOpacity>
+      ) : (
+        <Text style={[styles.helperText, { color: colors.textDim }]}>
+          Paste a store link to fill in the details for you.
+        </Text>
+      )}
 
       <Text style={styles.label}>Item Name</Text>
       <TextInput
@@ -470,7 +490,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         <TouchableOpacity
           style={[styles.autoFillBtn, { borderColor: colors.primary, backgroundColor: colors.card }]}
           onPress={handleFindOnline}
-          disabled={findingOnline}
+          disabled={busy}
         >
           {findingOnline ? (
             <ActivityIndicator size="small" color={colors.primary} />
@@ -574,7 +594,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.card,
     marginBottom: 20,
   },
-  loadingIcon: { position: 'absolute', right: 12 },
   urlInputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -636,4 +655,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: 20,
   },
   autoFillText: { fontSize: 13, fontWeight: '600' },
+  linkFillBtn: { marginTop: 0 },
 });

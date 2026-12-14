@@ -29,6 +29,16 @@ export function noteKey(note: ReleaseNote): string {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: '1.0.20',
+    update: 1,
+    date: '2026-12-14',
+    title: 'Better links',
+    highlights: [
+      'Paste a store link, then tap “Fill In Details From Link”. A spinner shows while we read the page, and only the fields you left empty are filled in.',
+      'Links that pick a colour or size (like “?variant=” links on many online stores) now fill in that exact option and its price.',
+    ],
+  },
+  {
+    version: '1.0.20',
     date: '2026-12-13',
     title: 'Notifications are here',
     highlights: [

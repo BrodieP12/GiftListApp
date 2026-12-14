@@ -1,8 +1,9 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, ActivityIndicator } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { ItemFormScreen, changedFields } from './ItemFormScreen';
 import { ListService } from '../services/ListService';
+import { RetailerService } from '../services/RetailerService';
 
 jest.mock('../services/ListService', () => ({
   ListService: {
@@ -13,7 +14,7 @@ jest.mock('../services/ListService', () => ({
   },
 }));
 jest.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { uid: 'owner-1' } }) }));
-jest.mock('../services/RetailerService', () => ({ RetailerService: {} }));
+jest.mock('../services/RetailerService', () => ({ RetailerService: { fetchItemMetadata: jest.fn() } }));
 jest.mock('../services/ImageUploadService', () => ({
   ImageUploadService: { uploadItemImage: jest.fn() },
   ImageUploadError: class extends Error {},
@@ -30,6 +31,7 @@ jest.mock('react-native-keyboard-aware-scroll-view', () => {
 const mockGetItem = ListService.getItem as jest.Mock;
 const mockUpdateItem = ListService.updateItem as jest.Mock;
 const mockAddItem = ListService.addItem as jest.Mock;
+const mockFetchMetadata = RetailerService.fetchItemMetadata as jest.Mock;
 
 const existingItem = {
   id: 'item-1', listId: 'list-1', name: 'Bike', description: 'Red', price: 120,
@@ -128,6 +130,51 @@ describe('adding an item', () => {
       name: 'Kite', price: null, description: '', url: null, substitutions: true, imageUri: null,
     });
     expect(navigation.goBack).toHaveBeenCalled();
+  });
+});
+
+describe('filling in details from a link', () => {
+  const LINK_BUTTON = 'Fill In Details From Link';
+  const hasText = (tree: renderer.ReactTestRenderer, text: string) =>
+    tree.root.findAll(n => n.props.children === text).length > 0;
+
+  it('shows the button only once a link is typed, with a spinner while it reads the page', async () => {
+    let resolveMetadata!: (data: object) => void;
+    mockFetchMetadata.mockReturnValue(new Promise(r => { resolveMetadata = r; }));
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    expect(hasText(tree, LINK_BUTTON)).toBe(false);
+
+    act(() => input(tree, 'https://...').props.onChangeText('comfrt.com/products/blanket?variant=2'));
+    let button = tree.root.find(n => n.props.children === LINK_BUTTON);
+    while (!button.props.onPress) button = button.parent!;
+    let pressing!: Promise<void>;
+    act(() => { pressing = button.props.onPress(); });
+
+    expect(mockFetchMetadata).toHaveBeenCalledWith('https://comfrt.com/products/blanket?variant=2');
+    expect(hasText(tree, 'Reading link...')).toBe(true);
+    expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(1);
+
+    await act(async () => {
+      resolveMetadata({ title: 'Blanket (Color: Lavender)', price: 159, description: 'Soft' });
+      await pressing;
+    });
+    expect(hasText(tree, LINK_BUTTON)).toBe(true);
+    expect(input(tree, 'e.g. Lego Star Wars Set').props.value).toBe('Blanket (Color: Lavender)');
+    expect(input(tree, '0.00').props.value).toBe('159.00');
+  });
+
+  it('keeps what the user already typed and says so when the page could not be read', async () => {
+    mockFetchMetadata.mockResolvedValueOnce({ title: 'From page', price: 10, description: 'Page text' });
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    act(() => input(tree, 'e.g. Lego Star Wars Set').props.onChangeText('My name'));
+    act(() => input(tree, 'https://...').props.onChangeText('https://shop.example/p'));
+    await press(tree, LINK_BUTTON);
+    expect(input(tree, 'e.g. Lego Star Wars Set').props.value).toBe('My name');
+    expect(input(tree, '0.00').props.value).toBe('10.00');
+
+    mockFetchMetadata.mockResolvedValueOnce({});
+    await press(tree, LINK_BUTTON);
+    expect(Alert.alert).toHaveBeenCalledWith('Could Not Read Link', expect.any(String));
   });
 });
 

@@ -57,7 +57,8 @@
   "jest": {
     "preset": "jest-expo",
     "roots": [
-      "<rootDir>/src"
+      "<rootDir>/src",
+      "<rootDir>/supabase/functions"
     ],
     "setupFilesAfterEnv": [
       "<rootDir>/jest.setup.js"
