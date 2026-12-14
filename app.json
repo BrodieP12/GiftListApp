@@ -3,7 +3,7 @@
     "name": "GiftListApp",
     "slug": "giftlistapp",
     "scheme": "giftlistapp",
-    "version": "1.0.19",
+    "version": "1.0.20",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -20,7 +20,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "versionCode": 20,
+      "versionCode": 21,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",

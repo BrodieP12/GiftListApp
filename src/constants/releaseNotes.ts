@@ -28,6 +28,19 @@ export function noteKey(note: ReleaseNote): string {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '1.0.20',
+    date: '2026-12-13',
+    title: 'Notifications are here',
+    highlights: [
+      'GiftList can now notify you even when it’s closed: friend requests, messages, new items and people joining your lists. Choose which ones in Settings › Notifications.',
+      'Mute a chat or a list with the bell at the top of its screen, or pick people and lists in Settings › Notifications.',
+      'Edit an item after adding it: tap it on your list, then Edit Item. If you claimed something and it changes later, you’ll see “Changed since you claimed”.',
+      'Leave a list someone shared with you, or remove people from your own lists. Archived lists have their own page in Settings.',
+      'You can delete your account from Settings › Account.',
+      'The GiftList icon is back on your home screen.',
+    ],
+  },
+  {
     version: '1.0.19',
     date: '2026-12-13',
     title: 'Edit your items',
