@@ -72,6 +72,15 @@ export const DEFAULT_EVENT_CONFIGS: Record<NotificationEventType, NotificationEv
     bodyTemplate: '"{{itemName}}" on {{listTitle}} is available again.',
     includeActions: true,
   },
+  // Only sent as a push, by the server (migration 020): when a Play release
+  // goes live or an over-the-air update is published with "Notify users".
+  app_update: {
+    enabled: true,
+    kind: 'standard',
+    titleTemplate: 'GiftList update ready',
+    bodyTemplate: 'Tap to get the latest version.',
+    includeActions: false,
+  },
 };
 
 /** A fresh copy of the default notification preferences. */
@@ -213,5 +222,15 @@ export const NOTIFICATION_EVENT_META: NotificationEventMeta[] = [
       { key: 'listTitle', label: 'List Title', sample: 'Holiday List' },
       { key: 'itemName', label: 'Item Name', sample: 'Noise-Canceling Headphones' },
     ],
+  },
+  {
+    type: 'app_update',
+    label: 'App Updates',
+    description: 'When a new version of GiftList is ready.',
+    icon: 'rocket',
+    categoryId: 'list_activity',
+    supportsActions: false,
+    actionSummary: 'Tap to update',
+    variables: [],
   },
 ];

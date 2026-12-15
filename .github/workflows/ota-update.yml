@@ -8,6 +8,10 @@
 #
 # Order: checks -> database (new migrations + functions) -> publish. The
 # database goes first so the new JS never meets an old database.
+#
+# Tick "Notify users" to also send an "update ready" push to phones on this
+# version once the update is live (migration 020). Tapping it installs the
+# update straight away. Leave it off for small fixes.
 
 name: Publish OTA update
 
@@ -17,6 +21,15 @@ on:
       message:
         description: 'What changed (shown on expo.dev)'
         required: true
+        type: string
+      notify:
+        description: 'Notify users: push "update ready" to phones on this version'
+        required: false
+        type: boolean
+        default: false
+      notify_text:
+        description: 'Push text (if notifying). Blank: "Tap to get the latest version."'
+        required: false
         type: string
 
 permissions:
@@ -81,3 +94,33 @@ jobs:
         run: |
           eas update --channel production --platform android --environment production \
             --non-interactive --message "$UPDATE_MESSAGE"
+
+      # After the publish, so a tap always finds the update. Runs
+      # send_app_update_push through Supabase's Management API (the direct
+      # database host isn't reachable from GitHub's runners).
+      - name: Notify phones on this version
+        if: inputs.notify
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          NOTIFY_TEXT: ${{ inputs.notify_text }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./app.json').expo.version")
+          if ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]]; then
+            echo "::error::app.json version '$VERSION' isn't a plain version."
+            exit 1
+          fi
+          TEXT="${NOTIFY_TEXT:-Tap to get the latest version.}"
+          # The text goes in as base64, so nothing typed into it can change the SQL.
+          TEXT_B64=$(printf '%s' "$TEXT" | base64 -w0)
+          QUERY="select public.send_app_update_push('ota', '$VERSION', 'GiftList update ready', convert_from(decode('$TEXT_B64', 'base64'), 'UTF8')) as phones"
+          RESPONSE=$(jq -n --arg query "$QUERY" '{query: $query}' \
+            | curl -sS --fail-with-body -X POST \
+                "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+                -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                -H 'Content-Type: application/json' \
+                --data-binary @-)
+          PHONES=$(jq -r '.[0].phones' <<<"$RESPONSE")
+          echo "Sent the update push to $PHONES phones on $VERSION."
+          echo "### Update push sent to $PHONES phones on $VERSION" >> "$GITHUB_STEP_SUMMARY"

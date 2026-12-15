@@ -133,6 +133,14 @@ export const UpdateProvider = ({ children }: { children: React.ReactNode }) => {
     return () => sub.remove();
   }, []);
 
+  // The user tapped an "update ready" push while the launch check was still
+  // downloading it (OtaUpdateService.updateNow): restart as soon as it lands.
+  useEffect(() => {
+    if (isUpdatePending && OtaUpdateService.takeApplyRequest()) {
+      OtaUpdateService.applyUpdate();
+    }
+  }, [isUpdatePending]);
+
   // Once per launch: resume/force an update, or offer an optional one.
   // Optional prompts (restart to install, Play's flexible sheet) show at
   // most once every few days (UpdatePromptPacing), so "Later" is respected;

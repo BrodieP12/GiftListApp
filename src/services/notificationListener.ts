@@ -6,6 +6,7 @@ import { MessageService } from './MessageService';
 import { UserService } from './UserService';
 import { CrashLogger } from './LoggingService';
 import { NotificationService, resolveNavigationTarget } from './NotificationService';
+import { openFromUpdatePush } from './AppUpdatePush';
 import {
   InAppNotificationPayload,
   NotificationActionData,
@@ -456,6 +457,10 @@ export async function handleNotificationResponse(
       case 'OPEN_CHAT':
       case 'VIEW_LIST':
       case Notifications.DEFAULT_ACTION_IDENTIFIER: {
+        if (data?.eventType === 'app_update') {
+          await openFromUpdatePush(data);
+          return;
+        }
         const target = resolveNavigationTarget(data);
         if (target) {
           ctx.onNavigate(target);

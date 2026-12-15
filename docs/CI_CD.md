@@ -30,7 +30,15 @@ production → *Required reviewers*.
    lists any migrations it ran.
 4. Follow the build on expo.dev. When it finishes, EAS uploads it to Play's
    internal track. Promote it to production in the Play Console when ready.
-5. Only after it's live on Play, raise `minimum_version` in `app_config` if the
+5. Once it's live on Play for everyone (rollout at 100%), raise
+   `latest_version` in `app_config`. This also sends "GiftList 1.0.15 is out"
+   to phones on older versions (see *Update notifications* in
+   `PUSH_NOTIFICATIONS.md`), so do it only once they can install it:
+   ```sql
+   update app_config set value = jsonb_set(value, '{latest_version}', '"1.0.15"')
+   where key = 'app_version';
+   ```
+6. Only after it's live on Play, raise `minimum_version` in `app_config` if the
    update should be required.
 
 Migrations that must wait (like `009`) stay in `supabase/later/` until their
@@ -44,7 +52,10 @@ themselves.
 
 1. Merge to `main`. Don't change `version` in `app.json`.
 2. GitHub → Actions → *Publish OTA update* → *Run workflow*, and describe
-   the change.
+   the change. Tick *Notify users* to also push "GiftList update ready" to
+   phones on this version, with your own *Push text* if you like (blank:
+   "Tap to get the latest version."). Tapping it installs the update at
+   once. Save it for changes people will notice, not every small fix.
 3. Phones pick it up the next time the app opens, or when it comes back to
    the foreground (checked at most hourly). It applies on the next cold
    start, or on return after 30+ minutes away. Nothing interrupts the user.

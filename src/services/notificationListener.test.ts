@@ -62,6 +62,8 @@ jest.mock('./LoggingService', () => ({
   CrashLogger: { error: jest.fn() },
 }));
 
+jest.mock('./AppUpdatePush', () => ({ openFromUpdatePush: jest.fn() }));
+
 import { supabase } from '../api/supabase';
 
 const mockFrom = supabase.from as jest.Mock;
@@ -523,6 +525,35 @@ describe('notificationListener', () => {
         screen: 'Conversation',
         params: { conversationId: 'conv-789' },
       });
+    });
+
+    it('starts the update when an "update ready" push is tapped', async () => {
+      const { openFromUpdatePush } = jest.requireMock('./AppUpdatePush');
+      const seen = new Set<string>();
+      const onNavigate = jest.fn();
+      const data = { eventType: 'app_update', updateKind: 'ota', version: '1.0.20', source: 'push' };
+
+      await handleNotificationResponse(
+        {
+          actionIdentifier: Notifications.DEFAULT_ACTION_IDENTIFIER,
+          notification: {
+            date: Date.now(),
+            request: {
+              identifier: 'notif-5',
+              content: { data } as any,
+              trigger: null as any,
+            },
+          },
+        },
+        {
+          userId: 'me-1',
+          onNavigate,
+          markSeen: (k) => (seen.has(k) ? false : (seen.add(k), true)),
+        }
+      );
+
+      expect(openFromUpdatePush).toHaveBeenCalledWith(data);
+      expect(onNavigate).not.toHaveBeenCalled();
     });
   });
 });

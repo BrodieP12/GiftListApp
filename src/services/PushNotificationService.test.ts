@@ -10,7 +10,7 @@ jest.mock('expo-device', () => ({
 }));
 jest.mock('expo-constants', () => ({
   __esModule: true,
-  default: { expoConfig: { extra: { eas: { projectId: 'project-123' } } } },
+  default: { expoConfig: { version: '1.0.20', extra: { eas: { projectId: 'project-123' } } } },
 }));
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -47,6 +47,7 @@ describe('PushNotificationService', () => {
     expect(rpc).toHaveBeenCalledWith('register_push_token', {
       p_token: 'ExponentPushToken[abc]',
       p_platform: expect.any(String),
+      p_app_version: '1.0.20',
     });
     expect(service.isRegistered()).toBe(true);
     expect(Notifications.addPushTokenListener).toHaveBeenCalledTimes(1);
