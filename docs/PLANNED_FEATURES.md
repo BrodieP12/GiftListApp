@@ -2830,6 +2830,8 @@ When multiple givers want to claim the same item, offer a brief (1-hour) bidding
 ### 266. Gamified Achievement System
 Achievement badges earned for gifting milestones — First Claim, Power Giver, Thank-You Champion, Streak Master, etc.
 
+> **Design and first 100 achievements:** see [`ACHIEVEMENTS.md`](ACHIEVEMENTS.md), which proposes building this without the #191/#72 dependencies.
+
 - **Requires Gifting Points (Feature 191) and Gift Streaks (Feature 72)**
 - **New tables:** `achievements (id, slug TEXT UNIQUE, title, description, icon_uri, condition JSONB)` and `user_achievements (user_id, achievement_id, earned_at, PRIMARY KEY (user_id, achievement_id))`
 - Supabase Database Webhooks: evaluate achievement conditions on relevant table changes (claims INSERT, giving_history INSERT, etc.)
