@@ -23,7 +23,7 @@ legacy `functions/` folder of Firebase Cloud Functions is still in the repo, but
 | State | React Context + hook-local `useState` | — | No Zustand / Redux / TanStack Query |
 | Backend | `@supabase/supabase-js` | ^2.109.0 | Client in `src/api/supabase.ts` |
 | Analytics / flags | PostHog (`posthog-react-native`) | ^4.67.0 | Feature flag `notifications` gates the notifications UI and push |
-| Crash reporting | Sentry (`@sentry/react-native`) | ~7.2.0 | `initSentry()` in `src/services/sentry.ts`, plus a Supabase `error_logs` table via `CrashLogger` |
+| Crash reporting | Sentry (`@sentry/react-native`) | ~7.2.0 | `initSentry()` in `src/services/sentry.ts`; `CrashLogger` reports to Sentry and PostHog |
 | Push | `expo-notifications` | ~0.32.17 | Device token saved through RPC. The DB sends pushes (migration 011) |
 | Testing | Jest + `jest-expo` | — | 24 test files under `src/` |
 
@@ -257,7 +257,6 @@ graph TD
 | Table | `profiles` | UserService |
 | Table | `feedback` | FeedbackService |
 | Table | `app_config` | UpdateService |
-| Table | `error_logs` | LoggingService (`CrashLogger`) |
 | RPC | `join_list_by_code` | ListService.joinListByCode |
 | RPC | `create_conversation`, `get_conversation_other_participants` | MessageService |
 | RPC | `get_public_profiles`, `find_profile`, `is_username_available` | UserService, FriendService |

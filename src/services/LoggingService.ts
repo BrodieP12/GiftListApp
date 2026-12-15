@@ -1,7 +1,5 @@
-import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Sentry from '@sentry/react-native';
-import { supabase } from '../api/supabase';
 import { posthog } from '../config/posthog';
 
 /**
@@ -33,7 +31,8 @@ class AppLogger {
 /**
  * CrashLogger
  * Used for tracking non-fatal errors, exceptions, and app diagnostics.
- * Integrates directly with PostHog and Supabase (per-account) without any Firebase dependency.
+ * Reports to Sentry (the place to look for errors: grouped issues with stack
+ * traces) and PostHog (errors alongside product analytics).
  */
 class CrashLogger {
   private static contextAttributes: Record<string, string> = {};
@@ -56,9 +55,8 @@ class CrashLogger {
    * 1. Logs to console.error in __DEV__.
    * 2. Captures the exception in Sentry with context and attributes.
    * 3. Forwards exception event to PostHog with session and device metadata.
-   * 4. Attempts to log to Supabase error_logs table tagged with active account ID (fail-safe).
    */
-  static async error(error: any, context: string = 'General') {
+  static error(error: unknown, context: string = 'General') {
     const err = error instanceof Error ? error : new Error(String(error));
     if (__DEV__) {
       console.error(`[ERROR]: ${context}`, err);
@@ -74,7 +72,7 @@ class CrashLogger {
       // Non-fatal
     }
 
-    // 1. PostHog exception capture
+    // 2. PostHog exception capture
     try {
       posthog?.captureException(err, {
         context,
@@ -82,26 +80,6 @@ class CrashLogger {
       });
     } catch {
       // Non-fatal
-    }
-
-    // 2. Supabase account-scoped error logging
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const userId = session?.user?.id ?? null;
-
-      // Fail-safe attempt to log in Supabase per active user account
-      await supabase.from('error_logs').insert({
-        user_id: userId,
-        context,
-        message: err.message,
-        stack: err.stack || null,
-        metadata: {
-          ...CrashLogger.contextAttributes,
-          platform: Platform.OS,
-        },
-      });
-    } catch {
-      // Fail-safe: logging should never bubble up to callers or disrupt user actions
     }
   }
 

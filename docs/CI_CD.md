@@ -83,9 +83,19 @@ Retired Edge Functions (portal-auth and 12 others) are left deployed on
 purpose. The app no longer calls them; the workflow never deletes functions.
 
 ### EAS
-- **App settings** — done 2026-12-10: the `.env` values (`EXPO_PUBLIC_*`) plus
-  `SENTRY_DISABLE_AUTO_UPLOAD=true` are in EAS's `production` environment.
-  Change them on expo.dev → project → Environment variables when `.env` changes.
+- **App settings** — done 2026-12-10: the `.env` values (`EXPO_PUBLIC_*`) are
+  in EAS's `production` environment. Change them on expo.dev → project →
+  Environment variables when `.env` changes.
+- **Sentry source maps** — so Sentry's stack traces show real files and lines
+  instead of minified code:
+  - Store builds: in EAS's `production` environment, delete
+    `SENTRY_DISABLE_AUTO_UPLOAD` and add `SENTRY_AUTH_TOKEN` (visibility:
+    Secret). The Sentry Expo plugin then uploads during every build.
+  - Over-the-air updates: add the same token as the `SENTRY_AUTH_TOKEN`
+    repository secret on GitHub; `ota-update.yml` uploads after publishing,
+    and skips the upload while the secret is missing.
+  - The token is a Sentry organization token (sentry.io → Settings → Auth
+    Tokens) for org `gift-list-app`; it only needs to upload, not read.
 - **Build number** comes from `android.versionCode` in `app.json`
   (`appVersionSource: local` in `eas.json`).
 - **Signing key** — done 2026-12-10: EAS holds `android/app/release.keystore`

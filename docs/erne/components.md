@@ -69,7 +69,7 @@ Most components build styles from theme colors (`createStyles(colors)`). Hard-co
 
 ### ErrorBoundary
 `common/ErrorBoundary.tsx:26`. Props: `{ children }`. Wraps the whole app. It shows the error message and
-component stack on screen and logs through `CrashLogger.error` (Sentry + `error_logs`, `:35`). It is the only error boundary, so there are
+component stack on screen and logs through `CrashLogger.error` (Sentry + PostHog, `:35`). It is the only error boundary, so there are
 none per screen.
 
 ### FeedbackTrigger / FeedbackModal

@@ -9,11 +9,11 @@ GiftListApp is a cross-platform mobile application built to help users seamlessl
 - **Navigation:** React Navigation v7 (Stack and Bottom Tabs)
 - **UI & Styling:** Tailwind CSS / NativeWind and custom stylesheet implementations.
 - **Backend:** Supabase
-  - **Database:** PostgreSQL (Tables: `lists`, `list_members`, `items`, `profiles`, `friendships`, `claims`, `conversations`, `conversation_participants`, `messages`, `feedback`, `error_logs`, `app_config`). Access is enforced by Row Level Security; migrations live in `supabase/migrations/` with a matching script in `supabase/rollbacks/`.
+  - **Database:** PostgreSQL (Tables: `lists`, `list_members`, `items`, `profiles`, `friendships`, `claims`, `conversations`, `conversation_participants`, `messages`, `feedback`, `app_config`). Access is enforced by Row Level Security; migrations live in `supabase/migrations/` with a matching script in `supabase/rollbacks/`.
   - **Auth:** Supabase Auth (`@supabase/supabase-js`)
   - **Storage:** Supabase Storage (`item-images`)
   - **Functions:** Supabase Edge Functions (`moderation`, `extract-product`, `find-product-listing`, `sync-feedback-to-sheets`, `delete-account`; shared helpers in `supabase/functions/_shared/`, including `fetchPublicUrl` for SSRF-safe fetches)
-- **Telemetry & Analytics:** PostHog (`posthog-react-native`) and per-account Supabase error logging
+- **Telemetry & Analytics:** PostHog (`posthog-react-native`) and Sentry error tracking
 
 ## Key Features & Architecture
 

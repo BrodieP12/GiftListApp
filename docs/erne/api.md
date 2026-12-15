@@ -57,7 +57,6 @@ The secrets these functions use are `GEMINI_API_KEY`, `TAVILY_API_KEY`, `SIGHTEN
 | `profiles` | getUserProfile | createUserProfile, updateUsername, updatePreferredRetailers, updateNotificationPreferences | — | UserService |
 | `feedback` | — | submitFeedback | — | FeedbackService |
 | `app_config` | checkForUpdates | — | — | UpdateService |
-| `error_logs` | — | CrashLogger | — | LoggingService |
 
 `notificationListener.ts` also reads `lists`, `list_members`, `conversation_participants` and `items` to enrich
 incoming realtime events into notifications.
@@ -112,7 +111,7 @@ user id changes, so a token refresh no longer swaps the app for a spinner (`useA
 ## Error handling
 
 - **Services and hooks:** services throw. Hooks catch, set `error` and call `CrashLogger.error(err, 'Context.name')`.
-  That logs to Sentry and the `error_logs` table.
+  That logs to Sentry and PostHog.
 - **Auth errors:** `mapAuthError` (`AuthService.ts:123`) maps Supabase Auth errors to friendly copy. That includes
   server-side failures and the built-in email sender refusing an address.
 - **Scraping:** `RetailerService.fetchItemMetadata` swallows errors and resolves to `{}`, so scraping failures

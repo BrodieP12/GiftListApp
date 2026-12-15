@@ -81,3 +81,18 @@ jobs:
         run: |
           eas update --channel production --platform android --environment production \
             --non-interactive --message "$UPDATE_MESSAGE"
+
+      # Sends the update's source maps to Sentry so its stack traces point at
+      # real files and lines. `eas update` leaves the bundle in dist/, and the
+      # metro config gives it debug IDs that Sentry matches on. Skipped until
+      # the SENTRY_AUTH_TOKEN repository secret exists; a failed upload never
+      # fails the release, because the update is already live.
+      - name: Upload source maps to Sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "::notice::SENTRY_AUTH_TOKEN is not set; skipping source map upload."
+            exit 0
+          fi
+          npx sentry-expo-upload-sourcemaps dist || echo "::warning::Source map upload to Sentry failed."
