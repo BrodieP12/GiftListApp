@@ -1,7 +1,7 @@
 import React from 'react';
 import { Alert, ActivityIndicator } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
-import { ItemFormScreen, changedFields } from './ItemFormScreen';
+import { ItemFormScreen, changedFields, descriptionLimit } from './ItemFormScreen';
 import { ListService } from '../services/ListService';
 import { RetailerService } from '../services/RetailerService';
 import { UserService } from '../services/UserService';
@@ -17,10 +17,11 @@ jest.mock('../services/ListService', () => ({
   },
 }));
 let mockAccountAutoRefine: boolean | null = null;
+let mockIsPremium = false;
 const mockUpdateAutoRefineInMemory = jest.fn();
 jest.mock('../hooks/useAuth', () => ({
   useAuth: () => ({
-    user: { uid: 'owner-1', autoRefineDetails: mockAccountAutoRefine },
+    user: { uid: 'owner-1', autoRefineDetails: mockAccountAutoRefine, isPremium: mockIsPremium },
     updateAutoRefineDetails: mockUpdateAutoRefineInMemory,
   }),
 }));
@@ -95,6 +96,7 @@ async function press(tree: renderer.ReactTestRenderer, label: string) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockAccountAutoRefine = null;
+  mockIsPremium = false;
   mockPhotoUploads.itemPhotos = true;
   mockGetList.mockResolvedValue(null);
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -165,6 +167,63 @@ describe('adding an item', () => {
       name: 'Kite', price: null, description: '', url: null, substitutions: true, imageUris: [],
     });
     expect(navigation.goBack).toHaveBeenCalled();
+  });
+});
+
+describe('name and description casing', () => {
+  it('suggests a capital at the start of each sentence without changing what was typed', async () => {
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    expect(input(tree, 'e.g. Lego Star Wars Set').props.autoCapitalize).toBe('sentences');
+    expect(input(tree, 'Size, color, or specific details').props.autoCapitalize).toBe('sentences');
+
+    act(() => input(tree, 'e.g. Lego Star Wars Set').props.onChangeText('iPhone case'));
+    expect(input(tree, 'e.g. Lego Star Wars Set').props.value).toBe('iPhone case');
+  });
+});
+
+describe('description character count', () => {
+  const DESCRIPTION = 'Size, color, or specific details';
+  const counter = (tree: renderer.ReactTestRenderer) =>
+    tree.root.find(n => typeof n.props.accessibilityLabel === 'string'
+      && n.props.accessibilityLabel.endsWith('characters used') && typeof n.type !== 'string');
+
+  it('allows 500 characters on a free account and counts as you type', async () => {
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    expect(input(tree, DESCRIPTION).props.maxLength).toBe(500);
+    expect(counter(tree).props.accessibilityLabel).toBe('0 of 500 characters used');
+
+    act(() => input(tree, DESCRIPTION).props.onChangeText('Size M'));
+    expect(counter(tree).props.accessibilityLabel).toBe('6 of 500 characters used');
+    expect(counter(tree).props.children).toEqual(['6', ' / ', '500']);
+  });
+
+  it('allows 5,000 characters on a premium account', async () => {
+    mockIsPremium = true;
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    expect(input(tree, DESCRIPTION).props.maxLength).toBe(5000);
+    expect(counter(tree).props.children).toEqual(['0', ' / ', '5,000']);
+  });
+
+  it('cuts a description filled in from a link to the free limit', async () => {
+    mockFetchMetadata.mockResolvedValueOnce({ title: 'Blanket', description: 'x'.repeat(800) });
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    act(() => input(tree, 'https://...').props.onChangeText('https://shop.example/p'));
+    await press(tree, 'Fill In Details From Link');
+    expect(input(tree, DESCRIPTION).props.value).toHaveLength(500);
+  });
+
+  it('lets an item keep a longer description it was saved with', async () => {
+    mockGetItem.mockResolvedValue({ ...existingItem, description: 'y'.repeat(700) });
+    const { tree } = await renderForm('EditItem', { listId: 'list-1', itemId: 'item-1' });
+    expect(input(tree, DESCRIPTION).props.value).toHaveLength(700);
+    expect(input(tree, DESCRIPTION).props.maxLength).toBe(700);
+  });
+
+  it('works out the limit from the plan, never past the database limit', () => {
+    expect(descriptionLimit(false)).toBe(500);
+    expect(descriptionLimit(true)).toBe(5000);
+    expect(descriptionLimit(false, 700)).toBe(700);
+    expect(descriptionLimit(false, 9000)).toBe(5000);
   });
 });
 

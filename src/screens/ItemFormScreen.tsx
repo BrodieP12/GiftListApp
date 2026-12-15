@@ -46,7 +46,14 @@ import { parseUrlInput, MAX_URL_LENGTH } from '../utils/url';
  * - When editing, only the fields that changed are sent. The database stamps
  *   the edit time, which tells anyone who already claimed the item that it
  *   changed (see `ItemDetailModal`).
- * - Text lengths match the database limits from migration 013.
+ * - Text lengths match the database limits from migration 013, except the
+ *   description: free accounts get 500 characters and premium accounts the
+ *   database's full 5,000 (see `descriptionLimit`). A live counter under the
+ *   field shows how much is used. An item saved with a longer description
+ *   before this limit keeps it; it just can't grow.
+ * - The name and description keyboards start each sentence with a capital
+ *   letter. That is only the keyboard's suggestion: the user can switch to
+ *   lower case, and the app never changes what they typed.
  * - "Refine" tidies the name and description (refine-item-details function).
  *   The result is offered in a small card under the Refine link; nothing in
  *   the form changes until the user taps "Use Refined". After the first use
@@ -66,7 +73,22 @@ type Props = StackScreenProps<AppStackParamList, 'AddItem' | 'EditItem'>;
 
 /** Database limits on item text (migration 013). */
 const MAX_NAME_LENGTH = 500;
-const MAX_DESCRIPTION_LENGTH = 5000;
+/** Longest description on a free account. */
+export const FREE_DESCRIPTION_LENGTH = 500;
+/** Longest description on a premium account: the database limit. */
+export const PREMIUM_DESCRIPTION_LENGTH = 5000;
+
+/**
+ * How long an item's description may be. An item that already holds a
+ * longer description (saved before the free limit) may keep it, but not
+ * grow it.
+ * @param isPremium Whether the account is premium.
+ * @param savedLength Length of the description the item was loaded with (0 for a new item).
+ */
+export function descriptionLimit(isPremium: boolean, savedLength = 0): number {
+  const planLimit = isPremium ? PREMIUM_DESCRIPTION_LENGTH : FREE_DESCRIPTION_LENGTH;
+  return Math.min(PREMIUM_DESCRIPTION_LENGTH, Math.max(planLimit, savedLength));
+}
 /** Most photos an item can have (migration 017). */
 export const MAX_ITEM_PHOTOS = 6;
 
@@ -130,15 +152,16 @@ interface RefineSuggestion {
 /**
  * The form with refined text put in, in each field that still holds what was
  * sent to be refined; a field the user changed meanwhile is left alone.
+ * @param maxDescription The account's description limit (`descriptionLimit`).
  * @returns The new form, and the text as it went in (for Undo).
  */
-function applyRefinement(current: FormValues, { before, after }: RefineSuggestion): {
+function applyRefinement(current: FormValues, { before, after }: RefineSuggestion, maxDescription: number): {
   form: FormValues;
   applied: RefinedDetails;
 } {
   const applied = {
     name: after.name.slice(0, MAX_NAME_LENGTH),
-    description: after.description.slice(0, MAX_DESCRIPTION_LENGTH),
+    description: after.description.slice(0, maxDescription),
   };
   return {
     applied,
@@ -164,9 +187,9 @@ function matchDetails(match: ProductMatchCandidate): FoundDetails {
 /**
  * The form with the fields the user left empty filled from a found product.
  * Fields the user already typed are never overwritten; photos are added only
- * when the item has none.
+ * when the item has none. A found description is cut to `maxDescription`.
  */
-function mergeMissing(current: FormValues, found: FoundDetails): FormValues {
+function mergeMissing(current: FormValues, found: FoundDetails, maxDescription: number): FormValues {
   const currentPrice = parsePriceInput(current.price);
   const priceIsEmpty = currentPrice.ok && !currentPrice.value;
   return {
@@ -176,7 +199,7 @@ function mergeMissing(current: FormValues, found: FoundDetails): FormValues {
     price: priceIsEmpty && found.price ? found.price.toFixed(2) : current.price,
     description: current.description.trim() || !found.description
       ? current.description
-      : found.description.slice(0, MAX_DESCRIPTION_LENGTH),
+      : found.description.slice(0, maxDescription),
     imageUris: current.imageUris.length > 0 || !found.images?.length
       ? current.imageUris
       : found.images.slice(0, MAX_ITEM_PHOTOS),
@@ -232,6 +255,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   // unsaved changes.
   const savedRef = useRef(false);
   const isDirty = formsDiffer(form, initialForm);
+  const maxDescription = descriptionLimit(Boolean(user?.isPremium), initialForm.description.length);
   // The latest form, for code that runs after an await.
   const formRef = useRef(form);
   formRef.current = form;
@@ -320,7 +344,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
 
   /** Fills in the fields the user left empty from a found product (see `mergeMissing`). */
   const fillMissingFields = (found: FoundDetails) => {
-    setForm((current) => mergeMissing(current, canAddPhotos ? found : { ...found, images: undefined }));
+    setForm((current) => mergeMissing(current, canAddPhotos ? found : { ...found, images: undefined }, maxDescription));
   };
 
   /** Applies the product the user chose in the match picker. */
@@ -386,7 +410,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
       filled = mergeMissing(before, {
         name: data.title, price: data.price, description: data.description,
         images: canAddPhotos ? data.images : undefined,
-      });
+      }, maxDescription);
       setForm(filled);
     } finally {
       setAutoFilling(false);
@@ -429,7 +453,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
     }
     if (automatic) {
       // Straight in, with Undo; nothing to approve.
-      const { form: next, applied } = applyRefinement(formRef.current, { before, after, automatic });
+      const { form: next, applied } = applyRefinement(formRef.current, { before, after, automatic }, maxDescription);
       setForm(next);
       setUndoable({ before, after: applied, automatic });
       posthog?.capture('item_details_refined', { automatic, accepted: true });
@@ -455,7 +479,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
    */
   const acceptSuggestion = () => {
     if (!suggestion) return;
-    const { form: next, applied } = applyRefinement(form, suggestion);
+    const { form: next, applied } = applyRefinement(form, suggestion, maxDescription);
     setForm(next);
     setSuggestion(null);
     setUndoable({ ...suggestion, after: applied });
@@ -864,6 +888,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         placeholder="e.g. Lego Star Wars Set"
         placeholderTextColor={colors.textDim}
         maxLength={MAX_NAME_LENGTH}
+        autoCapitalize="sentences"
         value={form.name}
         onChangeText={(text) => setField('name', text)}
       />
@@ -906,14 +931,24 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
 
       <Text style={styles.label}>Description (Optional)</Text>
       <TextInput
-        style={styles.input}
+        style={[styles.input, styles.inputWithCounter]}
         placeholder="Size, color, or specific details"
         placeholderTextColor={colors.textDim}
-        maxLength={MAX_DESCRIPTION_LENGTH}
+        maxLength={maxDescription}
+        autoCapitalize="sentences"
         value={form.description}
         onChangeText={(text) => setField('description', text)}
         multiline
       />
+      <Text
+        style={[
+          styles.charCount,
+          { color: form.description.length >= maxDescription ? colors.danger : colors.textDim },
+        ]}
+        accessibilityLabel={`${form.description.length} of ${maxDescription} characters used`}
+      >
+        {form.description.length.toLocaleString()} / {maxDescription.toLocaleString()}
+      </Text>
 
       <TouchableOpacity style={styles.btn} onPress={handleSave} disabled={busy}>
         {submitting ? (
@@ -1094,6 +1129,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   inputIcon: { position: 'absolute', left: 12, zIndex: 1 },
   helperText: { fontSize: 12, marginBottom: 20, color: colors.primary },
+  inputWithCounter: { marginBottom: 4 },
+  charCount: { fontSize: 12, textAlign: 'right', marginBottom: 20 },
   switch: { alignSelf: 'flex-start', marginBottom: 16 },
   btn: {
     padding: 16,
