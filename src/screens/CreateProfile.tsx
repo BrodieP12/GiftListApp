@@ -26,7 +26,8 @@ import {
 } from '../services/UserService';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { CrashLogger } from '../services/LoggingService';
-import { posthog } from '../config/posthog';
+import { AnalyticsConsent } from '../services/AnalyticsConsent';
+import { useAuth } from '../hooks/useAuth';
 import { UpdateService } from '../services/UpdateService';
 import { WhatsNewService, latestKeyFor } from '../services/WhatsNewService';
 
@@ -81,6 +82,7 @@ const Checkbox = ({ value, onValueChange, label, themeColors }: any) => {
  */
 export const CreateProfile = ({ navigation }: any) => {
   const { colors } = useAppTheme();
+  const { beginSignUp, finishSignUp } = useAuth();
   const styles = createStyles(colors);
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -251,6 +253,8 @@ export const CreateProfile = ({ navigation }: any) => {
     }
 
     setIsSubmitting(true);
+    // No analytics until the saved profile says whether this is a child's account.
+    beginSignUp();
     try {
       // 3. Registration (throws "An account with this email already exists."
       // for a taken email)
@@ -274,12 +278,14 @@ export const CreateProfile = ({ navigation }: any) => {
       await UserService.createUserProfile(newUser);
       // New accounts start on the current version: no "What's new" for them.
       await WhatsNewService.markSeen(latestKeyFor(UpdateService.getCurrentVersion()));
-      posthog?.capture('signed_up');
+      // Sent by finishSignUp below, unless the account is under 13.
+      AnalyticsConsent.capture('signed_up');
       Alert.alert('Success', 'Account created successfully!');
     } catch (error: any) {
       CrashLogger.error(error);
       Alert.alert('Registration Failed', error.message || "An unexpected error occurred.");
     } finally {
+      await finishSignUp();
       setIsSubmitting(false);
     }
   };

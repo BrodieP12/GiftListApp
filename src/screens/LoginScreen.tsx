@@ -17,7 +17,7 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { AuthStackParamList } from '../navigation/AppNavigator';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { CrashLogger } from '../services/LoggingService';
-import { posthog } from '../config/posthog';
+import { AnalyticsConsent } from '../services/AnalyticsConsent';
 
 /** Navigation prop type for the Login screen. */
 type LoginScreenNavigationProp = StackNavigationProp<AuthStackParamList, 'Login'>;
@@ -73,7 +73,8 @@ export const LoginScreen = ({ navigation }: LoginScreenProps) => {
     setLoading(true);
     try {
       await AuthService.login(email, password);
-      posthog?.capture('logged_in');
+      // Sent once the profile shows this account may be tracked.
+      AnalyticsConsent.capture('logged_in');
     } catch (error: any) {
       CrashLogger.error(error, 'LoginScreen.handleLogin');
       Alert.alert('Authentication Failed', error.message);

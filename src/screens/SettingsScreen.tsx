@@ -45,6 +45,12 @@ export const SETTINGS_TILES: SettingsTile[] = [
     visible: flags => flags.notifications,
   },
   {
+    route: 'PrivacySettings',
+    title: 'Privacy',
+    description: 'Choose whether to share usage data',
+    icon: 'user-shield',
+  },
+  {
     route: 'ArchivedLists',
     title: 'Archived Lists',
     description: 'Restore or delete archived lists',

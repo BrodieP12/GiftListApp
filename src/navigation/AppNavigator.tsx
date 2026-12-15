@@ -43,6 +43,7 @@ import { UserProfileScreen } from '../screens/UserProfileScreen';
 import { AccountSettingsScreen } from '../screens/AccountSettingsScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
 import { AppearanceSettingsScreen } from '../screens/AppearanceSettingsScreen';
+import { PrivacySettingsScreen } from '../screens/PrivacySettingsScreen';
 import { ArchivedListsScreen } from '../screens/ArchivedListsScreen';
 import { AccountScreen } from '../screens/AccountScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
@@ -79,6 +80,7 @@ export type AppStackParamList = {
   AccountSettings: undefined;
   NotificationSettings: undefined;
   AppearanceSettings: undefined;
+  PrivacySettings: undefined;
   Settings: undefined;
   ArchivedLists: undefined;
   Account: undefined;
@@ -201,6 +203,11 @@ const ProfileStack = () => {
         options={{ title: 'Appearance' }}
       />
       <AppStack.Screen
+        name="PrivacySettings"
+        component={PrivacySettingsScreen}
+        options={{ title: 'Privacy' }}
+      />
+      <AppStack.Screen
         name="ArchivedLists"
         component={ArchivedListsScreen}
         options={{ title: 'Archived Lists' }}
@@ -265,7 +272,8 @@ const AppTabs = () => {
               routeName === 'Settings' ||
               routeName === 'AccountSettings' ||
               routeName === 'NotificationSettings' ||
-              routeName === 'AppearanceSettings'
+              routeName === 'AppearanceSettings' ||
+              routeName === 'PrivacySettings'
                 ? { display: 'none' }
                 : { backgroundColor: colors.card, borderTopColor: colors.border },
           };

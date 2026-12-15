@@ -32,6 +32,10 @@ export const posthog = isPostHogConfigured
         serviceName: 'giftlist-mobile',
       },
       captureAppLifecycleEvents: true,
+      // Nothing is sent until AnalyticsConsent knows this account may be
+      // tracked (never under-13s, nor anyone who turned it off). Signing out
+      // (reset) returns to this default.
+      defaultOptIn: false,
       errorTracking: {
         autocapture: {
           uncaughtExceptions: true,

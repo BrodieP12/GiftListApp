@@ -238,6 +238,14 @@ export const UserService = {
   },
 
   /**
+   * Saves the "Share usage data" choice: `true` turns analytics off.
+   * @throws {PostgrestError} On a database error.
+   */
+  async updateAnalyticsOptOut(uid: string, optOut: boolean): Promise<void> {
+    await updateOwnProfile(uid, { analytics_opt_out: optOut });
+  },
+
+  /**
    * Saves the user's notification preferences, filling in defaults for any
    * missing setting first.
    * @throws {PostgrestError} On a database error.
@@ -260,6 +268,7 @@ function mapRowToUser(row: any): User {
     isPremium: row.is_premium ?? false,
     preferredRetailers: Array.isArray(row.preferred_retailers) ? row.preferred_retailers : undefined,
     autoRefineDetails: typeof row.auto_refine_details === 'boolean' ? row.auto_refine_details : null,
+    analyticsOptOut: row.analytics_opt_out === true,
     notificationPreferences: row.notification_preferences
       ? mergeNotificationPreferences(row.notification_preferences)
       : undefined,
