@@ -100,6 +100,8 @@ export const JoinListModal = ({
               onPress={handleClose}
               disabled={loading}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
             >
               <FontAwesome5 name="times" size={18} color={colors.textDim} />
             </TouchableOpacity>

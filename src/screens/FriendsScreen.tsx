@@ -172,10 +172,10 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
           </View>
           {!isRequester && (
             <View style={styles.rowActions}>
-              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleAcceptRequest(item.id)}>
+              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleAcceptRequest(item.id)} accessibilityRole="button" accessibilityLabel={`Accept friend request from ${name}`}>
                 <FontAwesome5 name="check" size={14} color={colors.onPrimary} />
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.border }]} onPress={() => handleDeclineRequest(item.id)}>
+              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.border }]} onPress={() => handleDeclineRequest(item.id)} accessibilityRole="button" accessibilityLabel={`Decline friend request from ${name}`}>
                 <FontAwesome5 name="times" size={14} color={colors.text} />
               </TouchableOpacity>
             </View>
@@ -192,10 +192,10 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
           <Text style={[styles.rowSub, { color: colors.textDim }]}>{handle}</Text>
         </View>
         <View style={styles.rowActions}>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleMessage(item.userId === user?.uid ? item.friendId : item.userId)}>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleMessage(item.userId === user?.uid ? item.friendId : item.userId)} accessibilityRole="button" accessibilityLabel={`Message ${name}`}>
             <FontAwesome5 name="comment" size={14} color={colors.onPrimary} />
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.danger }]} onPress={() => Alert.alert('Remove Friend', `Remove ${name}?`, [{ text: 'Cancel' }, { text: 'Remove', style: 'destructive', onPress: () => handleRemoveFriend(item.id) }])}>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.danger }]} onPress={() => Alert.alert('Remove Friend', `Remove ${name}?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => handleRemoveFriend(item.id) }])} accessibilityRole="button" accessibilityLabel={`Remove ${name} as a friend`}>
             <FontAwesome5 name="user-times" size={14} color={colors.onPrimary} />
           </TouchableOpacity>
         </View>
@@ -216,7 +216,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
           <Text style={[styles.rowSub, { color: colors.textDim }]}>{handle}</Text>
         </View>
         {!alreadyFriend && (
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleSendRequest(item.id)}>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleSendRequest(item.id)} accessibilityRole="button" accessibilityLabel={`Add ${name} as a friend`}>
             <FontAwesome5 name="user-plus" size={14} color={colors.onPrimary} />
           </TouchableOpacity>
         )}

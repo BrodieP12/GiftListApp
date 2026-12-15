@@ -67,3 +67,20 @@ describe('ItemDetailModal copy link', () => {
     act(() => tree.unmount());
   });
 });
+
+describe('ItemDetailModal delete', () => {
+  it('offers the owner a Delete Item button that starts deleting the item', () => {
+    const onDelete = jest.fn();
+    const tree = render(<ItemDetailModal item={item} {...props} isOwner onDelete={onDelete} />);
+    const button = tree.root.find((n) => n.props.testID === 'delete-item' && typeof n.props.onPress === 'function');
+    act(() => button.props.onPress());
+    expect(onDelete).toHaveBeenCalledWith(item);
+    act(() => tree.unmount());
+  });
+
+  it('shows no Delete Item button to someone who does not own the list', () => {
+    const tree = render(<ItemDetailModal item={item} {...props} onDelete={jest.fn()} />);
+    expect(tree.root.findAll((n) => n.props.testID === 'delete-item')).toHaveLength(0);
+    act(() => tree.unmount());
+  });
+});

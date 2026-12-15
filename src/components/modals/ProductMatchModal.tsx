@@ -44,7 +44,7 @@ export const ProductMatchModal = ({
                 </Text>
               )}
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={10}>
+            <TouchableOpacity onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
               <FontAwesome5 name="times" size={18} color={colors.textDim} />
             </TouchableOpacity>
           </View>

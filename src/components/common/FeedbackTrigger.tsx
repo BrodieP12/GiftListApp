@@ -1,29 +1,22 @@
 /**
  * FeedbackTrigger.tsx
  *
- * App-wide wrapper component that gives the user two "hidden" gestures for
- * opening the feedback form without hunting for a settings menu entry:
- * shaking the device, or a fast horizontal swipe. It owns no visible UI of
- * its own beyond rendering `children` plus the {@link FeedbackModal}; open/
- * close state is delegated to `FeedbackContext` so other parts of the app
- * (e.g. a menu item) could also trigger it.
+ * App-wide wrapper that opens the feedback form when the user shakes the
+ * phone, as well as from the "Send Feedback" button on the Profile tab.
+ * Open/close state lives in `FeedbackContext`.
+ *
+ * There is deliberately no swipe gesture: a fast sideways swipe anywhere
+ * used to open the form, which fired while flicking through item photos or
+ * swiping a row to delete it.
  */
+
 import React, { useEffect, useRef } from 'react';
 import { StyleSheet, View, Platform } from 'react-native';
-import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import { Accelerometer } from 'expo-sensors';
 import { FeedbackModal } from './FeedbackModal';
 import { useFeedback } from '../../theme/FeedbackContext';
 
-/**
- * FeedbackTrigger wraps the entire app and listens for:
- * 1. Edge swipes (GestureHandler)
- * 2. Device shakes (Accelerometer)
- * to trigger the FeedbackModal.
- *
- * Intended to be mounted once near the root of the app (inside the
- * `FeedbackProvider`) so every screen gets these gestures "for free".
- */
+/** Wraps the app: listens for shakes and renders the feedback form. */
 export const FeedbackTrigger = ({ children }: { children: React.ReactNode }) => {
   const { isFeedbackVisible, openFeedback, closeFeedback } = useFeedback();
   const lastUpdate = useRef(0);
@@ -60,37 +53,11 @@ export const FeedbackTrigger = ({ children }: { children: React.ReactNode }) => 
     return () => subscription.remove();
   }, [isFeedbackVisible]); // Resubscribe so the listener sees the current modal state
 
-  // --- SWIPE GESTURE ---
-  // Opens feedback on a fast, mostly-horizontal pan gesture anywhere in the
-  // app: it must travel far enough (150px) and fast enough (800px/s) to
-  // count as an intentional swipe rather than an incidental drag, and the
-  // horizontal travel must be at least double the vertical travel so it
-  // doesn't fire on vertical scrolling gestures.
-  const gesture = Gesture.Pan()
-    .onFinalize((event, success) => {
-      if (!success) return;
-
-      const { translationX, velocityX, translationY } = event;
-
-      // Horizontal swipe detection
-      if (Math.abs(translationX) > 150 && Math.abs(velocityX) > 800) {
-          if (Math.abs(translationX) > Math.abs(translationY) * 2) {
-              openFeedback();
-          }
-      }
-    })
-    .runOnJS(true);
-
   return (
-    <GestureDetector gesture={gesture}>
-      <View style={styles.container}>
-        {children}
-        <FeedbackModal 
-          visible={isFeedbackVisible} 
-          onClose={closeFeedback} 
-        />
-      </View>
-    </GestureDetector>
+    <View style={styles.container}>
+      {children}
+      <FeedbackModal visible={isFeedbackVisible} onClose={closeFeedback} />
+    </View>
   );
 };
 

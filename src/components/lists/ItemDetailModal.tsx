@@ -39,10 +39,12 @@ interface Props {
   onToggleClaim: (itemId: string, currentClaimer: string | null) => void;
   /** Opens the edit form; only used when `isOwner` is true. */
   onEdit?: (item: GiftItemUI) => void;
+  /** Starts deleting the item (the caller confirms); only used when `isOwner` is true. */
+  onDelete?: (item: GiftItemUI) => void;
 }
 
 /** Bottom sheet with an item's full details, link, photo and (for non-owners) claim button. */
-export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggleClaim, onEdit }: Props) => {
+export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggleClaim, onEdit, onDelete }: Props) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
   // The photo shown full screen, or null when none is.
@@ -94,7 +96,13 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
     >
       <Pressable style={styles.backdrop} onPress={onClose} />
       <View style={[styles.sheet, { backgroundColor: colors.card }]}>
-        <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+        <TouchableOpacity
+          style={styles.closeBtn}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          hitSlop={12}
+        >
           <FontAwesome5 name="times" size={18} color={colors.textDim} />
         </TouchableOpacity>
 
@@ -177,6 +185,19 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
               accessibilityRole="button"
             >
               <Text style={styles.claimBtnText}>Edit Item</Text>
+            </TouchableOpacity>
+          )}
+
+          {/* Also reachable by swiping the row, but a swipe is easy to miss. */}
+          {isOwner && onDelete && (
+            <TouchableOpacity
+              style={styles.deleteBtn}
+              onPress={() => onDelete(item)}
+              accessibilityRole="button"
+              testID="delete-item"
+            >
+              <FontAwesome5 name="trash" size={14} color={colors.danger} style={{ marginRight: 8 }} />
+              <Text style={[styles.deleteBtnText, { color: colors.danger }]}>Delete Item</Text>
             </TouchableOpacity>
           )}
 
@@ -293,6 +314,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.successText,
     fontWeight: '600',
     fontSize: 13,
+  },
+  deleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    marginTop: 4,
+  },
+  deleteBtnText: {
+    fontWeight: '600',
+    fontSize: 15,
   },
   linkRow: {
     flexDirection: 'row',

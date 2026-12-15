@@ -334,6 +334,8 @@ export const AccountSettingsScreen = () => {
                   <TouchableOpacity
                     onPress={() => toggleRetailer(domain)}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${domain}`}
                   >
                     <FontAwesome5 name="times-circle" size={14} color={colors.textDim} />
                   </TouchableOpacity>

@@ -119,6 +119,8 @@ export const GiftItemRow = ({
           <TouchableOpacity
               style={styles.deleteActionButton}
               onPress={() => onDelete(item.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`Delete ${item.name}`}
           >
             <Animated.View style={{ transform: [{ scale }] }}>
               <FontAwesome5 name="trash" size={24} color={colors.onPrimary} />
@@ -149,6 +151,13 @@ export const GiftItemRow = ({
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={onPress}
+          accessibilityRole="button"
+          accessibilityHint="Shows the item's details"
+          // Screen readers can't swipe: offer the swipe's action here.
+          accessibilityActions={isOwner ? [{ name: 'delete', label: 'Delete' }] : undefined}
+          onAccessibilityAction={(e) => {
+            if (e.nativeEvent.actionName === 'delete') onDelete(item.id);
+          }}
           style={[
             styles.card,
             { backgroundColor: colors.card, shadowColor: colors.border },

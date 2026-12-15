@@ -205,8 +205,9 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
 
       <ConfirmationModal
         visible={confirmVisible}
-        title="Delete Item"
-        message="Are you sure you want to delete this item? This action cannot be undone."
+        title="Delete Item?"
+        message="It will be removed from this list for everyone it's shared with. This can't be undone."
+        confirmText="Delete"
         onConfirm={handleConfirmDelete}
         onCancel={() => setConfirmVisible(false)}
       />
@@ -227,6 +228,10 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
         onClose={() => setSelectedItem(null)}
         onToggleClaim={handleClaimToggle}
         onEdit={handleEditItem}
+        onDelete={(item) => {
+          setSelectedItem(null);
+          handleDeletePress(item.id);
+        }}
       />
     </SafeAreaView>
   );
