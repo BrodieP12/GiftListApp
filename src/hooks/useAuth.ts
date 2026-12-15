@@ -11,6 +11,7 @@ import { CrashLogger } from '../services/LoggingService';
 import { PushNotificationService } from '../services/PushNotificationService';
 import * as Sentry from '@sentry/react-native';
 import { posthog } from '../config/posthog';
+import { AnalyticsConsent } from '../services/AnalyticsConsent';
 
 /**
  * Auth state/context module.
@@ -54,6 +55,16 @@ interface AuthContextType {
   updateAutoRefineDetails: (enabled: boolean) => void;
   /** Updates the in-memory profile after the profile photo was set (URL) or removed (null). */
   updatePhotoURL: (photoURL: string | null) => void;
+  /** Updates the in-memory profile after "Share usage data" was saved (true = off). */
+  updateAnalyticsOptOut: (optOut: boolean) => void;
+  /**
+   * Call before creating an account: no analytics until `finishSignUp`,
+   * since the profile the app loads mid-sign-up doesn't yet say whether the
+   * account is a child's.
+   */
+  beginSignUp: () => void;
+  /** Call once the new profile is saved (or sign-up failed): reloads it and applies it. */
+  finishSignUp: () => Promise<void>;
   /** True from an accepted reset link until the new password is saved. */
   isRecoveringPassword: boolean;
   /** Saves the new password, ends recovery and signs the user in. */
@@ -74,6 +85,9 @@ const AuthContext = createContext<AuthContextType>({
   updateUsername: () => {},
   updateAutoRefineDetails: () => {},
   updatePhotoURL: () => {},
+  updateAnalyticsOptOut: () => {},
+  beginSignUp: () => {},
+  finishSignUp: async () => {},
   isRecoveringPassword: false,
   setNewPassword: async () => {},
   cancelPasswordRecovery: async () => {},
@@ -119,6 +133,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // a rejected link doesn't flash the new-password screen.
   const recoveringRef = useRef(false);
   const handledLinks = useRef(new Set<string>());
+  // True from beginSignUp until finishSignUp has the saved profile.
+  const signingUpRef = useRef(false);
+  // Counts profile reads: a read that finishes after a newer one started is
+  // stale (mid-sign-up, the one started by the sign-in event can return the
+  // blank row after the full profile was saved) and is ignored.
+  const profileReadSeq = useRef(0);
 
   /** Sets the recovery flag in both the ref (for listeners) and state (for rendering). */
   const setRecovering = (value: boolean) => {
@@ -253,9 +273,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
    */
   const loadProfile = async (uid: string, email: string) => {
     profileUid.current = uid;
+    const seq = ++profileReadSeq.current;
     setLoading(true);
     try {
       let profile = await UserService.getUserProfile(uid);
+      if (seq !== profileReadSeq.current) return;
       if (!profile) {
         profile = createDefaultUser(uid, email);
         await UserService.createUserProfile(profile);
@@ -270,6 +292,42 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  // Tracking follows the loaded profile: on for an account that may be
+  // tracked, off for under-13s, people who turned it off, and once signed
+  // out. Skipped while loading, so the launch doesn't switch it off before
+  // the saved session's profile is back, and mid-sign-up (see beginSignUp).
+  useEffect(() => {
+    if (loading || signingUpRef.current) return;
+    AnalyticsConsent.apply(user);
+  }, [user, loading]);
+
+  const beginSignUp = () => {
+    signingUpRef.current = true;
+    AnalyticsConsent.pause();
+  };
+
+  const finishSignUp = async () => {
+    const seq = ++profileReadSeq.current;
+    try {
+      const { data } = await supabase.auth.getSession();
+      const uid = data.session?.user.id;
+      if (!uid) {
+        // No session (sign-up failed, or the email must be confirmed first):
+        // the profile is applied when they sign in.
+        signingUpRef.current = false;
+        return;
+      }
+      const profile = await UserService.getUserProfile(uid);
+      if (!profile || seq !== profileReadSeq.current) return;
+      signingUpRef.current = false;
+      setUser(profile);
+      AnalyticsConsent.apply(profile);
+    } catch (error) {
+      // Tracking stays off for this session rather than guess the age.
+      CrashLogger.error(error, 'AuthProvider.finishSignUp');
+    }
+  };
+
   // Signs out of Supabase Auth. Intentionally does not clear `user`/
   // `session` itself - the `onAuthStateChange` listener above receives
   // the resulting sign-out event and clears local state there, so there
@@ -277,6 +335,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // whether it was triggered by this call or by an external event (e.g.
   // token invalidated, signed out in another tab).
   const logout = async () => {
+    // Recorded first: signing out resets the analytics identity.
+    AnalyticsConsent.capture('logged_out');
     // Stop pushes to this phone first: removing the token needs the session.
     await PushNotificationService.unregister();
     await supabase.auth.signOut();
@@ -285,6 +345,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   /** Saves the new password, ends recovery and loads the profile (signs in). */
   const setNewPassword = async (password: string) => {
     await AuthService.updatePassword(password);
+    AnalyticsConsent.capture('password_reset_completed');
     setRecovering(false);
     const { data } = await supabase.auth.getSession();
     const current = data.session;
@@ -294,6 +355,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   /** Abandons password recovery and signs the recovery session out locally. */
   const cancelPasswordRecovery = async () => {
     if (!recoveringRef.current) return;
+    AnalyticsConsent.capture('password_reset_cancelled');
     // Local sign-out needs no network, so the recovery session can't be left
     // behind on the device. The SIGNED_OUT event also clears the flag.
     // Like logout, first stop pushes to this phone for an account that was
@@ -348,13 +410,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser((prev) => (prev ? { ...prev, photoURL } : null));
   };
 
+  /** Updates the in-memory profile after "Share usage data" was saved; tracking follows. */
+  const updateAnalyticsOptOut = (analyticsOptOut: boolean) => {
+    setUser((prev) => (prev ? { ...prev, analyticsOptOut } : null));
+  };
+
   return React.createElement(
     AuthContext.Provider,
     {
       value: {
         user, session, loading, logout,
         updateUserPreferences, updateNotificationPreferences, updateUsername, updateAutoRefineDetails,
-        updatePhotoURL, isRecoveringPassword, setNewPassword, cancelPasswordRecovery, deleteAccount,
+        updatePhotoURL, updateAnalyticsOptOut, beginSignUp, finishSignUp,
+        isRecoveringPassword, setNewPassword, cancelPasswordRecovery, deleteAccount,
       },
     },
     children

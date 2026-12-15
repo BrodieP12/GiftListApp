@@ -26,6 +26,9 @@ import {
 } from '../services/UserService';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { CrashLogger } from '../services/LoggingService';
+import { AnalyticsConsent } from '../services/AnalyticsConsent';
+import { isUnder13 } from '../utils/age';
+import { useAuth } from '../hooks/useAuth';
 import { UpdateService } from '../services/UpdateService';
 import { WhatsNewService, latestKeyFor } from '../services/WhatsNewService';
 
@@ -54,6 +57,9 @@ const Checkbox = ({ value, onValueChange, label, themeColors }: any) => {
     style={styles.checkboxRow} 
     onPress={() => onValueChange(!value)}
     activeOpacity={0.7}
+    accessibilityRole="checkbox"
+    accessibilityState={{ checked: !!value }}
+    accessibilityLabel={label}
   >
     <View style={[
       styles.checkboxBase, 
@@ -80,6 +86,7 @@ const Checkbox = ({ value, onValueChange, label, themeColors }: any) => {
  */
 export const CreateProfile = ({ navigation }: any) => {
   const { colors } = useAppTheme();
+  const { beginSignUp, finishSignUp } = useAuth();
   const styles = createStyles(colors);
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -105,16 +112,12 @@ export const CreateProfile = ({ navigation }: any) => {
   const [acceptedDataProcessing, setAcceptedDataProcessing] = useState(false);
 
   // COPPA age check: whenever the birthday changes, recompute whether the
-  // user is a minor (under 13) using a simple year-difference comparison
-  // (not full month/day precision — good enough for gating the parental
-  // consent field, not used as a legal age-verification system). Driving
-  // `isMinor` from an effect (rather than inline) keeps it in sync even if
-  // birthday is changed after the user already saw/dismissed the warning.
+  // user is under 13, to the day (a child a week short of 13 is under 13).
+  // Driving `isMinor` from an effect (rather than inline) keeps it in sync
+  // even if birthday is changed after the user already saw the warning.
   useEffect(() => {
     if (birthday) {
-      const year = birthday.getFullYear();
-      const currentYear = new Date().getFullYear();
-      setIsMinor((currentYear - year) < 13);
+      setIsMinor(isUnder13(birthday));
     } else {
       setIsMinor(false);
     }
@@ -250,6 +253,8 @@ export const CreateProfile = ({ navigation }: any) => {
     }
 
     setIsSubmitting(true);
+    // No analytics until the saved profile says whether this is a child's account.
+    beginSignUp();
     try {
       // 3. Registration (throws "An account with this email already exists."
       // for a taken email)
@@ -273,11 +278,14 @@ export const CreateProfile = ({ navigation }: any) => {
       await UserService.createUserProfile(newUser);
       // New accounts start on the current version: no "What's new" for them.
       await WhatsNewService.markSeen(latestKeyFor(UpdateService.getCurrentVersion()));
+      // Sent by finishSignUp below, unless the account is under 13.
+      AnalyticsConsent.capture('signed_up');
       Alert.alert('Success', 'Account created successfully!');
     } catch (error: any) {
       CrashLogger.error(error);
       Alert.alert('Registration Failed', error.message || "An unexpected error occurred.");
     } finally {
+      await finishSignUp();
       setIsSubmitting(false);
     }
   };
@@ -329,7 +337,7 @@ export const CreateProfile = ({ navigation }: any) => {
                  />
               </View>
 
-              <Text style={[styles.label, { color: themeColors.text }]}>First Name</Text>
+              <Text style={[styles.label, { color: themeColors.text }]}>First Name (optional)</Text>
               <View style={[styles.inputWrapper, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}>
                  <FontAwesome5 name="id-card" size={16} color={themeColors.subtext} style={styles.inputIcon} />
                  <TextInput
@@ -342,7 +350,7 @@ export const CreateProfile = ({ navigation }: any) => {
                  />
               </View>
 
-              <Text style={[styles.label, { color: themeColors.text }]}>Last Name</Text>
+              <Text style={[styles.label, { color: themeColors.text }]}>Last Name (optional)</Text>
               <View style={[styles.inputWrapper, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}>
                  <FontAwesome5 name="id-card" size={16} color={themeColors.subtext} style={styles.inputIcon} />
                  <TextInput
@@ -356,6 +364,9 @@ export const CreateProfile = ({ navigation }: any) => {
               </View>
 
               <Text style={[styles.label, { color: themeColors.text }]}>Birthday</Text>
+              <Text style={[styles.fieldHint, { color: themeColors.subtext }]}>
+                Used to give accounts of children under 13 extra protection.
+              </Text>
               <TouchableOpacity onPress={() => setShowDatePicker(true)} activeOpacity={0.7}>
                 <View style={[styles.inputWrapper, { backgroundColor: themeColors.card, borderColor: themeColors.border, minHeight: 48, justifyContent: 'center' }]}>
                   <FontAwesome5 name="calendar-alt" size={16} color={themeColors.subtext} style={styles.inputIcon} />
@@ -368,6 +379,7 @@ export const CreateProfile = ({ navigation }: any) => {
               {showDatePicker && (
                 <DateTimePicker
                   value={birthday || new Date()}
+                  maximumDate={new Date()}
                   mode="date"
                   display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                   onChange={(event: any, selectedDate?: Date) => {
@@ -478,24 +490,27 @@ export const CreateProfile = ({ navigation }: any) => {
                   </View>
                 ) : (
                   <>
-                    {isEUUser && (
-                       <View style={[styles.card, { backgroundColor: themeColors.card, borderColor: themeColors.border, marginBottom: 16 }]}>
-                         <Checkbox 
-                           value={isEUUser} 
-                           onValueChange={setIsEUUser} 
-                           label="I am an EU/EEA resident" 
-                           themeColors={themeColors} 
-                         />
-                         <View style={{ marginTop: 12, borderTopWidth: 1, borderTopColor: themeColors.border, paddingTop: 12 }}>
-                           <Checkbox 
-                             value={acceptedDataProcessing} 
-                             onValueChange={setAcceptedDataProcessing} 
-                             label="I consent to the processing of my data under GDPR regulations."
-                             themeColors={themeColors} 
-                           />
-                         </View>
-                       </View>
-                    )}
+                    {/* Always shown, so anyone can say where they live: hiding it
+                        unless the location guess said EU meant EU residents it
+                        missed couldn't tick it, and unticking it hid it for good. */}
+                    <View style={[styles.card, { backgroundColor: themeColors.card, borderColor: themeColors.border, marginBottom: 16 }]}>
+                      <Checkbox
+                        value={isEUUser}
+                        onValueChange={setIsEUUser}
+                        label="I live in the EU or EEA"
+                        themeColors={themeColors}
+                      />
+                      {isEUUser && (
+                        <View style={{ marginTop: 12, borderTopWidth: 1, borderTopColor: themeColors.border, paddingTop: 12 }}>
+                          <Checkbox
+                            value={acceptedDataProcessing}
+                            onValueChange={setAcceptedDataProcessing}
+                            label="I consent to the processing of my data under GDPR regulations."
+                            themeColors={themeColors}
+                          />
+                        </View>
+                      )}
+                    </View>
 
                     <View style={[styles.card, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}>
                        <Checkbox 
@@ -582,6 +597,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: '600',
+    marginBottom: 8,
+  },
+  fieldHint: {
+    fontSize: 12,
+    marginTop: -4,
     marginBottom: 8,
   },
   inputWrapper: {

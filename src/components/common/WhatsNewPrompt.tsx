@@ -13,6 +13,7 @@ import { UpdateService } from '../../services/UpdateService';
 import { WhatsNewService, notesToShowOnLaunch, latestKeyFor } from '../../services/WhatsNewService';
 import { RELEASE_NOTES, ReleaseNote } from '../../constants/releaseNotes';
 import { WhatsNewModal } from './WhatsNewModal';
+import { posthog } from '../../config/posthog';
 
 /** Props for `WhatsNewPrompt`. */
 interface WhatsNewPromptProps {
@@ -42,6 +43,7 @@ export const WhatsNewPrompt = ({ onDone }: WhatsNewPromptProps) => {
         return;
       }
       setNotes(unseen);
+      posthog?.capture('whats_new_opened', { source: 'launch', notes: unseen.length });
       WhatsNewService.markSeen(latestKeyFor(currentVersion));
     });
   }, [hasSavedProfile, onDone]);
@@ -59,6 +61,7 @@ export const WhatsNewPrompt = ({ onDone }: WhatsNewPromptProps) => {
           ? () => {
               setShowingAll(true);
               setNotes(RELEASE_NOTES);
+              posthog?.capture('whats_new_show_all_tapped');
             }
           : undefined
       }

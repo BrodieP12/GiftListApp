@@ -38,6 +38,17 @@ export function parseUrlInput(text: string): ParsedUrl {
 }
 
 /**
+ * The site part of a link, without "www.", for analytics: "amazon.com" from
+ * "https://www.amazon.com/dp/123". Null when it isn't a web link. Only the
+ * domain is ever recorded, never the full link.
+ */
+export function linkDomain(url: string | null | undefined): string | null {
+  if (!url || !isWebUrl(url)) return null;
+  const host = /^https?:\/\/([^/:?#]+)/i.exec(url)?.[1];
+  return host ? host.toLowerCase().replace(/^www\./, '') : null;
+}
+
+/**
  * Opens an item's store link in the browser. Anything that isn't an http(s)
  * link is ignored, so a list can't make someone's phone open another app.
  */

@@ -18,6 +18,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { Alert, AppState } from 'react-native';
 import { useUpdates } from 'expo-updates';
 import { UpdateService } from '../services/UpdateService';
+import { UpdatePromptPacing } from '../services/UpdatePromptPacing';
 import {
   OtaUpdateService,
   OTA_CHECK_INTERVAL_MS,
@@ -132,18 +133,32 @@ export const UpdateProvider = ({ children }: { children: React.ReactNode }) => {
     return () => sub.remove();
   }, []);
 
-  // Once per launch: resume/force an update, or offer Play's flexible prompt.
+  // Once per launch: resume/force an update, or offer an optional one.
+  // Optional prompts (restart to install, Play's flexible sheet) show at
+  // most once every few days (UpdatePromptPacing), so "Later" is respected;
+  // a required update is never held back.
   useEffect(() => {
     if (!playUpdate || promptedThisLaunch.current) return;
-    if (playUpdate.installStatus === 'downloaded') {
+    const isForced = !!updateInfo?.isForced;
+    const prompt = (show: () => void) => {
       promptedThisLaunch.current = true;
-      askToRestart();
-    } else if (playUpdate.inProgress || (updateInfo?.isForced && playUpdate.available)) {
+      if (isForced) {
+        show();
+        return;
+      }
+      UpdatePromptPacing.mayPrompt().then((may) => {
+        if (!may) return;
+        UpdatePromptPacing.markPrompted();
+        show();
+      });
+    };
+    if (playUpdate.installStatus === 'downloaded') {
+      prompt(askToRestart);
+    } else if (playUpdate.inProgress || (isForced && playUpdate.available)) {
       promptedThisLaunch.current = true;
       openUpdate();
     } else if (playUpdate.available && playUpdate.flexibleAllowed) {
-      promptedThisLaunch.current = true;
-      UpdateService.startPlayUpdate(false);
+      prompt(() => UpdateService.startPlayUpdate(false));
     }
   }, [playUpdate, updateInfo?.isForced, openUpdate]);
 

@@ -14,7 +14,9 @@ import {
   StyleSheet,
   ViewStyle,
   TextStyle,
-  StyleProp
+  StyleProp,
+  AccessibilityActionInfo,
+  AccessibilityActionEvent,
 } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -44,6 +46,11 @@ interface ButtonProps {
   iconPosition?: 'left' | 'right';
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
+  /** What a screen reader says, when `title` alone isn't enough ("View" → "Open Christmas"). */
+  accessibilityLabel?: string;
+  /** Extra screen-reader actions, e.g. one standing in for a swipe. */
+  accessibilityActions?: AccessibilityActionInfo[];
+  onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
 }
 
 /**
@@ -62,6 +69,9 @@ export const Button = ({
   iconPosition = 'left',
   style,
   textStyle,
+  accessibilityLabel,
+  accessibilityActions,
+  onAccessibilityAction,
 }: ButtonProps) => {
   const { colors } = useAppTheme();
 
@@ -96,6 +106,11 @@ export const Button = ({
       onPress={onPress}
       disabled={disabled || loading}
       activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={onAccessibilityAction}
     >
       {loading ? (
         <ActivityIndicator color={getTextColor()} />

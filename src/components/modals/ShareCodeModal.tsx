@@ -23,6 +23,7 @@ import * as Clipboard from 'expo-clipboard';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 import { ShareService } from '../../services/ShareService';
+import { posthog } from '../../config/posthog';
 
 /** Props for {@link ShareCodeModal}. `shareCode` is the list's join code to
  * display and copy; `onClose` dismisses the modal (via "Done" or the
@@ -53,9 +54,10 @@ export const ShareCodeModal = ({
   const styles = createStyles(colors);
 
   // Copies the share code to the system clipboard and confirms via a
-  // native Alert — no other feedback/analytics side effect here.
+  // native Alert.
   const handleCopy = async () => {
     await Clipboard.setStringAsync(shareCode);
+    posthog?.capture('share_code_copied', { source: 'list_created' });
     Alert.alert('Copied!', 'Share code copied to clipboard.');
   };
 

@@ -15,6 +15,7 @@ import { StackScreenProps } from '@react-navigation/stack';
 import { AuthStackParamList } from '../navigation/AppNavigator';
 import { AuthService } from '../services/AuthService';
 import { CrashLogger } from '../services/LoggingService';
+import { posthog } from '../config/posthog';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 
 /** Props for `ResetPasswordScreen`. */
@@ -59,6 +60,7 @@ export const ResetPasswordScreen = ({ route }: Props) => {
     setLoading(true);
     try {
       await AuthService.sendPasswordReset(trimmed);
+      posthog?.capture('password_reset_requested', { resend: step === 'sent' });
       if (step === 'sent') Alert.alert('Email Sent', 'Check your inbox for a new reset link.');
       setStep('sent');
       setCooldown(RESEND_COOLDOWN_SECONDS);

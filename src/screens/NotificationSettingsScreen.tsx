@@ -19,6 +19,7 @@ import { useLists } from '../hooks/useLists';
 import { useNotifications } from '../hooks/useNotifications';
 import { NotificationService } from '../services/NotificationService';
 import { CrashLogger } from '../services/LoggingService';
+import { posthog } from '../config/posthog';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import {
   NotificationEventConfig,
@@ -102,6 +103,11 @@ export const NotificationSettingsScreen = () => {
       try {
         setSaving(true);
         await savePreferences(nextPrefs);
+        posthog?.capture('notification_preferences_updated', {
+          global_enabled: nextPrefs.globalEnabled,
+          muted_lists: nextPrefs.mutedListIds.length,
+          muted_conversations: nextPrefs.mutedConversationIds.length,
+        });
         return true;
       } catch (err: any) {
         CrashLogger.error(err, 'NotificationSettingsScreen.persistDraft');
@@ -234,6 +240,7 @@ export const NotificationSettingsScreen = () => {
   /** Asks the OS for notification permission and records the answer. */
   const handleRequestPermission = async () => {
     const granted = await NotificationService.requestPermissions();
+    posthog?.capture('notification_permission_requested', { granted, source: 'settings' });
     setPermissionGranted(granted);
     if (!granted) {
       Alert.alert(

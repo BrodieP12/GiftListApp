@@ -217,6 +217,8 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
       <TouchableOpacity
         style={[styles.fab, { backgroundColor: colors.primary, right: 24 }]}
         onPress={() => setCreateModalVisible(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Create a list"
       >
         <FontAwesome5 name="plus" size={22} color={colors.onPrimary} />
       </TouchableOpacity>
@@ -224,6 +226,8 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
       <TouchableOpacity
         style={[styles.fab, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, right: 90 }]}
         onPress={() => setJoinModalVisible(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Join a list with a code"
       >
         <FontAwesome5 name="sign-in-alt" size={20} color={colors.primary} />
       </TouchableOpacity>
@@ -253,12 +257,12 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
 
       <ConfirmationModal
         visible={confirmDeleteVisible1}
-        title="Archive or Delete List"
-        message="Would you like to archive this list or permanently delete it."
+        title="Archive or Delete List?"
+        message="Archiving hides the list from you and everyone it's shared with. You can bring it back from Settings › Archived Lists. Deleting removes the list and its items for you and everyone it's shared with, for good."
         type="danger"
         buttons={[
           {text: 'Archive', onPress: () => handleConfirmArchive() },
-          {text: 'Delete', variant: 'danger', onPress: () => handleConfirmDelete() },
+          {text: 'Delete for Good', variant: 'danger', onPress: () => handleConfirmDelete() },
           {text: 'Cancel', variant: 'cancel', onPress: () => setConfirmDeleteVisible1(false)}
         ]}
       />

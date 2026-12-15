@@ -9,6 +9,7 @@ import { Conversation } from '../types/models';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { AppStackParamList } from '../navigation/AppNavigator';
 import { RowAvatar } from '../components/common/RowAvatar';
+import { posthog } from '../config/posthog';
 
 /**
  * ConversationsScreen
@@ -54,7 +55,10 @@ export const ConversationsScreen = ({ navigation }: { navigation: NavProp }) => 
     return (
       <TouchableOpacity
         style={styles.row}
-        onPress={() => navigation.navigate('Conversation', { conversationId: item.id })}
+        onPress={() => {
+          posthog?.capture('conversation_opened', { source: 'inbox' });
+          navigation.navigate('Conversation', { conversationId: item.id });
+        }}
       >
         <RowAvatar photoURL={other?.photoURL} name={name} style={styles.avatar} textStyle={styles.avatarText} />
         <View style={styles.rowInfo}>

@@ -57,10 +57,9 @@ export const FeedbackModal = ({ visible, onClose }: FeedbackModalProps) => {
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [type, setType] = useState<FeedbackType>('general');
 
-  // Validates and submits the feedback form. `user.uid` is always sent (so
-  // submissions are still traceable/moderatable server-side) even when
-  // `isAnonymous` is true — anonymity here only affects the email shown to
-  // whoever reviews feedback, not the underlying auth attribution.
+  // Validates and submits the feedback form. When `isAnonymous` is on,
+  // FeedbackService stores neither the user's id nor their email, and no
+  // analytics event is sent, so the feedback can't be traced back to them.
   const handleSubmit = async () => {
     if (!user) return;
     if (!text.trim()) {
@@ -78,14 +77,12 @@ export const FeedbackModal = ({ visible, onClose }: FeedbackModalProps) => {
         isAnonymous
       );
 
-      posthog?.capture('feedback_submitted', {
-        feedback_type: type,
-        is_anonymous: isAnonymous,
-      });
-      PostHogLogger.info('feedback submitted', {
-        feedback_type: type,
-        is_anonymous: isAnonymous,
-      });
+      // Anonymous feedback sends analytics nothing: an event tied to the
+      // account at the same moment would show who wrote it.
+      if (!isAnonymous) {
+        posthog?.capture('feedback_submitted', { feedback_type: type });
+        PostHogLogger.info('feedback submitted', { feedback_type: type });
+      }
       Alert.alert('Thank You', 'We appreciate your feedback!');
       setText('');
       setType('general');

@@ -25,6 +25,9 @@ jest.mock('../../services/PushNotificationService', () => ({
   PushNotificationService: { unregister: jest.fn().mockResolvedValue(undefined) },
 }));
 jest.mock('../../services/LoggingService', () => ({ CrashLogger: { error: jest.fn() } }));
+jest.mock('../../services/AnalyticsConsent', () => ({
+  AnalyticsConsent: { apply: jest.fn(), pause: jest.fn(), capture: jest.fn() },
+}));
 jest.mock('../../services/UserService', () => ({
   UserService: {
     getUserProfile: jest.fn(),
@@ -36,6 +39,7 @@ jest.mock('../../services/UserService', () => ({
 import { supabase } from '../../api/supabase';
 import { UserService } from '../../services/UserService';
 import { PushNotificationService } from '../../services/PushNotificationService';
+import { AnalyticsConsent } from '../../services/AnalyticsConsent';
 
 const auth = supabase.auth as unknown as Record<string, jest.Mock>;
 const recoverySession = { user: { id: 'uid-1', email: 'jane@example.com' } };
@@ -233,5 +237,83 @@ describe('AuthProvider profile loading', () => {
       listener('SIGNED_IN', { user: { id: 'uid-2', email: 'sam@example.com' } });
     });
     expect(UserService.getUserProfile).toHaveBeenLastCalledWith('uid-2');
+  });
+});
+
+describe('AuthProvider analytics consent', () => {
+  const session = { user: { id: 'uid-1', email: 'kid@example.com' } };
+  // The row the database creates at sign-up, before the full profile is saved.
+  const blankRow = { uid: 'uid-1', minorProtection: { isMinor: false } };
+  const savedChild = { uid: 'uid-1', minorProtection: { isMinor: true } };
+  const consent = AnalyticsConsent as unknown as Record<string, jest.Mock>;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(null);
+    jest.spyOn(Linking, 'addEventListener').mockImplementation((() => ({ remove: jest.fn() })) as any);
+    auth.onAuthStateChange.mockImplementation((cb: Listener) => {
+      listener = cb;
+      return { data: { subscription: { unsubscribe: jest.fn() } } };
+    });
+  });
+
+  test('applies the profile loaded at launch, and only once it has loaded', async () => {
+    auth.getSession.mockResolvedValue({ data: { session } });
+    (UserService.getUserProfile as jest.Mock).mockResolvedValue(profile);
+    await renderProvider();
+    expect(consent.apply).toHaveBeenCalledWith(profile);
+    expect(consent.apply).not.toHaveBeenCalledWith(null);
+  });
+
+  test("mid-sign-up, never applies the blank row; applies the child's saved profile", async () => {
+    auth.getSession.mockResolvedValue({ data: { session: null } });
+    const get = await renderProvider();
+    consent.apply.mockClear();
+
+    act(() => get().beginSignUp());
+    expect(consent.pause).toHaveBeenCalled();
+
+    // Registering signs in: the provider loads the blank row.
+    (UserService.getUserProfile as jest.Mock).mockResolvedValue(blankRow);
+    await act(async () => {
+      listener('SIGNED_IN', session);
+    });
+    expect(consent.apply).not.toHaveBeenCalled();
+
+    // The full profile is saved; finishing reads it back.
+    auth.getSession.mockResolvedValue({ data: { session } });
+    (UserService.getUserProfile as jest.Mock).mockResolvedValue(savedChild);
+    await act(async () => {
+      await get().finishSignUp();
+    });
+    expect(get().user).toEqual(savedChild);
+    expect(consent.apply).toHaveBeenCalledWith(savedChild);
+    expect(consent.apply).not.toHaveBeenCalledWith(blankRow);
+  });
+
+  test('a blank-row read that finishes after the saved profile is ignored', async () => {
+    auth.getSession.mockResolvedValue({ data: { session: null } });
+    const get = await renderProvider();
+    act(() => get().beginSignUp());
+
+    let returnBlankRow!: (row: unknown) => void;
+    (UserService.getUserProfile as jest.Mock).mockReturnValueOnce(
+      new Promise((resolve) => { returnBlankRow = resolve; }),
+    );
+    await act(async () => {
+      listener('SIGNED_IN', session);
+    });
+
+    auth.getSession.mockResolvedValue({ data: { session } });
+    (UserService.getUserProfile as jest.Mock).mockResolvedValueOnce(savedChild);
+    await act(async () => {
+      await get().finishSignUp();
+    });
+    await act(async () => {
+      returnBlankRow(blankRow);
+    });
+
+    expect(get().user).toEqual(savedChild);
+    expect(consent.apply).not.toHaveBeenCalledWith(blankRow);
   });
 });

@@ -279,7 +279,7 @@ export const ListEditScreen = () => {
   const copyToClipboard = async () => {
     if (list?.shareCode) {
       await Clipboard.setStringAsync(list.shareCode);
-      posthog?.capture('share_code_copied');
+      posthog?.capture('share_code_copied', { source: 'list_edit' });
       Alert.alert('Copied', 'Share code copied to clipboard');
     }
   };

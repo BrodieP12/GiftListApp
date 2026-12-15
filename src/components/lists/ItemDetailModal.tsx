@@ -2,8 +2,8 @@
  * ItemDetailModal.tsx
  *
  * Bottom-sheet modal showing full detail for a single gift item (swipeable
- * photos, name, price, description, substitutions badge, external link, and
- * a claim/unclaim button) — an expanded view compared to the compact
+ * photos, name, price, description, substitutions badge, external link with
+ * a copy-link button, and a claim/unclaim button) — an expanded view compared to the compact
  * {@link GiftItemRow} used in list rows. Presence of `item` (non-null)
  * controls the modal's visibility, so the parent screen conditionally
  * renders this by passing the selected item or `null`.
@@ -13,17 +13,22 @@
  * an "Edit Item" button instead. Someone who claimed the item is told when
  * the owner changed it after they claimed it.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Modal, View, Text, ScrollView, TouchableOpacity,
   StyleSheet, Pressable, useWindowDimensions,
 } from 'react-native';
 import { PhotoCarousel } from '../common/PhotoCarousel';
 import { FontAwesome5 } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { GiftItemUI, ItemClaim } from '../../types/models';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
-import { openItemLink } from '../../utils/url';
+import { linkDomain, openItemLink } from '../../utils/url';
 import { isChangedSinceClaimed } from '../../utils/claims';
+import { posthog } from '../../config/posthog';
+
+/** How long the copy button shows "Copied!" before going back to "Copy Link". */
+export const COPIED_FEEDBACK_MS = 2000;
 
 /** Props for `ItemDetailModal`. */
 interface Props {
@@ -34,10 +39,12 @@ interface Props {
   onToggleClaim: (itemId: string, currentClaimer: string | null) => void;
   /** Opens the edit form; only used when `isOwner` is true. */
   onEdit?: (item: GiftItemUI) => void;
+  /** Starts deleting the item (the caller confirms); only used when `isOwner` is true. */
+  onDelete?: (item: GiftItemUI) => void;
 }
 
 /** Bottom sheet with an item's full details, link, photo and (for non-owners) claim button. */
-export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggleClaim, onEdit }: Props) => {
+export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggleClaim, onEdit, onDelete }: Props) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
   // The photo shown full screen, or null when none is.
@@ -45,9 +52,19 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
   const imageExpanded = expandedIndex !== null;
   const { height: windowHeight } = useWindowDimensions();
 
+  // True for a moment after the link is copied, so the button can say so.
+  const [linkCopied, setLinkCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     setExpandedIndex(null);
+    setLinkCopied(false);
   }, [item?.id]);
+
+  // Don't let the "Copied!" timer fire after the sheet closes.
+  useEffect(() => () => {
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+  }, []);
 
   // No item selected -> render nothing (hooks must stay above this line).
   if (!item) return null;
@@ -59,6 +76,16 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
   const displayPrice = item.price && item.price > 0 ? `$${item.price.toFixed(2)}` : 'Price not set';
   const photos = item.imageUris?.length ? item.imageUris : item.imageUri ? [item.imageUri] : [];
 
+  /** Copies the item's link and briefly shows "Copied!" on the button. */
+  const copyLink = async () => {
+    if (!item.url) return;
+    await Clipboard.setStringAsync(item.url);
+    posthog?.capture('item_url_copied', { is_owner: isOwner, domain: linkDomain(item.url) });
+    setLinkCopied(true);
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setLinkCopied(false), COPIED_FEEDBACK_MS);
+  };
+
 
   return (
     <Modal
@@ -69,7 +96,13 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
     >
       <Pressable style={styles.backdrop} onPress={onClose} />
       <View style={[styles.sheet, { backgroundColor: colors.card }]}>
-        <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+        <TouchableOpacity
+          style={styles.closeBtn}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          hitSlop={12}
+        >
           <FontAwesome5 name="times" size={18} color={colors.textDim} />
         </TouchableOpacity>
 
@@ -103,10 +136,37 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
           )}
 
           {item.url && (
-            <TouchableOpacity style={[styles.linkBtn, { borderColor: colors.primary }]} onPress={() => openItemLink(item.url)}>
-              <FontAwesome5 name="external-link-alt" size={14} color={colors.primary} style={{ marginRight: 8 }} />
-              <Text style={[styles.linkBtnText, { color: colors.primary }]}>Open Link</Text>
-            </TouchableOpacity>
+            <View style={styles.linkRow}>
+              <TouchableOpacity
+                style={[styles.linkBtn, { borderColor: colors.primary }]}
+                onPress={() => {
+                  posthog?.capture('item_link_opened', { source: 'item_detail', is_owner: isOwner, domain: linkDomain(item.url) });
+                  openItemLink(item.url);
+                }}
+                accessibilityRole="link"
+                accessibilityLabel="Open item link"
+              >
+                <FontAwesome5 name="external-link-alt" size={14} color={colors.primary} style={{ marginRight: 8 }} />
+                <Text style={[styles.linkBtnText, { color: colors.primary }]}>Open Link</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.linkBtn, { borderColor: colors.primary }]}
+                onPress={copyLink}
+                accessibilityRole="button"
+                accessibilityLabel={linkCopied ? 'Link copied' : 'Copy item link'}
+                testID="copy-item-link"
+              >
+                <FontAwesome5
+                  name={linkCopied ? 'check' : 'copy'}
+                  size={14}
+                  color={colors.primary}
+                  style={{ marginRight: 8 }}
+                />
+                <Text style={[styles.linkBtnText, { color: colors.primary }]}>
+                  {linkCopied ? 'Copied!' : 'Copy Link'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           )}
 
           {changedSinceMyClaim && (
@@ -125,6 +185,19 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
               accessibilityRole="button"
             >
               <Text style={styles.claimBtnText}>Edit Item</Text>
+            </TouchableOpacity>
+          )}
+
+          {/* Also reachable by swiping the row, but a swipe is easy to miss. */}
+          {isOwner && onDelete && (
+            <TouchableOpacity
+              style={styles.deleteBtn}
+              onPress={() => onDelete(item)}
+              accessibilityRole="button"
+              testID="delete-item"
+            >
+              <FontAwesome5 name="trash" size={14} color={colors.danger} style={{ marginRight: 8 }} />
+              <Text style={[styles.deleteBtnText, { color: colors.danger }]}>Delete Item</Text>
             </TouchableOpacity>
           )}
 
@@ -242,6 +315,23 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontWeight: '600',
     fontSize: 13,
   },
+  deleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    marginTop: 4,
+  },
+  deleteBtnText: {
+    fontWeight: '600',
+    fontSize: 15,
+  },
+  linkRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 16,
+  },
   linkBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -249,7 +339,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: 8,
     paddingVertical: 10,
     paddingHorizontal: 20,
-    marginBottom: 16,
   },
   linkBtnText: {
     fontWeight: '600',

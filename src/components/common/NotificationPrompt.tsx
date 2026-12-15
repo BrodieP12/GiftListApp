@@ -15,6 +15,7 @@ import { useAppUpdate } from '../../hooks/useAppUpdate';
 import { FeatureFlags, useFlag } from '../../hooks/useFlag';
 import { mergeNotificationPreferences } from '../../constants/notifications';
 import { NotificationService } from '../../services/NotificationService';
+import { posthog } from '../../config/posthog';
 
 /** Props for `NotificationPrompt`. */
 interface NotificationPromptProps {
@@ -58,9 +59,13 @@ export const NotificationPrompt = ({ ready }: NotificationPromptProps) => {
       cancelText="Not now"
       onConfirm={() => {
         setVisible(false);
+        posthog?.capture('notification_prompt_answered', { enabled: true });
         NotificationService.enableFromOffer();
       }}
-      onCancel={() => setVisible(false)}
+      onCancel={() => {
+        setVisible(false);
+        posthog?.capture('notification_prompt_answered', { enabled: false });
+      }}
     />
   );
 };

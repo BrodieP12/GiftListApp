@@ -35,13 +35,13 @@ beforeEach(() => mockNavigate.mockClear());
 it('shows a tile for each settings page, hiding notifications behind its flag', () => {
   mockNotificationsFlag = false;
   let tree = render();
-  expect(tileRoutes(tree)).toEqual(['AccountSettings', 'AppearanceSettings', 'ArchivedLists', 'Account']);
+  expect(tileRoutes(tree)).toEqual(['AccountSettings', 'AppearanceSettings', 'PrivacySettings', 'ArchivedLists', 'Account']);
   act(() => tree.unmount());
 
   mockNotificationsFlag = true;
   tree = render();
   expect(tileRoutes(tree)).toEqual([
-    'AccountSettings', 'AppearanceSettings', 'NotificationSettings', 'ArchivedLists', 'Account',
+    'AccountSettings', 'AppearanceSettings', 'NotificationSettings', 'PrivacySettings', 'ArchivedLists', 'Account',
   ]);
   act(() => tree.unmount());
 });

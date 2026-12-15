@@ -147,6 +147,9 @@ export const ConversationScreen = ({ route, navigation }: Props) => {
           style={[styles.sendBtn, { backgroundColor: draft.trim() ? colors.primary : colors.border }]}
           onPress={handleSend}
           disabled={!draft.trim() || sending}
+          accessibilityRole="button"
+          accessibilityLabel="Send message"
+          accessibilityState={{ disabled: !draft.trim() || sending, busy: sending }}
         >
           {sending
             ? <ActivityIndicator size="small" color={colors.onPrimary} />

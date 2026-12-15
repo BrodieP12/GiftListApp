@@ -39,7 +39,8 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import {GiftItem, GiftItemUI, ItemClaim} from '../../types/models';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { ThemeColors } from '../../theme/ThemeContext';
-import { openItemLink } from '../../utils/url';
+import { linkDomain, openItemLink } from '../../utils/url';
+import { posthog } from '../../config/posthog';
 import { isChangedSinceClaimed } from '../../utils/claims';
 
 /**
@@ -118,6 +119,8 @@ export const GiftItemRow = ({
           <TouchableOpacity
               style={styles.deleteActionButton}
               onPress={() => onDelete(item.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`Delete ${item.name}`}
           >
             <Animated.View style={{ transform: [{ scale }] }}>
               <FontAwesome5 name="trash" size={24} color={colors.onPrimary} />
@@ -148,6 +151,13 @@ export const GiftItemRow = ({
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={onPress}
+          accessibilityRole="button"
+          accessibilityHint="Shows the item's details"
+          // Screen readers can't swipe: offer the swipe's action here.
+          accessibilityActions={isOwner ? [{ name: 'delete', label: 'Delete' }] : undefined}
+          onAccessibilityAction={(e) => {
+            if (e.nativeEvent.actionName === 'delete') onDelete(item.id);
+          }}
           style={[
             styles.card,
             { backgroundColor: colors.card, shadowColor: colors.border },
@@ -198,7 +208,13 @@ export const GiftItemRow = ({
                 </View>
               )}
               {item.url && (
-                <TouchableOpacity onPress={() => openItemLink(item.url)} style={styles.linkContainer}>
+                <TouchableOpacity
+                  onPress={() => {
+                    posthog?.capture('item_link_opened', { source: 'list_row', is_owner: isOwner, domain: linkDomain(item.url) });
+                    openItemLink(item.url);
+                  }}
+                  style={styles.linkContainer}
+                >
                   <FontAwesome5 name="link" size={12} color={colors.primary} style={{ marginRight: 4 }} />
                   <Text style={[styles.linkText, { color: colors.primary }]}>View Link</Text>
                 </TouchableOpacity>

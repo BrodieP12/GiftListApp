@@ -4,6 +4,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useAppTheme, ThemeColors, ColorMode } from '../theme/ThemeContext';
 import { useReduceMotion } from '../theme/useReduceMotion';
+import { posthog } from '../config/posthog';
 
 /**
  * AppearanceSettingsScreen (Profile → Settings → Appearance)
@@ -53,6 +54,19 @@ export const AppearanceSettingsScreen = () => {
 
   const animationsOn = appearance.themedAnimations && !reduceMotion;
 
+  const chooseColorMode = (mode: ColorMode) => {
+    if (mode !== appearance.colorMode) posthog?.capture('appearance_changed', { setting: 'color_mode', value: mode });
+    setColorMode(mode);
+  };
+  const toggleSeasonalThemes = (on: boolean) => {
+    posthog?.capture('appearance_changed', { setting: 'seasonal_themes', value: on });
+    setSeasonalThemes(on);
+  };
+  const toggleThemedAnimations = (on: boolean) => {
+    posthog?.capture('appearance_changed', { setting: 'themed_animations', value: on });
+    setThemedAnimations(on);
+  };
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.card}>
@@ -65,7 +79,7 @@ export const AppearanceSettingsScreen = () => {
               <TouchableOpacity
                 key={mode}
                 style={[styles.segmentOption, selected && styles.segmentOptionSelected]}
-                onPress={() => setColorMode(mode)}
+                onPress={() => chooseColorMode(mode)}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected }}
                 accessibilityLabel={`${label} mode`}
@@ -87,7 +101,7 @@ export const AppearanceSettingsScreen = () => {
           </View>
           <Switch
             value={appearance.seasonalThemes}
-            onValueChange={setSeasonalThemes}
+            onValueChange={toggleSeasonalThemes}
             accessibilityLabel="Seasonal themes"
             testID="seasonal-themes-switch"
             {...switchColors(appearance.seasonalThemes)}
@@ -103,7 +117,7 @@ export const AppearanceSettingsScreen = () => {
             <Switch
               value={animationsOn}
               disabled={reduceMotion}
-              onValueChange={setThemedAnimations}
+              onValueChange={toggleThemedAnimations}
               accessibilityLabel="Seasonal animations"
               accessibilityHint={reduceMotion ? "Reduced motion is on in your phone's settings." : undefined}
               testID="themed-animations-switch"

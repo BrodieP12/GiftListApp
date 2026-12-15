@@ -9,13 +9,6 @@ const mockRemove = jest.fn();
 jest.mock('expo-sensors', () => ({
   Accelerometer: { setUpdateInterval: jest.fn(), addListener: jest.fn() },
 }));
-jest.mock('react-native-gesture-handler', () => {
-  const pan = { onFinalize: () => pan, runOnJS: () => pan };
-  return {
-    GestureDetector: ({ children }: { children: React.ReactNode }) => children,
-    Gesture: { Pan: () => pan },
-  };
-});
 jest.mock('./FeedbackModal', () => ({ FeedbackModal: () => null }));
 jest.mock('../../theme/FeedbackContext', () => ({
   useFeedback: () => ({ isFeedbackVisible: mockVisible, openFeedback: jest.fn(), closeFeedback: jest.fn() }),

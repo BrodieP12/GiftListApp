@@ -84,6 +84,8 @@ export const GiftListRow = ({
           <TouchableOpacity
               style={styles.deleteActionButton}
               onPress={() => onDelete?.(list.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`Archive or delete ${list.title}`}
           >
             <Animated.View style={{ transform: [{ scale }] }}>
               <FontAwesome5 name="trash" size={24} color={colors.onPrimary} />
@@ -133,6 +135,12 @@ export const GiftListRow = ({
                 icon="chevron-right"
                 iconPosition="right"
                 onPress={onPress}
+                accessibilityLabel={`Open ${list.title}`}
+                // Screen readers can't swipe: offer the swipe's action here.
+                accessibilityActions={onDelete ? [{ name: 'delete', label: 'Archive or delete' }] : undefined}
+                onAccessibilityAction={(e) => {
+                  if (e.nativeEvent.actionName === 'delete') onDelete?.(list.id);
+                }}
             />
           </View>
         </Swipeable>

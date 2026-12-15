@@ -43,6 +43,11 @@ export interface User {
    * (a list can override it). `null`: not chosen yet, so the app asks once.
    */
   autoRefineDetails?: boolean | null;
+  /**
+   * The user turned off "Share usage data" (Settings › Privacy). Accounts of
+   * children under 13 are never tracked, whatever this says.
+   */
+  analyticsOptOut?: boolean;
 
   /** Child-safety/compliance fields required before a minor can use sharing features. */
   minorProtection: {
