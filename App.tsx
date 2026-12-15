@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import './global.css';
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { LogBox, StatusBar } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { AuthProvider } from './src/hooks/useAuth';
 import { RootNavigator } from './src/navigation/AppNavigator';
 import { FeedbackTrigger } from './src/components/common/FeedbackTrigger';
 import { WhatsNewPrompt } from './src/components/common/WhatsNewPrompt';
+import { NotificationPrompt } from './src/components/common/NotificationPrompt';
 import { ErrorBoundary } from './src/components/common/ErrorBoundary';
 import { FeedbackProvider } from './src/theme/FeedbackContext';
 import { ThemeProvider, useAppTheme } from './src/theme/ThemeContext';
@@ -39,6 +40,10 @@ const ThemedStatusBar = () => {
 };
 
 function App() {
+  // The notifications offer waits until What's New is out of the way.
+  const [whatsNewDone, setWhatsNewDone] = useState(false);
+  const handleWhatsNewDone = useCallback(() => setWhatsNewDone(true), []);
+
   useEffect(() => {
     SplashScreen.hideAsync().catch(err => CrashLogger.error(err, 'SplashScreen.hideAsync'));
   }, []);
@@ -61,7 +66,8 @@ function App() {
                       <RootNavigator />
                       <SeasonalEffect />
                       <ThemedStatusBar />
-                      <WhatsNewPrompt />
+                      <WhatsNewPrompt onDone={handleWhatsNewDone} />
+                      <NotificationPrompt ready={whatsNewDone} />
                     </FeedbackTrigger>
                   </FeedbackProvider>
                 </UpdateProvider>

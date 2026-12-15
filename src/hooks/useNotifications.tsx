@@ -132,7 +132,7 @@ export const NotificationProvider = ({ navigationRef, children }: NotificationPr
 
   useEffect(() => {
     // Off until the `notifications` feature flag is on for this user: no
-    // permission prompt, no listener, no alerts.
+    // listener, no alerts, no push.
     if (!user?.uid || !notificationsEnabled) {
       dismissBanner();
       return;
@@ -140,9 +140,11 @@ export const NotificationProvider = ({ navigationRef, children }: NotificationPr
 
     let isCancelled = false;
 
-    NotificationService.initializeNotifications(true)
+    // Don't ask here: NotificationPrompt offers it once with an explanation
+    // first, and Notification Preferences has a button.
+    NotificationService.initializeNotifications(false)
       .then((granted) => {
-        // Push (background/closed alerts) needs the permission just asked for.
+        // Push (background/closed alerts) needs the permission already granted.
         if (granted && !isCancelled) return PushNotificationService.register();
         return null;
       })
