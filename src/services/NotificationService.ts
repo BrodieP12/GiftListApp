@@ -1,4 +1,5 @@
-import { AppState, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import {
   ANDROID_CHANNEL_IDS,
@@ -18,6 +19,9 @@ import {
 } from '../types/notifications';
 import { CrashLogger } from './LoggingService';
 import { PushNotificationService } from './PushNotificationService';
+
+/** Set once the launch "Turn on notifications?" offer has been shown on this phone. */
+const OFFERED_KEY = 'notification_offer_shown';
 
 const MAX_VAR_LENGTH = 140;
 
@@ -314,6 +318,45 @@ export const NotificationService = {
     } catch (err) {
       CrashLogger.error(err, 'NotificationService.requestPermissions');
       return false;
+    }
+  },
+
+  /** Whether to offer notifications on launch: not allowed yet, and not offered on this phone before. */
+  async shouldOfferOnLaunch(): Promise<boolean> {
+    try {
+      if (await AsyncStorage.getItem(OFFERED_KEY)) return false;
+      const perms = await Notifications.getPermissionsAsync();
+      return !perms.granted;
+    } catch (err) {
+      CrashLogger.error(err, 'NotificationService.shouldOfferOnLaunch');
+      return false;
+    }
+  },
+
+  /** Records that the launch offer was shown, so this phone never sees it again. */
+  async markOffered(): Promise<void> {
+    try {
+      await AsyncStorage.setItem(OFFERED_KEY, '1');
+    } catch (err) {
+      CrashLogger.error(err, 'NotificationService.markOffered');
+    }
+  },
+
+  /**
+   * "Turn on" from the launch offer: shows Android's permission dialog, or
+   * opens the app's system settings when Android won't show it again (the
+   * user blocked it before). Registers for push once allowed.
+   */
+  async enableFromOffer(): Promise<void> {
+    try {
+      const existing = await Notifications.getPermissionsAsync();
+      if (!existing.granted && !existing.canAskAgain) {
+        await Linking.openSettings();
+        return;
+      }
+      if (await this.requestPermissions()) await PushNotificationService.register();
+    } catch (err) {
+      CrashLogger.error(err, 'NotificationService.enableFromOffer');
     }
   },
 

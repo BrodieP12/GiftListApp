@@ -1,4 +1,5 @@
-import { AppState, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import {
   NotificationService,
@@ -104,6 +105,66 @@ describe('NotificationService', () => {
           }),
         ])
       );
+    });
+  });
+
+  describe('launch offer', () => {
+    const permission = (granted: boolean, canAskAgain = true) =>
+      ({ status: granted ? 'granted' : 'denied', granted, canAskAgain }) as never;
+
+    beforeEach(async () => {
+      await AsyncStorage.clear();
+    });
+
+    it('offers once, and only while notifications are not allowed', async () => {
+      jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce(permission(true));
+      expect(await NotificationService.shouldOfferOnLaunch()).toBe(false);
+
+      jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce(permission(false));
+      expect(await NotificationService.shouldOfferOnLaunch()).toBe(true);
+
+      // Once offered, it never asks Android again on this phone.
+      await NotificationService.markOffered();
+      expect(await NotificationService.shouldOfferOnLaunch()).toBe(false);
+    });
+
+    it('Turn on asks Android, then registers for push when allowed', async () => {
+      const register = jest.spyOn(PushNotificationService, 'register').mockResolvedValue('t');
+      const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+      jest
+        .mocked(Notifications.getPermissionsAsync)
+        .mockResolvedValueOnce(permission(false))
+        .mockResolvedValueOnce(permission(false));
+      jest.mocked(Notifications.requestPermissionsAsync).mockResolvedValueOnce(permission(true));
+
+      await NotificationService.enableFromOffer();
+
+      expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+      expect(register).toHaveBeenCalledTimes(1);
+      expect(openSettings).not.toHaveBeenCalled();
+    });
+
+    it('Turn on does not register when Android is refused', async () => {
+      const register = jest.spyOn(PushNotificationService, 'register').mockResolvedValue('t');
+      jest
+        .mocked(Notifications.getPermissionsAsync)
+        .mockResolvedValueOnce(permission(false))
+        .mockResolvedValueOnce(permission(false));
+      jest.mocked(Notifications.requestPermissionsAsync).mockResolvedValueOnce(permission(false));
+
+      await NotificationService.enableFromOffer();
+
+      expect(register).not.toHaveBeenCalled();
+    });
+
+    it('Turn on opens system settings when Android will not ask again', async () => {
+      const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+      jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce(permission(false, false));
+
+      await NotificationService.enableFromOffer();
+
+      expect(openSettings).toHaveBeenCalledTimes(1);
+      expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
     });
   });
 

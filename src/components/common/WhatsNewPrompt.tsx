@@ -14,8 +14,14 @@ import { WhatsNewService, notesToShowOnLaunch, latestKeyFor } from '../../servic
 import { RELEASE_NOTES, ReleaseNote } from '../../constants/releaseNotes';
 import { WhatsNewModal } from './WhatsNewModal';
 
+/** Props for `WhatsNewPrompt`. */
+interface WhatsNewPromptProps {
+  /** Called once this launch's notes are closed, or when there are none to show. */
+  onDone?: () => void;
+}
+
 /** Shows the release notes once after the app updates, for signed-in users. */
-export const WhatsNewPrompt = () => {
+export const WhatsNewPrompt = ({ onDone }: WhatsNewPromptProps) => {
   const { user } = useAuth();
   const { updateInfo } = useAppUpdate();
   const [notes, setNotes] = useState<ReleaseNote[] | null>(null);
@@ -31,17 +37,23 @@ export const WhatsNewPrompt = () => {
     const currentVersion = UpdateService.getCurrentVersion();
     WhatsNewService.getSeenVersion().then((seen) => {
       const unseen = notesToShowOnLaunch(currentVersion, seen);
-      if (unseen.length === 0) return;
+      if (unseen.length === 0) {
+        onDone?.();
+        return;
+      }
       setNotes(unseen);
       WhatsNewService.markSeen(latestKeyFor(currentVersion));
     });
-  }, [hasSavedProfile]);
+  }, [hasSavedProfile, onDone]);
 
   return (
     <WhatsNewModal
       visible={!!notes && !updateInfo?.isForced}
       notes={notes ?? []}
-      onClose={() => setNotes(null)}
+      onClose={() => {
+        setNotes(null);
+        onDone?.();
+      }}
       onShowAll={
         !showingAll && notes && notes.length < RELEASE_NOTES.length
           ? () => {
