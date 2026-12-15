@@ -26,6 +26,7 @@ import {
 } from '../services/UserService';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { CrashLogger } from '../services/LoggingService';
+import { posthog } from '../config/posthog';
 import { UpdateService } from '../services/UpdateService';
 import { WhatsNewService, latestKeyFor } from '../services/WhatsNewService';
 
@@ -273,6 +274,7 @@ export const CreateProfile = ({ navigation }: any) => {
       await UserService.createUserProfile(newUser);
       // New accounts start on the current version: no "What's new" for them.
       await WhatsNewService.markSeen(latestKeyFor(UpdateService.getCurrentVersion()));
+      posthog?.capture('signed_up');
       Alert.alert('Success', 'Account created successfully!');
     } catch (error: any) {
       CrashLogger.error(error);

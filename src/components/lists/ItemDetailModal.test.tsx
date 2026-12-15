@@ -51,7 +51,7 @@ describe('ItemDetailModal copy link', () => {
     });
 
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith('https://example.com/headphones');
-    expect(posthog.capture).toHaveBeenCalledWith('item_url_copied', { is_owner: false });
+    expect(posthog.capture).toHaveBeenCalledWith('item_url_copied', { is_owner: false, domain: 'example.com' });
     expect(allText(tree)).toContain('Copied!');
 
     act(() => {

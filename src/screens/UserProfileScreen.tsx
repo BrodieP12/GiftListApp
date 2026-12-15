@@ -26,6 +26,7 @@ import ProfileImage from '../components/common/ProfileImage';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { UserService, normalizeUsername } from '../services/UserService';
 import { CrashLogger } from '../services/LoggingService';
+import { posthog } from '../config/posthog';
 import { ImageUploadError, ImageUploadService } from '../services/ImageUploadService';
 
 /**
@@ -113,6 +114,7 @@ export const UserProfileScreen = () => {
     setSavingPhoto(true);
     try {
       updatePhotoURL(await ImageUploadService.uploadProfilePhoto(result.assets[0].uri, route.name));
+      posthog?.capture('profile_photo_updated', { replaced: Boolean(user?.photoURL) });
     } catch (error) {
       const isUploadError = error instanceof ImageUploadError;
       Alert.alert(
@@ -130,6 +132,7 @@ export const UserProfileScreen = () => {
     try {
       await ImageUploadService.removeProfilePhoto();
       updatePhotoURL(null);
+      posthog?.capture('profile_photo_removed');
     } catch {
       Alert.alert('Could Not Remove Photo', 'Please try again.');
     } finally {
@@ -163,6 +166,7 @@ export const UserProfileScreen = () => {
     try {
       await UserService.updateUsername(user.uid, draftHandle);
       updateUsername(draftHandle);
+      posthog?.capture('username_changed');
       setUsernameDraft(draftHandle);
       Alert.alert('Saved', `Your username is now @${draftHandle}.`);
     } catch (error: any) {
@@ -265,7 +269,10 @@ export const UserProfileScreen = () => {
       <View style={styles.footer}>
         <TouchableOpacity
           style={styles.versionButton}
-          onPress={() => setWhatsNewVisible(true)}
+          onPress={() => {
+            posthog?.capture('whats_new_opened', { source: 'profile' });
+            setWhatsNewVisible(true);
+          }}
           accessibilityRole="button"
           accessibilityLabel={`GiftListApp version ${appVersion}. See what's new`}
           hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}

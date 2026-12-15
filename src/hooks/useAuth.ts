@@ -277,6 +277,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // whether it was triggered by this call or by an external event (e.g.
   // token invalidated, signed out in another tab).
   const logout = async () => {
+    // Recorded first: signing out resets the analytics identity.
+    posthog?.capture('logged_out');
     // Stop pushes to this phone first: removing the token needs the session.
     await PushNotificationService.unregister();
     await supabase.auth.signOut();
@@ -285,6 +287,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   /** Saves the new password, ends recovery and loads the profile (signs in). */
   const setNewPassword = async (password: string) => {
     await AuthService.updatePassword(password);
+    posthog?.capture('password_reset_completed');
     setRecovering(false);
     const { data } = await supabase.auth.getSession();
     const current = data.session;
@@ -294,6 +297,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   /** Abandons password recovery and signs the recovery session out locally. */
   const cancelPasswordRecovery = async () => {
     if (!recoveringRef.current) return;
+    posthog?.capture('password_reset_cancelled');
     // Local sign-out needs no network, so the recovery session can't be left
     // behind on the device. The SIGNED_OUT event also clears the flag.
     // Like logout, first stop pushes to this phone for an account that was

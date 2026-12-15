@@ -1,5 +1,5 @@
 import { Linking } from 'react-native';
-import { parseUrlInput, isWebUrl, openItemLink } from './url';
+import { parseUrlInput, isWebUrl, openItemLink, linkDomain } from './url';
 
 describe('parseUrlInput', () => {
   it('treats a blank field as no link', () => {
@@ -36,5 +36,18 @@ describe('openItemLink', () => {
     await openItemLink('tel:123');
     await openItemLink(null);
     expect(Linking.openURL).not.toHaveBeenCalled();
+  });
+});
+
+describe('linkDomain', () => {
+  it('gives only the site, without www', () => {
+    expect(linkDomain('https://www.Amazon.com/dp/B0123?tag=x')).toBe('amazon.com');
+    expect(linkDomain('http://shop.example.co.uk:8080/item')).toBe('shop.example.co.uk');
+  });
+
+  it('gives null for no link or a link that is not a web link', () => {
+    expect(linkDomain(null)).toBeNull();
+    expect(linkDomain('')).toBeNull();
+    expect(linkDomain('javascript:alert(1)')).toBeNull();
   });
 });

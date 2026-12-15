@@ -23,7 +23,7 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { GiftItemUI, ItemClaim } from '../../types/models';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
-import { openItemLink } from '../../utils/url';
+import { linkDomain, openItemLink } from '../../utils/url';
 import { isChangedSinceClaimed } from '../../utils/claims';
 import { posthog } from '../../config/posthog';
 
@@ -78,7 +78,7 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
   const copyLink = async () => {
     if (!item.url) return;
     await Clipboard.setStringAsync(item.url);
-    posthog?.capture('item_url_copied', { is_owner: isOwner });
+    posthog?.capture('item_url_copied', { is_owner: isOwner, domain: linkDomain(item.url) });
     setLinkCopied(true);
     if (copiedTimer.current) clearTimeout(copiedTimer.current);
     copiedTimer.current = setTimeout(() => setLinkCopied(false), COPIED_FEEDBACK_MS);
@@ -131,7 +131,10 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
             <View style={styles.linkRow}>
               <TouchableOpacity
                 style={[styles.linkBtn, { borderColor: colors.primary }]}
-                onPress={() => openItemLink(item.url)}
+                onPress={() => {
+                  posthog?.capture('item_link_opened', { source: 'item_detail', is_owner: isOwner, domain: linkDomain(item.url) });
+                  openItemLink(item.url);
+                }}
                 accessibilityRole="link"
                 accessibilityLabel="Open item link"
               >

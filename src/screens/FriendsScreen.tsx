@@ -147,6 +147,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
   const handleMessage = async (friendUserId: string) => {
     try {
       const convId = await openConversation(friendUserId);
+      posthog?.capture('conversation_opened', { source: 'friends' });
       navigation.navigate('MessagesTab', { screen: 'Conversation', params: { conversationId: convId } } as any);
     } catch {
       Alert.alert('Error', 'Could not open conversation.');

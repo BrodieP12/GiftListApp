@@ -17,6 +17,7 @@ import { useAuth } from '../hooks/useAuth';
 import { UserService } from '../services/UserService';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { CrashLogger } from '../services/LoggingService';
+import { posthog } from '../config/posthog';
 import {
   SUPPORTED_RETAILERS,
   DEFAULT_PREFERRED_RETAILERS,
@@ -89,6 +90,7 @@ export const AccountSettingsScreen = () => {
       setSaving(true);
       await UserService.updatePreferredRetailers(user.uid, retailersToSave);
       updateUserPreferences(retailersToSave);
+      posthog?.capture('preferred_retailers_updated', { count: retailersToSave.length });
       return true;
     } catch (err: any) {
       CrashLogger.error(err, 'AccountSettingsScreen.persistSettings');
@@ -163,6 +165,7 @@ export const AccountSettingsScreen = () => {
     try {
       await UserService.updateAutoRefineDetails(user.uid, enabled);
       updateAutoRefineDetails(enabled);
+      posthog?.capture('auto_refine_toggled', { enabled });
     } catch (err) {
       CrashLogger.error(err, 'AccountSettingsScreen.toggleAutoRefine');
       Alert.alert('Save Issue', 'Could not save this setting. Please try again.');

@@ -22,6 +22,7 @@ import {
 import { FontAwesome5 } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
+import { posthog } from '../../config/posthog';
 
 /** Props for `JoinListModal`. */
 interface JoinListModalProps {
@@ -60,6 +61,7 @@ export const JoinListModal = ({
         // Strip spaces, dashes, symbols and take up to 7 characters
         const cleaned = text.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 7);
         setCode(cleaned);
+        posthog?.capture('share_code_pasted', { valid_length: cleaned.length === 7 });
       }
     } catch {
       // Ignore clipboard read errors silently

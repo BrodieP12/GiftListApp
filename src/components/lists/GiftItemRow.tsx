@@ -39,7 +39,8 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import {GiftItem, GiftItemUI, ItemClaim} from '../../types/models';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { ThemeColors } from '../../theme/ThemeContext';
-import { openItemLink } from '../../utils/url';
+import { linkDomain, openItemLink } from '../../utils/url';
+import { posthog } from '../../config/posthog';
 import { isChangedSinceClaimed } from '../../utils/claims';
 
 /**
@@ -198,7 +199,13 @@ export const GiftItemRow = ({
                 </View>
               )}
               {item.url && (
-                <TouchableOpacity onPress={() => openItemLink(item.url)} style={styles.linkContainer}>
+                <TouchableOpacity
+                  onPress={() => {
+                    posthog?.capture('item_link_opened', { source: 'list_row', is_owner: isOwner, domain: linkDomain(item.url) });
+                    openItemLink(item.url);
+                  }}
+                  style={styles.linkContainer}
+                >
                   <FontAwesome5 name="link" size={12} color={colors.primary} style={{ marginRight: 4 }} />
                   <Text style={[styles.linkText, { color: colors.primary }]}>View Link</Text>
                 </TouchableOpacity>

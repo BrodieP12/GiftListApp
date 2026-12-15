@@ -175,7 +175,10 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                 {...item}
                 item={item}
                 claim={(item.claimStatus || { claimedBy: '' }) as ItemClaim}
-                onPress={() => setSelectedItem(item)}
+                onPress={() => {
+                  posthog?.capture('item_viewed', { is_owner: isOwner, claimed: Boolean(item.claimStatus?.claimedBy) });
+                  setSelectedItem(item);
+                }}
                 onDelete={handleDeletePress}
                 currentUserId={currentUserId}
                 isOwner={isOwner}
