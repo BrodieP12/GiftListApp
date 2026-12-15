@@ -38,6 +38,7 @@ export function mapRowToList(row: any): GiftList {
     inheritStorePreferences: row.inherit_store_preferences ?? true,
     preferredRetailers: Array.isArray(row.preferred_retailers) ? row.preferred_retailers : null,
     autoRefineDetails: typeof row.auto_refine_details === 'boolean' ? row.auto_refine_details : null,
+    coverPhotoUrl: row.cover_photo_url ?? null,
     createdAt: row.created_at ?? null,
     updatedAt: row.updated_at ?? null,
   };
@@ -52,6 +53,10 @@ export function mapRowToItem(row: any): GiftItem {
     description: row.description ?? undefined,
     price: row.price ?? null,
     imageUri: row.image_uri ?? null,
+    // image_urls arrives with migration 017; before it, the one photo.
+    imageUris: Array.isArray(row.image_urls) && row.image_urls.length > 0
+      ? row.image_urls
+      : row.image_uri ? [row.image_uri] : [],
     url: row.url ?? null,
     substitutions: row.substitutions ?? false,
     createdAt: row.created_at ?? null,

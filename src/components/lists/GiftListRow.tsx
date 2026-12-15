@@ -14,6 +14,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  Image,
   Animated,
   StyleProp,
   ViewStyle,
@@ -104,6 +105,17 @@ export const GiftListRow = ({
             { backgroundColor: colors.card, borderColor: colors.border },
             cardStyle
           ]}>
+            {list.coverPhotoUrl ? (
+              <Image
+                source={{ uri: list.coverPhotoUrl }}
+                style={[styles.cover, { backgroundColor: colors.surfaceMuted }]}
+                accessibilityIgnoresInvertColors
+              />
+            ) : (
+              <View style={[styles.cover, styles.coverPlaceholder, { backgroundColor: colors.background }]}>
+                <FontAwesome5 name="gift" size={20} color={colors.textDim} />
+              </View>
+            )}
             <View style={styles.cardContent}>
               <Text style={[styles.cardTitle, { color: colors.text }, titleStyle]}>
                 {list.title}
@@ -138,7 +150,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   card: {
-    padding: 20,
+    padding: 14,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -147,6 +159,16 @@ const styles = StyleSheet.create({
   },
   cardContent: {
     flex: 1,
+  },
+  cover: {
+    width: 56,
+    height: 56,
+    borderRadius: 10,
+    marginRight: 14,
+  },
+  coverPlaceholder: {
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   cardTitle: {
     fontSize: 18,

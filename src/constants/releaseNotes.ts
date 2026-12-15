@@ -29,6 +29,20 @@ export function noteKey(note: ReleaseNote): string {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: '1.0.20',
+    update: 2,
+    date: '2026-12-15',
+    title: 'Photos everywhere',
+    highlights: [
+      'Add up to 6 photos to an item and swipe through them. Tap “Make cover” to choose the one shown on your list.',
+      'Paste a store link and the product’s photos come in too, along with its name and price.',
+      'Tap an item’s photo to see it full screen.',
+      'Add a profile photo: tap your picture on the Profile tab. Your friends will see it in their friends list and messages.',
+      'Give each list a cover photo in its settings, so it’s easy to tell your lists apart.',
+      'Every photo is still checked automatically to keep GiftList safe for everyone.',
+    ],
+  },
+  {
+    version: '1.0.20',
     update: 1,
     date: '2026-12-14',
     title: 'Better links',

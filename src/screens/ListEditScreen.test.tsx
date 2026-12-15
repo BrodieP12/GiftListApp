@@ -3,6 +3,8 @@ import { Alert, Switch } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { ListEditScreen } from './ListEditScreen';
 import { ListService } from '../services/ListService';
+import { ImageUploadService } from '../services/ImageUploadService';
+import * as ImagePicker from 'expo-image-picker';
 
 // Stable objects, as React Navigation gives: the screen's loader depends on them.
 const mockNavigation = { goBack: jest.fn() };
@@ -30,6 +32,20 @@ jest.mock('../services/UserService', () => ({ UserService: { getUserProfiles: je
 jest.mock('../services/ShareService', () => ({ ShareService: {}, sharerNameFor: jest.fn() }));
 jest.mock('../services/LoggingService', () => ({ CrashLogger: { error: jest.fn() } }));
 jest.mock('../config/posthog', () => ({ posthog: { capture: jest.fn() } }));
+const mockPhotoUploads = { profilePhoto: true, itemPhotos: true, listCovers: true };
+jest.mock('../hooks/usePhotoUploads', () => ({ usePhotoUploads: () => mockPhotoUploads }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
+jest.mock('../services/ImageUploadService', () => {
+  class MockImageUploadError extends Error {
+    reason: string;
+    constructor(message: string, reason: string) { super(message); this.reason = reason; }
+  }
+  return {
+    ImageUploadError: MockImageUploadError,
+    ImageUploadService: { uploadItemImage: jest.fn() },
+    isStoredItemImage: (uri: string) => uri.includes('/storage/v1/object/public/item-images/'),
+  };
+});
 
 const mockGetList = ListService.getList as jest.Mock;
 const mockUpdateList = ListService.updateList as jest.Mock;
@@ -38,8 +54,8 @@ const baseList = {
   inheritStorePreferences: true, preferredRetailers: null, createdAt: null,
 };
 
-async function render(autoRefineDetails: boolean | null) {
-  mockGetList.mockResolvedValue({ ...baseList, autoRefineDetails });
+async function render(autoRefineDetails: boolean | null, extra: Record<string, unknown> = {}) {
+  mockGetList.mockResolvedValue({ ...baseList, autoRefineDetails, ...extra });
   let tree!: renderer.ReactTestRenderer;
   await act(async () => { tree = renderer.create(<ListEditScreen />); });
   return tree;
@@ -58,6 +74,7 @@ async function save(tree: renderer.ReactTestRenderer) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockAuth.user.autoRefineDetails = true;
+  mockPhotoUploads.listCovers = true;
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
 
@@ -84,5 +101,70 @@ describe('Refine Link Details', () => {
     const tree = await render(true);
     expect(text(tree, 'Custom setting for this list')).toBe(true);
     expect(refineSwitch(tree, 'Refine every time on this list').props.value).toBe(true);
+  });
+});
+
+describe('Cover Photo', () => {
+  const STORED = 'https://abc.supabase.co/storage/v1/object/public/item-images/owner-1/a.jpg';
+  const UPLOADED = 'https://abc.supabase.co/storage/v1/object/public/item-images/owner-1/b.jpg';
+  const mockUpload = ImageUploadService.uploadItemImage as jest.Mock;
+  const mockPicker = ImagePicker.launchImageLibraryAsync as jest.Mock;
+  const press = async (tree: renderer.ReactTestRenderer, label: string) => {
+    const node = tree.root.findAll(n => n.props.accessibilityRole === 'button'
+      && n.findAll(c => c.props.children === label).length > 0)[0];
+    await act(async () => { await node.props.onPress(); });
+  };
+  const coverShown = (tree: renderer.ReactTestRenderer) =>
+    tree.root.findAll(n => n.props.accessibilityLabel === 'List cover photo' && n.props.source)
+      .map(n => n.props.source.uri)[0];
+
+  it('leaves an unchanged cover out of the save', async () => {
+    const tree = await render(null, { coverPhotoUrl: STORED });
+    expect(coverShown(tree)).toBe(STORED);
+    await save(tree);
+    expect(mockUpload).not.toHaveBeenCalled();
+    expect(mockUpdateList.mock.calls[0][1]).not.toHaveProperty('coverPhotoUrl');
+  });
+
+  it('uploads a newly picked photo through moderation on save', async () => {
+    mockPicker.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///cover.jpg' }] });
+    mockUpload.mockResolvedValue(UPLOADED);
+    const tree = await render(null);
+    await press(tree, 'Add Cover Photo');
+    expect(coverShown(tree)).toBe('file:///cover.jpg');
+    await save(tree);
+    expect(mockUpload).toHaveBeenCalledWith('file:///cover.jpg', 'ListEdit', 'list_cover');
+    expect(mockUpdateList).toHaveBeenCalledWith('list-1', expect.objectContaining({ coverPhotoUrl: UPLOADED }));
+  });
+
+  it("hides covers from an under-13 account while their flag is off, but lets them remove one", async () => {
+    mockPhotoUploads.listCovers = false;
+    let tree = await render(null);
+    expect(text(tree, 'Cover Photo')).toBe(false);
+    tree = await render(null, { coverPhotoUrl: STORED });
+    expect(text(tree, 'Change Photo')).toBe(false);
+    await press(tree, 'Remove Photo');
+    await save(tree);
+    expect(mockUpdateList).toHaveBeenCalledWith('list-1', expect.objectContaining({ coverPhotoUrl: null }));
+  });
+
+  it('saves a removed cover as null', async () => {
+    const tree = await render(null, { coverPhotoUrl: STORED });
+    await press(tree, 'Remove Photo');
+    expect(coverShown(tree)).toBeUndefined();
+    await save(tree);
+    expect(mockUpdateList).toHaveBeenCalledWith('list-1', expect.objectContaining({ coverPhotoUrl: null }));
+  });
+
+  it('stops the save and restores the old cover when the photo is flagged', async () => {
+    const { ImageUploadError } = jest.requireMock('../services/ImageUploadService');
+    mockPicker.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///bad.jpg' }] });
+    mockUpload.mockRejectedValue(new ImageUploadError('This image was flagged.', 'nsfw'));
+    const tree = await render(null, { coverPhotoUrl: STORED });
+    await press(tree, 'Change Photo');
+    await save(tree);
+    expect(mockUpdateList).not.toHaveBeenCalled();
+    expect(Alert.alert).toHaveBeenCalledWith('Photo Not Allowed', 'This image was flagged.');
+    expect(coverShown(tree)).toBe(STORED);
   });
 });

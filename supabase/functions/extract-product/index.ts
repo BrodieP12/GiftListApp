@@ -4,6 +4,7 @@ import { json, preflight } from '../_shared/cors.ts';
 import { BROWSER_HEADERS, parsePriceFromText } from '../_shared/product.ts';
 import { fetchPublicUrl, isPublicHttpUrl } from '../_shared/net.ts';
 import { captureGeminiGeneration } from '../_shared/aiObservability.ts';
+import { collectProductImages, jsonLdImages } from '../_shared/productImages.ts';
 import {
   parseShopifyProductUrl,
   pickOffer,
@@ -152,6 +153,9 @@ Deno.serve(async (req) => {
     let description = '';
     let price: number | null = null;
     let image = '';
+    // Every photo found, by source; collectProductImages picks from them.
+    const jsonLdImageLinks: unknown[] = [];
+    const metaImageLinks: unknown[] = [];
     let brand = '';
     let currency = 'USD';
     let pageText = '';
@@ -179,6 +183,7 @@ Deno.serve(async (req) => {
             jsonLdBlocks.push(parsed);
             const product = findProductNode(parsed);
             if (!product) return;
+            jsonLdImageLinks.push(...jsonLdImages(product.image));
 
             if (!name && typeof product.name === 'string') name = product.name.trim();
             if (!description && typeof product.description === 'string') {
@@ -223,6 +228,11 @@ Deno.serve(async (req) => {
             '';
         }
         if (!image) image = $('meta[property="og:image"]').attr('content')?.trim() || '';
+        $('meta[property="og:image"], meta[property="og:image:secure_url"], meta[name="twitter:image"]').each(
+          (_, el) => {
+            metaImageLinks.push($(el).attr('content'));
+          },
+        );
         if (price === null) {
           const metaPrice =
             $('meta[property="product:price:amount"]').attr('content') ||
@@ -340,6 +350,15 @@ Page Content: ${pageText}`;
     // 4. Last-resort URL slug fallback so blocked sites still pre-fill a readable name
     if (!name) name = parseNameFromUrl(url);
 
+    // Every product photo for the app's carousel: the store's own product
+    // JSON first (it puts the linked variant's photo first), then the page's
+    // structured data, its share tags, and last whatever single photo a
+    // fallback found. Only public links: the app downloads them.
+    const images = collectProductImages(
+      [shopify?.images ?? [], jsonLdImageLinks, metaImageLinks, [image]],
+      url,
+    ).filter(isPublicHttpUrl);
+
     return json({
       name,
       title: name,
@@ -348,6 +367,7 @@ Page Content: ${pageText}`;
       currency,
       image,
       imageUri: image,
+      images,
       brand,
       url,
       storefront_url: url,

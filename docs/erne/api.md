@@ -22,9 +22,10 @@ createClient(EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, {
 
 | Function | Called from | Body | Auth | Server source |
 |---|---|---|---|---|
-| `extract-product` | `RetailerService.fetchItemMetadata` (`RetailerService.ts:125`) | `{ url }` | handler checks `getUser(req)` | `supabase/functions/extract-product/index.ts` |
+| `extract-product` | `RetailerService.fetchItemMetadata` (`RetailerService.ts:125`) | `{ url }`; returns the product's details and `images` (up to 6 photo links from the page, best first) | handler checks `getUser(req)` | `supabase/functions/extract-product/index.ts` |
 | `find-product-listing` | `RetailerService.findProductListing` (`RetailerService.ts:87`) | `{ productName, imageUrl?, imageBase64?, contentType?, preferredRetailers? }` | handler checks `getUser(req)` | `supabase/functions/find-product-listing/index.ts` |
-| `moderation` | `ImageUploadService.uploadItemImage` (`ImageUploadService.ts:74`) | `{ imageBase64, contentType: 'image/jpeg' }`, returns `{ url }` | `verify_jwt = false` in `config.toml`, but the handler calls `getUser(req)` and returns 401 itself | `supabase/functions/moderation/index.ts` |
+| `moderation` | `ImageUploadService.uploadItemImage` (`ImageUploadService.ts:74`) | `{ imageBase64, contentType: 'image/jpeg', source, purpose }` (`source` = the screen's route name; `purpose` = `item_photo` or `list_cover`), returns `{ url }`; 403 `not_allowed` for an under-13 account whose flag is off | `verify_jwt = false` in `config.toml`, but the handler calls `getUser(req)` and returns 401 itself | `supabase/functions/moderation/index.ts` |
+| `profile-photo` | `ImageUploadService.uploadProfilePhoto` / `removeProfilePhoto` | `{ imageBase64, contentType: 'image/jpeg', source }` returns `{ url }`; `{ remove: true }` returns `{ url: null }`; refuses setting a photo with 403 `not_allowed` for accounts of children under 13 (`is_minor`) unless the PostHog flag `under-13-profile-photos` is on for them | as `moderation` | `supabase/functions/profile-photo/index.ts` |
 | `sync-feedback-to-sheets` | not called by the client | — | — | `supabase/functions/sync-feedback-to-sheets/index.ts` |
 
 The secrets these functions use are `GEMINI_API_KEY`, `TAVILY_API_KEY`, `SIGHTENGINE_API_USER` and
@@ -71,8 +72,31 @@ registers its token. Rollback: `supabase/rollbacks/011_rollback.sql`. SQL tests:
 
 ## Storage
 
+Items hold up to 6 photos in `items.image_urls` (the first, the cover, is copied to `image_uri` for older app
+versions). The app may only put photos stored in `item-images` there; photos from a store's page are downloaded
+by the app and uploaded through `moderation` on save (`supabase/migrations/017_item_photo_carousel.sql`).
+
+A list's cover photo is `lists.cover_photo_url`, shown on the dashboard. It's uploaded through `moderation`
+(logged with source `ListEdit`) and, like item photos, must be a file in `item-images`
+(`supabase/migrations/018_list_cover_photos.sql`).
+
+Under-13 accounts (`profiles.is_minor`) may upload each kind of photo only while its PostHog flag is on for
+them: `under-13-profile-photos`, `under-13-item-photos` (item photos, including ones from a link) and
+`under-13-list-covers`. Both the app (`usePhotoUploads`) and the Edge Functions (`_shared/minorPhotoAccess.ts`,
+which asks PostHog's `/flags` API with `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST`) check them. A flag that is
+missing, off, or can't be read counts as off. Other accounts never check them.
+
+Bucket `profile-photos` (public read): written only by the `profile-photo` Edge Function, which also sets
+`profiles.photo_url`; the app can't change that column itself (`supabase/migrations/016_profile_photos.sql`).
+
 Bucket `item-images`. Clients upload only through the `moderation` Edge Function, which writes with the admin
 client after the image passes moderation (`supabase/migrations/003_item_images_storage.sql`).
+
+Every upload attempt goes through `moderateImage` in `supabase/functions/_shared/imageModeration.ts` first
+(rules in `_shared/moderationRules.ts`). It logs the attempt in `image_uploads` (user, SHA-256, size, source
+page, Sightengine's full answer, a plain summary, `passed_moderation`, `upload_succeeded`;
+`supabase/migrations/015_image_upload_moderation_log.sql`). Clients can't read it; review it in the Supabase
+dashboard. Flagged images are never kept: judge a rejection from Sightengine's per-category scores.
 
 ## Auth patterns
 

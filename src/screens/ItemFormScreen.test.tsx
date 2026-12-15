@@ -5,6 +5,8 @@ import { ItemFormScreen, changedFields } from './ItemFormScreen';
 import { ListService } from '../services/ListService';
 import { RetailerService } from '../services/RetailerService';
 import { UserService } from '../services/UserService';
+import { ImageUploadService } from '../services/ImageUploadService';
+import * as ImagePicker from 'expo-image-picker';
 
 jest.mock('../services/ListService', () => ({
   ListService: {
@@ -22,6 +24,8 @@ jest.mock('../hooks/useAuth', () => ({
     updateAutoRefineDetails: mockUpdateAutoRefineInMemory,
   }),
 }));
+const mockPhotoUploads = { profilePhoto: true, itemPhotos: true, listCovers: true };
+jest.mock('../hooks/usePhotoUploads', () => ({ usePhotoUploads: () => mockPhotoUploads }));
 jest.mock('../services/RetailerService', () => ({
   RetailerService: { fetchItemMetadata: jest.fn(), refineItemDetails: jest.fn() },
 }));
@@ -29,8 +33,12 @@ jest.mock('../services/UserService', () => ({
   UserService: { updateAutoRefineDetails: jest.fn().mockResolvedValue(undefined) },
 }));
 jest.mock('../services/ImageUploadService', () => ({
-  ImageUploadService: { uploadItemImage: jest.fn() },
-  ImageUploadError: class extends Error {},
+  ImageUploadService: { uploadItemImage: jest.fn(), uploadItemImageFromUrl: jest.fn() },
+  ImageUploadError: class extends Error {
+    reason: string;
+    constructor(message: string, reason: string) { super(message); this.reason = reason; }
+  },
+  isStoredItemImage: (uri: string) => uri.includes('/storage/v1/object/public/item-images/'),
 }));
 jest.mock('../services/LoggingService', () => ({ CrashLogger: { error: jest.fn() } }));
 jest.mock('../config/posthog', () => ({ posthog: { capture: jest.fn() } }));
@@ -49,11 +57,17 @@ const mockRefine = RetailerService.refineItemDetails as jest.Mock;
 const mockSaveAutoRefine = UserService.updateAutoRefineDetails as jest.Mock;
 const mockGetList = ListService.getList as jest.Mock;
 
+/** A photo already stored in the item-images bucket. */
+const stored = (name: string) => `https://proj.supabase.co/storage/v1/object/public/item-images/owner-1/${name}.jpg`;
+
 const existingItem = {
   id: 'item-1', listId: 'list-1', name: 'Bike', description: 'Red', price: 120,
-  imageUri: 'https://cdn.example/bike.jpg', url: 'https://shop.example/bike',
+  imageUri: stored('bike'), imageUris: [stored('bike'), stored('bike-side')], url: 'https://shop.example/bike',
   substitutions: false, createdAt: '2026-12-01T00:00:00Z', updatedAt: null,
 };
+const mockUploadLocal = ImageUploadService.uploadItemImage as jest.Mock;
+const mockUploadFromUrl = ImageUploadService.uploadItemImageFromUrl as jest.Mock;
+const mockPicker = ImagePicker.launchImageLibraryAsync as jest.Mock;
 
 /** Renders the form for the given route and returns the tree and navigation mock. */
 async function renderForm(routeName: 'AddItem' | 'EditItem', params: Record<string, string>) {
@@ -81,6 +95,7 @@ async function press(tree: renderer.ReactTestRenderer, label: string) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockAccountAutoRefine = null;
+  mockPhotoUploads.itemPhotos = true;
   mockGetList.mockResolvedValue(null);
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
@@ -122,11 +137,13 @@ describe('editing an item', () => {
     expect(navigation.goBack).not.toHaveBeenCalled();
   });
 
-  it('can remove the photo', async () => {
+  it('can remove a photo, and saves the photos without uploading stored ones again', async () => {
     const { tree } = await renderForm('EditItem', { listId: 'list-1', itemId: 'item-1' });
-    await press(tree, 'Remove photo');
+    await press(tree, 'Remove');
     await press(tree, 'Save Changes');
-    expect(mockUpdateItem).toHaveBeenCalledWith('item-1', { imageUri: null });
+    expect(mockUpdateItem).toHaveBeenCalledWith('item-1', { imageUris: [stored('bike-side')] });
+    expect(mockUploadLocal).not.toHaveBeenCalled();
+    expect(mockUploadFromUrl).not.toHaveBeenCalled();
   });
 
   it('goes back when the item no longer exists', async () => {
@@ -145,7 +162,7 @@ describe('adding an item', () => {
 
     expect(mockGetItem).not.toHaveBeenCalled();
     expect(mockAddItem).toHaveBeenCalledWith('list-1', 'owner-1', {
-      name: 'Kite', price: null, description: '', url: null, substitutions: true, imageUri: null,
+      name: 'Kite', price: null, description: '', url: null, substitutions: true, imageUris: [],
     });
     expect(navigation.goBack).toHaveBeenCalled();
   });
@@ -404,11 +421,113 @@ describe('changedFields', () => {
   it('treats an unchanged price and a saved-again link as unchanged', () => {
     const initial = {
       name: 'Bike', price: '120.00', description: '', url: 'https://shop.example/bike',
-      substitutions: false, imageUri: null,
+      substitutions: false, imageUris: ['a', 'b'],
     };
     expect(changedFields({
       name: 'Bike', price: 120, description: '', url: 'https://shop.example/bike',
-      substitutions: true, imageUri: null,
+      substitutions: true, imageUris: ['a', 'b'],
     }, initial)).toEqual({ substitutions: true });
+  });
+
+  it('counts a new photo order as a change', () => {
+    const initial = {
+      name: 'Bike', price: '', description: '', url: '', substitutions: false, imageUris: ['a', 'b'],
+    };
+    expect(changedFields({
+      name: 'Bike', price: null, description: '', url: null, substitutions: false, imageUris: ['b', 'a'],
+    }, initial)).toEqual({ imageUris: ['b', 'a'] });
+  });
+});
+
+describe('item photos', () => {
+  const NAME = 'e.g. Lego Star Wars Set';
+  const LINK_BUTTON = 'Fill In Details From Link';
+  const linkPhotos = ['https://cdn.shop.example/mug-front.jpg', 'https://cdn.shop.example/mug-side.png'];
+  /** The photos the carousel shows. */
+  const carouselPhotos = (tree: renderer.ReactTestRenderer) =>
+    tree.root.find(n => Array.isArray(n.props.uris) && n.props.renderOverlay).props.uris as string[];
+
+  it('fills an empty carousel with the photos from the link, and saves them through moderation', async () => {
+    mockFetchMetadata.mockResolvedValueOnce({ title: 'Mug', images: linkPhotos });
+    mockUploadFromUrl.mockImplementation(async (url: string) => stored(url.endsWith('.png') ? 'side' : 'front'));
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    act(() => input(tree, 'https://...').props.onChangeText('https://shop.example/mug'));
+    await press(tree, LINK_BUTTON);
+    expect(carouselPhotos(tree)).toEqual(linkPhotos);
+
+    await press(tree, 'Save Item');
+    expect(mockUploadFromUrl).toHaveBeenNthCalledWith(1, linkPhotos[0], 'AddItem:link');
+    expect(mockUploadFromUrl).toHaveBeenNthCalledWith(2, linkPhotos[1], 'AddItem:link');
+    expect(mockAddItem).toHaveBeenCalledWith('list-1', 'owner-1', expect.objectContaining({
+      name: 'Mug', imageUris: [stored('front'), stored('side')],
+    }));
+  });
+
+  it("offers no photos to an under-13 account while their flag is off, and keeps the link's photos out", async () => {
+    mockPhotoUploads.itemPhotos = false;
+    mockFetchMetadata.mockResolvedValueOnce({ title: 'Mug', images: linkPhotos });
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    expect(tree.root.findAll(n => n.props.accessibilityLabel === 'Add photo')).toHaveLength(0);
+    act(() => input(tree, 'https://...').props.onChangeText('https://shop.example/mug'));
+    await press(tree, LINK_BUTTON);
+    expect(tree.root.findAll(n => Array.isArray(n.props.uris) && n.props.renderOverlay)).toHaveLength(0);
+    await press(tree, 'Save Item');
+    expect(mockUploadFromUrl).not.toHaveBeenCalled();
+    expect(mockAddItem).toHaveBeenCalledWith('list-1', 'owner-1', expect.objectContaining({ name: 'Mug' }));
+  });
+
+  it("doesn't replace photos the item already has", async () => {
+    mockGetItem.mockResolvedValue(existingItem);
+    mockFetchMetadata.mockResolvedValueOnce({ title: 'Bike', images: linkPhotos });
+    const { tree } = await renderForm('EditItem', { listId: 'list-1', itemId: 'item-1' });
+    await press(tree, LINK_BUTTON);
+    expect(carouselPhotos(tree)).toEqual(existingItem.imageUris);
+  });
+
+  it('adds a picked photo, can make it the cover, and uploads it with the page name', async () => {
+    mockGetItem.mockResolvedValue(existingItem);
+    mockPicker.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///picked.jpg' }] });
+    mockUploadLocal.mockResolvedValueOnce(stored('picked'));
+    const { tree } = await renderForm('EditItem', { listId: 'list-1', itemId: 'item-1' });
+
+    await press(tree, 'Add photo');
+    expect(carouselPhotos(tree)).toEqual([...existingItem.imageUris, 'file:///picked.jpg']);
+    const overlay = tree.root.find(n => Array.isArray(n.props.uris) && n.props.renderOverlay).props.renderOverlay;
+    // The overlay for the third photo offers "Make cover".
+    const [makeCoverButton] = React.Children.toArray(overlay(2).props.children) as React.ReactElement<any>[];
+    expect(makeCoverButton.props.children.props.children).toBe('Make cover');
+    await act(async () => { makeCoverButton.props.onPress(); });
+    expect(carouselPhotos(tree)[0]).toBe('file:///picked.jpg');
+
+    await press(tree, 'Save Changes');
+    expect(mockUploadLocal).toHaveBeenCalledWith('file:///picked.jpg', 'EditItem');
+    expect(mockUpdateItem).toHaveBeenCalledWith('item-1', {
+      imageUris: [stored('picked'), ...existingItem.imageUris],
+    });
+  });
+
+  it('takes a flagged photo out and stops the save, keeping the photos already uploaded', async () => {
+    const { ImageUploadError } = jest.requireMock('../services/ImageUploadService');
+    mockFetchMetadata.mockResolvedValueOnce({ title: 'Mug', images: linkPhotos });
+    mockUploadFromUrl
+      .mockResolvedValueOnce(stored('front'))
+      .mockRejectedValueOnce(new ImageUploadError('This image was flagged.', 'nsfw'));
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    act(() => input(tree, NAME).props.onChangeText('Mug'));
+    act(() => input(tree, 'https://...').props.onChangeText('https://shop.example/mug'));
+    await press(tree, LINK_BUTTON);
+    await press(tree, 'Save Item');
+
+    expect(Alert.alert).toHaveBeenCalledWith('Photo Not Allowed', expect.stringContaining('removed'));
+    expect(mockAddItem).not.toHaveBeenCalled();
+    expect(carouselPhotos(tree)).toEqual([stored('front')]);
+
+    // Saving again doesn't upload the first photo twice.
+    mockUploadFromUrl.mockClear();
+    await press(tree, 'Save Item');
+    expect(mockUploadFromUrl).not.toHaveBeenCalled();
+    expect(mockAddItem).toHaveBeenCalledWith('list-1', 'owner-1', expect.objectContaining({
+      imageUris: [stored('front')],
+    }));
   });
 });

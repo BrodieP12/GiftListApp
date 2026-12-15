@@ -7,6 +7,7 @@ const blanket = {
   vendor: 'Comfrt',
   description: '<p>Our coziest blanket,&nbsp;now <strong>weighted</strong>.</p><ul><li>15 lbs</li></ul>',
   featured_image: '//comfrt.com/cdn/shop/files/blanket.jpg?v=1',
+  images: ['//comfrt.com/cdn/shop/files/blanket.jpg?v=1', '//comfrt.com/cdn/shop/files/lavender.jpg?v=2'],
   options: [
     { name: 'Color', position: 1, values: ['Lavender', 'Onyx'] },
     { name: 'Size', position: 2, values: ['Large', 'XL'] },
@@ -55,6 +56,7 @@ describe('readShopifyProduct', () => {
       price: 159,
       description: 'Our coziest blanket, now weighted. 15 lbs',
       image: 'https://comfrt.com/cdn/shop/files/lavender.jpg?v=2',
+      images: ['https://comfrt.com/cdn/shop/files/lavender.jpg?v=2', 'https://comfrt.com/cdn/shop/files/blanket.jpg?v=1'],
       brand: 'Comfrt',
     });
   });

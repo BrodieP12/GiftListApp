@@ -10,8 +10,10 @@ import {
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import * as ImagePicker from 'expo-image-picker';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuth } from '../hooks/useAuth';
+import { usePhotoUploads } from '../hooks/usePhotoUploads';
 import { Button } from '../components/common/Button';
 import Constants from 'expo-constants';
 import { useFeedback } from '../theme/FeedbackContext';
@@ -24,6 +26,7 @@ import ProfileImage from '../components/common/ProfileImage';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { UserService, normalizeUsername } from '../services/UserService';
 import { CrashLogger } from '../services/LoggingService';
+import { ImageUploadError, ImageUploadService } from '../services/ImageUploadService';
 
 /**
  * UserProfileScreen
@@ -41,8 +44,10 @@ import { CrashLogger } from '../services/LoggingService';
  *   stack — this screen never calls `navigation.navigate` itself.
  *
  * Notes:
- * - The only editable field is the @username (Account section), which
- *   friends use to find you. Uniqueness is enforced by the database.
+ * - The editable fields are the profile photo (tap the avatar) and the
+ *   @username (Account section), which friends use to find you. Uniqueness
+ *   is enforced by the database. Photos are moderated and stored by the
+ *   `profile-photo` Edge Function (see ImageUploadService).
  * - This screen intentionally does NOT expose edit fields for compliance
  *   data (birthday, minor/parent-email, GDPR/terms acceptance) — those are
  *   captured once at signup (see CreateProfile) and are not editable here.
@@ -52,7 +57,9 @@ import { CrashLogger } from '../services/LoggingService';
  */
 export const UserProfileScreen = () => {
   const navigation = useNavigation<any>();
-  const { user, logout, updateUsername } = useAuth();
+  const route = useRoute();
+  const { user, logout, updateUsername, updatePhotoURL } = useAuth();
+  const [savingPhoto, setSavingPhoto] = useState(false);
   const [usernameDraft, setUsernameDraft] = useState(user?.displayName ?? '');
   const [savingUsername, setSavingUsername] = useState(false);
   const { openFeedback } = useFeedback();
@@ -83,6 +90,72 @@ export const UserProfileScreen = () => {
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
   const draftHandle = normalizeUsername(usernameDraft);
 
+  /**
+   * Opens the system photo picker (cropped to a square) and makes the chosen
+   * photo the profile photo. No permission is requested first: the picker
+   * hands back only the photo the user chooses (see ItemFormScreen).
+   */
+  const choosePhoto = async () => {
+    let result: ImagePicker.ImagePickerResult;
+    try {
+      result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+    } catch (err) {
+      Alert.alert('Could not open photos', err instanceof Error ? err.message : 'Please try again.');
+      return;
+    }
+    if (result.canceled) return;
+
+    setSavingPhoto(true);
+    try {
+      updatePhotoURL(await ImageUploadService.uploadProfilePhoto(result.assets[0].uri, route.name));
+    } catch (error) {
+      const isUploadError = error instanceof ImageUploadError;
+      Alert.alert(
+        isUploadError && (error.reason === 'nsfw' || error.reason === 'not_allowed') ? 'Photo Not Allowed' : 'Photo Upload Failed',
+        isUploadError ? error.message : 'Failed to upload the photo. Please try again.',
+      );
+    } finally {
+      setSavingPhoto(false);
+    }
+  };
+
+  /** Removes the profile photo; initials show instead. */
+  const removePhoto = async () => {
+    setSavingPhoto(true);
+    try {
+      await ImageUploadService.removeProfilePhoto();
+      updatePhotoURL(null);
+    } catch {
+      Alert.alert('Could Not Remove Photo', 'Please try again.');
+    } finally {
+      setSavingPhoto(false);
+    }
+  };
+
+  // Accounts of children under 13 can add a profile photo only while the
+  // PostHog flag allows it (the profile-photo function checks it too); they
+  // can always remove one they have.
+  const canChoosePhoto = usePhotoUploads().profilePhoto;
+  const canEditPhoto = canChoosePhoto || Boolean(user?.photoURL);
+
+  /** Tapping the avatar: choose a photo, or remove the current one. */
+  const handleAvatarPress = () => {
+    if (!user?.photoURL) {
+      choosePhoto();
+      return;
+    }
+    Alert.alert('Profile Photo', undefined, [
+      ...(canChoosePhoto ? [{ text: 'Choose New Photo', onPress: choosePhoto }] : []),
+      { text: 'Remove Photo', style: 'destructive' as const, onPress: removePhoto },
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  };
+
   /** Validates and saves a new username. */
   const handleSaveUsername = async () => {
     if (!user) return;
@@ -110,12 +183,26 @@ export const UserProfileScreen = () => {
       bounces={true}
     >
       <View style={styles.header}>
-        <ProfileImage
-          email={user?.email ?? ''}
-          givenName={user?.givenName ?? ''}
-          familyName={user?.familyName ?? ''}
-          size={100}
-        />
+        <View>
+          <ProfileImage
+            email={user?.email ?? ''}
+            givenName={user?.givenName ?? ''}
+            familyName={user?.familyName ?? ''}
+            photoURL={user?.photoURL}
+            size={100}
+            onPress={savingPhoto || !canEditPhoto ? undefined : handleAvatarPress}
+            accessibilityLabel={user?.photoURL ? 'Change profile photo' : 'Add profile photo'}
+          />
+          {!canEditPhoto ? null : savingPhoto ? (
+            <View style={styles.avatarBusy} pointerEvents="none">
+              <ActivityIndicator color={colors.onPrimary} />
+            </View>
+          ) : (
+            <View style={styles.avatarBadge} pointerEvents="none">
+              <FontAwesome5 name="camera" size={12} color={colors.onPrimary} />
+            </View>
+          )}
+        </View>
         <Text style={styles.userName}>{fullName}</Text>
         {user?.displayName ? <Text style={styles.userEmail}>@{user.displayName}</Text> : null}
         <Text style={styles.userEmail}>{user?.email}</Text>
@@ -239,6 +326,15 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { flexGrow: 1, padding: 20, paddingBottom: 60, alignItems: 'center' },
   header: { alignItems: 'center', marginBottom: 30, marginTop: 20 },
+  avatarBadge: {
+    position: 'absolute', right: 0, bottom: 0, width: 30, height: 30, borderRadius: 15,
+    backgroundColor: colors.primary, borderWidth: 2, borderColor: colors.background,
+    justifyContent: 'center', alignItems: 'center',
+  },
+  avatarBusy: {
+    ...StyleSheet.absoluteFillObject, borderRadius: 50,
+    backgroundColor: colors.mediaControl, justifyContent: 'center', alignItems: 'center',
+  },
   userName: { fontSize: 24, fontWeight: 'bold', marginTop: 16, color: colors.text },
   userEmail: { fontSize: 16, marginTop: 4, color: colors.textDim },
   section: {

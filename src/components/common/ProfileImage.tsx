@@ -1,18 +1,16 @@
 /**
  * ProfileImage.tsx
  *
- * Renders a user's avatar as an initials badge (no photo upload support in
- * this app) — a colored circle showing up to two initials derived from the
- * user's given/family name, falling back to the first letter of their
- * email. Used anywhere a user needs to be represented visually: profile
+ * Renders a user's avatar: their profile photo when they have one (and it
+ * loads), otherwise an initials badge — a colored circle showing up to two
+ * initials derived from the user's given/family name, falling back to the
+ * first letter of their email. Used anywhere a user needs to be represented visually: profile
  * screens, friend lists, conversation headers, etc. The background color is
  * deterministically generated from the user's email so the same person
  * always gets the same color across the app/sessions.
  */
-import React, { useMemo } from "react";
-import { StyleSheet, Dimensions, View, Text, ViewStyle, StyleProp, TouchableOpacity } from "react-native";
-
-const { height } = Dimensions.get("window");
+import React, { useEffect, useMemo, useState } from "react";
+import { StyleSheet, Text, ViewStyle, StyleProp, TouchableOpacity, Image } from "react-native";
 
 // 1. Convert the string to a unique integer
 const getHashOfString = (str: string) => {
@@ -75,32 +73,44 @@ const getAccessibleTextColor = (hexColor: string) => {
  *   and as the seed for the deterministic background color.
  * - `givenName`/`familyName` supply up to two initials; either may be empty.
  * - `size` sets the circle's diameter (and scales font size proportionally).
+ * - `photoURL` is the profile photo; initials show when it is empty or
+ *   fails to load.
  * - `onPress` makes the badge tappable (e.g. to view a profile); the
  *   TouchableOpacity is disabled when omitted.
+ * - `accessibilityLabel` describes the badge for screen readers when tappable.
  */
 interface ProfileImageProps {
     email: string;
     givenName: string;
     familyName: string;
+    photoURL?: string | null;
+    accessibilityLabel?: string;
     size?: number;
     onPress?: () => void;
     style?: StyleProp<ViewStyle>;
 }
 
 /**
- * Circular initials-based avatar badge. Computes initials from
+ * Circular avatar: the profile photo, or initials computed from
  * `givenName`/`familyName` (falling back to the first letter of `email`
- * when no name parts are available) and renders them over a color that is
- * consistently derived from the user's email.
+ * when no name parts are available) over a color that is consistently
+ * derived from the user's email.
  */
 const ProfileImage = ({
-    email, 
-    givenName, 
-    familyName, 
-    size = 40, 
-    onPress, 
-    style 
+    email,
+    givenName,
+    familyName,
+    photoURL,
+    size = 40,
+    onPress,
+    style,
+    accessibilityLabel,
 }: ProfileImageProps) => {
+    // Falls back to initials if the photo can't be loaded; tries again when the photo changes.
+    const [photoFailed, setPhotoFailed] = useState(false);
+    useEffect(() => setPhotoFailed(false), [photoURL]);
+    const showPhoto = Boolean(photoURL) && !photoFailed;
+
     // Extract up to two initials (first name and last name)
     var initials = "";
 
@@ -133,10 +143,21 @@ const ProfileImage = ({
             style={[styles.userProfileImage, dynamicStyles, style]}
             onPress={onPress}
             disabled={!onPress}
+            accessibilityRole={onPress ? 'button' : undefined}
+            accessibilityLabel={accessibilityLabel}
         >
-            <Text style={[styles.userProfileText, { color: textColor, fontSize }]}>
-                {initials}
-            </Text>
+            {showPhoto ? (
+                <Image
+                    source={{ uri: photoURL as string }}
+                    style={{ width: size, height: size }}
+                    onError={() => setPhotoFailed(true)}
+                    accessibilityIgnoresInvertColors
+                />
+            ) : (
+                <Text style={[styles.userProfileText, { color: textColor, fontSize }]}>
+                    {initials}
+                </Text>
+            )}
         </TouchableOpacity>
     );
 };

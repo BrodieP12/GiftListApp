@@ -52,6 +52,8 @@ interface AuthContextType {
   updateNotificationPreferences: (preferences: NotificationPreferences) => void;
   updateUsername: (username: string) => void;
   updateAutoRefineDetails: (enabled: boolean) => void;
+  /** Updates the in-memory profile after the profile photo was set (URL) or removed (null). */
+  updatePhotoURL: (photoURL: string | null) => void;
   /** True from an accepted reset link until the new password is saved. */
   isRecoveringPassword: boolean;
   /** Saves the new password, ends recovery and signs the user in. */
@@ -71,6 +73,7 @@ const AuthContext = createContext<AuthContextType>({
   updateNotificationPreferences: () => {},
   updateUsername: () => {},
   updateAutoRefineDetails: () => {},
+  updatePhotoURL: () => {},
   isRecoveringPassword: false,
   setNewPassword: async () => {},
   cancelPasswordRecovery: async () => {},
@@ -340,13 +343,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser((prev) => (prev ? { ...prev, displayName: username } : null));
   };
 
+  /** Updates the in-memory profile after the profile photo was set or removed. */
+  const updatePhotoURL = (photoURL: string | null) => {
+    setUser((prev) => (prev ? { ...prev, photoURL } : null));
+  };
+
   return React.createElement(
     AuthContext.Provider,
     {
       value: {
         user, session, loading, logout,
         updateUserPreferences, updateNotificationPreferences, updateUsername, updateAutoRefineDetails,
-        isRecoveringPassword, setNewPassword, cancelPasswordRecovery, deleteAccount,
+        updatePhotoURL, isRecoveringPassword, setNewPassword, cancelPasswordRecovery, deleteAccount,
       },
     },
     children

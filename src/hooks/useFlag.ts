@@ -13,6 +13,14 @@ import { useFeatureFlag } from 'posthog-react-native';
 export const FeatureFlags = {
   /** Event notifications: permission prompt, alerts, and the preferences screen. */
   notifications: 'notifications',
+  /**
+   * Photo uploads for accounts of children under 13, one flag per kind of
+   * photo (no other account checks these). The server checks the same flags
+   * (supabase/functions/_shared/minorPhotoFlags.ts), so keep the keys equal.
+   */
+  under13ProfilePhotos: 'under-13-profile-photos',
+  under13ItemPhotos: 'under-13-item-photos',
+  under13ListCovers: 'under-13-list-covers',
 } as const;
 
 /** The name of one feature flag. */

@@ -30,6 +30,8 @@ export interface ShopifyProductDetails {
   price: number | null;
   description: string;
   image: string;
+  /** Every product photo, the picked variant's first. */
+  images: string[];
   brand: string;
 }
 
@@ -136,12 +138,17 @@ export function readShopifyProduct(data: unknown, variantId: string | null): Sho
 
   const options = named ? describeVariant(product, named) : '';
   const variantImage = (variant.featured_image as { src?: unknown } | null | undefined)?.src;
+  const productImages = Array.isArray(product.images) ? product.images.map(absoluteImage) : [];
+  const images = [absoluteImage(variantImage), ...productImages].filter(
+    (src, i, all) => src && all.indexOf(src) === i,
+  );
 
   return {
     name: options ? `${title} (${options})` : title,
     price,
     description: typeof product.description === 'string' ? htmlToText(product.description) : '',
     image: absoluteImage(variantImage) || absoluteImage(product.featured_image),
+    images,
     brand: typeof product.vendor === 'string' ? product.vendor.trim() : '',
   };
 }

@@ -8,7 +8,9 @@ import {
   ActivityIndicator,
   Alert,
   TouchableOpacity,
+  Image,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { ScrollView } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -25,11 +27,14 @@ import { CrashLogger } from "../services/LoggingService";
 import { SUPPORTED_RETAILERS, DEFAULT_PREFERRED_RETAILERS } from '../constants/retailers';
 import { posthog } from '../config/posthog';
 import { ShareService, sharerNameFor } from '../services/ShareService';
+import { ImageUploadError, ImageUploadService, isStoredItemImage } from '../services/ImageUploadService';
+import { usePhotoUploads } from '../hooks/usePhotoUploads';
 
 /**
  * ListEditScreen
  * ---------------------------------------------------------------------------
- * Owner-only settings screen for a single gift list: rename it, toggle
+ * Owner-only settings screen for a single gift list: give it a cover photo
+ * (so lists are easy to tell apart on the dashboard), rename it, toggle
  * privacy (private vs. shareable-by-code), view/copy its share code, and see
  * who has joined it (participants).
  *
@@ -46,6 +51,9 @@ import { ShareService, sharerNameFor } from '../services/ShareService';
  *   bounced back. This is a UX safeguard only — Supabase RLS on the `lists`
  *   table is what actually prevents a non-owner from persisting changes.
  * - List title is required (non-empty after trim) before saving.
+ * - A newly picked cover photo stays on the device until Save, then goes
+ *   through the `moderation` Edge Function like item photos (logged with
+ *   source `ListEdit`); the database only accepts stored photos (018).
  * - Saving keeps the list's current share code, so codes already sent to
  *   people keep working. Making a sharable list private clears the code;
  *   making it sharable again gives it a new one.
@@ -82,6 +90,11 @@ export const ListEditScreen = () => {
   const [refineOn, setRefineOn] = useState(false);
   const accountRefineOn = user?.autoRefineDetails ?? false;
   const [participants, setParticipants] = useState<UserProfile[]>([]);
+  // The cover photo: stored (a URL), newly picked (a local file) or none.
+  const [coverPhoto, setCoverPhoto] = useState<string | null>(null);
+  // Under-13 accounts may add a cover only while a PostHog flag allows it;
+  // without it they can still remove one the list has.
+  const canAddCover = usePhotoUploads().listCovers;
 
   /**
    * Loads the list itself plus its non-owner participants.
@@ -107,6 +120,7 @@ export const ListEditScreen = () => {
 
       setList(listData);
       setTitle(listData.title);
+      setCoverPhoto(listData.coverPhotoUrl ?? null);
       setIsPrivate(listData.isPrivate);
       setInheritStores(listData.inheritStorePreferences ?? true);
       setSelectedRetailers(
@@ -173,6 +187,46 @@ export const ListEditScreen = () => {
    * Validates and persists title/privacy/store changes via
    * `ListService.updateList`.
    */
+  /**
+   * Opens the photo picker (cropped wide) for the cover photo. No permission
+   * is requested first; see ItemFormScreen.handlePickImage.
+   */
+  const handlePickCover = async () => {
+    let result: ImagePicker.ImagePickerResult;
+    try {
+      result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [16, 9],
+        quality: 0.8,
+      });
+    } catch (err) {
+      Alert.alert('Could not open photos', err instanceof Error ? err.message : 'Please try again.');
+      return;
+    }
+    if (!result.canceled) setCoverPhoto(result.assets[0].uri);
+  };
+
+  /**
+   * The cover photo to save: uploads a newly picked one through moderation.
+   * Returns `undefined` (after telling the user) if that failed, so the save
+   * stops; a flagged photo is taken off the form.
+   */
+  const uploadCoverIfNeeded = async (): Promise<string | null | undefined> => {
+    if (!coverPhoto || isStoredItemImage(coverPhoto)) return coverPhoto;
+    try {
+      return await ImageUploadService.uploadItemImage(coverPhoto, 'ListEdit', 'list_cover');
+    } catch (error) {
+      const flagged = error instanceof ImageUploadError && error.reason === 'nsfw';
+      if (flagged) setCoverPhoto(list?.coverPhotoUrl ?? null);
+      Alert.alert(
+        flagged ? 'Photo Not Allowed' : 'Photo Upload Failed',
+        error instanceof ImageUploadError ? error.message : 'Failed to upload the photo. Please try again.',
+      );
+      return undefined;
+    }
+  };
+
   const handleSave = async () => {
     if (!title.trim()) {
       Alert.alert('Error', 'List title cannot be empty');
@@ -181,7 +235,10 @@ export const ListEditScreen = () => {
 
     try {
       setSaving(true);
+      const coverPhotoUrl = await uploadCoverIfNeeded();
+      if (coverPhotoUrl === undefined) return;
       await ListService.updateList(listId, {
+        ...(coverPhotoUrl !== (list?.coverPhotoUrl ?? null) ? { coverPhotoUrl } : {}),
         title: title.trim(),
         isPrivate: isPrivate,
         // Keep the current code: without it a new one would be made on every
@@ -191,7 +248,7 @@ export const ListEditScreen = () => {
         preferredRetailers: inheritStores ? null : selectedRetailers,
         autoRefineDetails: inheritRefine ? null : refineOn,
       });
-      posthog?.capture('list_updated', { is_private: isPrivate });
+      posthog?.capture('list_updated', { is_private: isPrivate, has_cover_photo: Boolean(coverPhotoUrl) });
       Alert.alert('Success', 'List updated successfully');
       navigation.goBack();
     } catch (error) {
@@ -258,6 +315,57 @@ export const ListEditScreen = () => {
       overScrollMode="always"
       bounces={true}
     >
+      {(canAddCover || coverPhoto) && (
+      <View style={styles.section}>
+        <Text style={styles.label}>Cover Photo</Text>
+        <Text style={[styles.subLabel, { marginBottom: 12 }]}>
+          Helps you and the people you share with tell your lists apart.
+        </Text>
+        {coverPhoto ? (
+          <>
+            <Image
+              source={{ uri: coverPhoto }}
+              style={styles.coverPreview}
+              accessibilityLabel="List cover photo"
+              accessibilityIgnoresInvertColors
+            />
+            <View style={styles.coverActions}>
+              {canAddCover ? (
+                <TouchableOpacity
+                  style={styles.coverAction}
+                  onPress={handlePickCover}
+                  disabled={saving}
+                  accessibilityRole="button"
+                >
+                  <FontAwesome5 name="image" size={13} color={colors.primary} style={{ marginRight: 6 }} />
+                  <Text style={[styles.coverActionText, { color: colors.primary }]}>Change Photo</Text>
+                </TouchableOpacity>
+              ) : <View />}
+              <TouchableOpacity
+                style={styles.coverAction}
+                onPress={() => setCoverPhoto(null)}
+                disabled={saving}
+                accessibilityRole="button"
+              >
+                <FontAwesome5 name="trash-alt" size={13} color={colors.danger} style={{ marginRight: 6 }} />
+                <Text style={[styles.coverActionText, { color: colors.danger }]}>Remove Photo</Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        ) : (
+          <TouchableOpacity
+            style={styles.coverAdd}
+            onPress={handlePickCover}
+            disabled={saving}
+            accessibilityRole="button"
+          >
+            <FontAwesome5 name="camera" size={24} color={colors.textDim} style={{ marginBottom: 6 }} />
+            <Text style={[styles.coverActionText, { color: colors.textDim }]}>Add Cover Photo</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+      )}
+
       <View style={styles.section}>
         <Text style={styles.label}>List Title</Text>
         <View style={styles.inputContainer}>
@@ -513,6 +621,24 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   subLabel: {
     fontSize: 14,
     color: colors.textDim,
+  },
+  coverPreview: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceMuted,
+  },
+  coverActions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
+  coverAction: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
+  coverActionText: { fontSize: 14, fontWeight: '600' },
+  coverAdd: {
+    height: 120,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   inputContainer: {
     flexDirection: 'row',

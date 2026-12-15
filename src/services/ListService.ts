@@ -55,7 +55,11 @@ function generateShareCode(): string {
 
 /** The fields `updateList` can change. */
 export type ListUpdates = Partial<
-  Pick<GiftList, 'title' | 'isPrivate' | 'shareCode' | 'inheritStorePreferences' | 'preferredRetailers' | 'autoRefineDetails'>
+  Pick<
+    GiftList,
+    'title' | 'isPrivate' | 'shareCode' | 'inheritStorePreferences' | 'preferredRetailers' | 'autoRefineDetails'
+    | 'coverPhotoUrl'
+  >
 >;
 
 /** Lists, membership and items; see the file comment above. */
@@ -131,6 +135,10 @@ export const ListService = {
     }
     if (updates.autoRefineDetails !== undefined) {
       payload.auto_refine_details = updates.autoRefineDetails;
+    }
+    // Must already be in item-images (migration 018); null removes it.
+    if (updates.coverPhotoUrl !== undefined) {
+      payload.cover_photo_url = updates.coverPhotoUrl;
     }
 
     const { error } = await supabase.from('lists').update(payload).eq('id', listId);
@@ -347,6 +355,8 @@ export const ListService = {
   /**
    * Adds a gift item to a list. Omitted fields are stored as empty, `null` or
    * `false` (the description column is NOT NULL, so it defaults to "").
+   * Photos go in `imageUris` (the database copies the first to image_uri);
+   * they must already be in the item-images bucket (migration 017).
    *
    * @param ownerId - Stored as the item's `owner_id`; RLS authorizes by the
    *   list's owner, so only the list owner can add items.
@@ -359,7 +369,9 @@ export const ListService = {
       name: item.name,
       description: item.description ?? '',
       price: item.price ?? null,
-      image_uri: item.imageUri ?? null,
+      ...(item.imageUris !== undefined
+        ? { image_urls: item.imageUris }
+        : { image_uri: item.imageUri ?? null }),
       url: item.url ?? null,
       substitutions: item.substitutions ?? false,
     });
@@ -380,7 +392,8 @@ export const ListService = {
     if (updates.name !== undefined) payload.name = updates.name;
     if (updates.description !== undefined) payload.description = updates.description;
     if (updates.price !== undefined) payload.price = updates.price;
-    if (updates.imageUri !== undefined) payload.image_uri = updates.imageUri;
+    if (updates.imageUris !== undefined) payload.image_urls = updates.imageUris;
+    else if (updates.imageUri !== undefined) payload.image_uri = updates.imageUri;
     if (updates.url !== undefined) payload.url = updates.url;
     if (updates.substitutions !== undefined) payload.substitutions = updates.substitutions;
 
