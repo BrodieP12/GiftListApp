@@ -3,7 +3,7 @@ import { getUser } from '../_shared/supabase.ts';
 import { json, preflight } from '../_shared/cors.ts';
 import { BROWSER_HEADERS, parsePriceFromText } from '../_shared/product.ts';
 import { fetchPublicUrl, isPublicHttpUrl } from '../_shared/net.ts';
-import { captureGeminiGeneration } from '../_shared/aiObservability.ts';
+import { completeJson } from '../_shared/llm.ts';
 
 /** Largest base64 image accepted (about 4 MB of image bytes), matching fetchImageAsBase64's limit. */
 const MAX_IMAGE_BASE64_CHARS = Math.ceil((4 * 1024 * 1024 * 4) / 3);
@@ -73,7 +73,7 @@ function getHostname(url: string): string {
   }
 }
 
-/** Convert an image URL into base64 for Gemini Vision inline_data. */
+/** Convert an image URL into base64 to send to the vision model. */
 async function fetchImageAsBase64(
   imageUrl: string
 ): Promise<{ base64: string; mimeType: string } | null> {
@@ -95,87 +95,38 @@ async function fetchImageAsBase64(
   }
 }
 
-/** Step 1: Use Gemini Flash (Free Tier Vision) to turn the photo + name into a precise search query. */
-async function buildSearchQueryWithGemini(
+/** Step 1: Use a vision model to turn the photo + name into a precise search query. */
+async function buildSearchQuery(
   productName: string,
-  image: { base64: string; mimeType: string } | null,
-  geminiApiKey: string
+  image: { base64: string; mimeType: string } | null
 ): Promise<{ searchQuery: string; descriptionHint: string | null }> {
   const fallback = { searchQuery: productName.trim(), descriptionHint: null };
-  if (!geminiApiKey || !image) return fallback;
+  if (!image) return fallback;
 
-  try {
-    const prompt = `Look at this product photo and the user's item name: "${productName}".
+  const result = await completeJson({
+    spanName: 'product_listing_query_refinement',
+    prompt: `Look at this product photo and the user's item name: "${productName}".
 Identify the exact retail product (brand, product line, character/model, edition/box number, color/size if visible).
 Return ONLY valid JSON with keys:
 - "searchQuery": concise 4-10 word shopping search query to find this exact product at an online store
-- "descriptionHint": short 1-sentence factual description of the item (color, edition, or key detail)`;
+- "descriptionHint": short 1-sentence factual description of the item (color, edition, or key detail)`,
+    image,
+    temperature: 0.1,
+    timeoutMs: 8000,
+  });
+  if (!result.ok) return fallback;
 
-    const traceId = crypto.randomUUID();
-    const generationStartedAt = performance.now();
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(8000),
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: image.mimeType, data: image.base64 } },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: 'application/json',
-            thinkingConfig: { thinkingBudget: 0 },
-          },
-        }),
-      }
-    );
+  const parsed = result.value;
+  const searchQuery =
+    typeof parsed.searchQuery === 'string' && parsed.searchQuery.trim().length > 2
+      ? parsed.searchQuery.trim()
+      : fallback.searchQuery;
+  const descriptionHint =
+    typeof parsed.descriptionHint === 'string' && parsed.descriptionHint.trim().length > 0
+      ? parsed.descriptionHint.trim()
+      : null;
 
-    if (!res.ok) {
-      captureGeminiGeneration({
-        traceId,
-        spanName: 'product_listing_query_refinement',
-        input: prompt,
-        status: res.status,
-        startedAt: generationStartedAt,
-        temperature: 0.1,
-      });
-      return fallback;
-    }
-    const data = await res.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    captureGeminiGeneration({
-      traceId,
-      spanName: 'product_listing_query_refinement',
-      input: prompt,
-      output: rawText,
-      response: data,
-      status: res.status,
-      startedAt: generationStartedAt,
-      temperature: 0.1,
-    });
-    if (!rawText) return fallback;
-
-    const parsed = JSON.parse(rawText);
-    const searchQuery =
-      typeof parsed?.searchQuery === 'string' && parsed.searchQuery.trim().length > 2
-        ? parsed.searchQuery.trim()
-        : fallback.searchQuery;
-    const descriptionHint =
-      typeof parsed?.descriptionHint === 'string' && parsed.descriptionHint.trim().length > 0
-        ? parsed.descriptionHint.trim()
-        : null;
-
-    return { searchQuery, descriptionHint };
-  } catch {
-    return fallback;
-  }
+  return { searchQuery, descriptionHint };
 }
 
 /** Step 2: Search for product listings via Tavily (1 credit per call using search_depth: "fast"). */
@@ -350,13 +301,12 @@ Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
 
-  // Signed-in app users only: this spends Gemini/Tavily credit.
+  // Signed-in app users only: this spends model/Tavily credit.
   if (!(await getUser(req))) {
     return json({ error: 'unauthorized' }, 401);
   }
 
   try {
-    const geminiApiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
     const tavilyApiKey = Deno.env.get('TAVILY_API_KEY') ?? '';
 
     const body = (await req.json()) as FindListingRequest;
@@ -365,7 +315,7 @@ Deno.serve(async (req) => {
       return json({ error: 'productName is required' }, 400);
     }
 
-    // Load image for Gemini Vision (supports either raw base64 or uploaded Supabase URL)
+    // Load image for the vision model (supports either raw base64 or uploaded Supabase URL)
     let imagePayload: { base64: string; mimeType: string } | null = null;
     if (body.imageBase64) {
       if (body.imageBase64.length > MAX_IMAGE_BASE64_CHARS) {
@@ -379,12 +329,8 @@ Deno.serve(async (req) => {
       imagePayload = await fetchImageAsBase64(body.imageUrl);
     }
 
-    // 1. Refine query using Gemini Flash Vision
-    const { searchQuery, descriptionHint } = await buildSearchQueryWithGemini(
-      productName,
-      imagePayload,
-      geminiApiKey
-    );
+    // 1. Refine query using the vision model
+    const { searchQuery, descriptionHint } = await buildSearchQuery(productName, imagePayload);
 
     // 2. Find matching retail URLs with Tavily (1 free credit)
     const rawResults = await searchListingsWithTavily(

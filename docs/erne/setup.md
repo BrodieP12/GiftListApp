@@ -35,7 +35,7 @@ Copy `.env.example` to `.env` and fill it in. `.env` is git-ignored.
 | `GOOGLE_SERVICES_JSON` (EAS file variable) | `app.config.js` | only for Android push (FCM). Locally you can drop `google-services.json` next to `app.config.js` instead. Without it the app builds and runs but can't receive pushes. The file is git-ignored |
 
 Edge Function secrets are set with `supabase secrets set`, never in `.env`:
-- `GEMINI_API_KEY`
+- `GROQ_API_KEY` (optional: `GROQ_TEXT_MODEL`, `GROQ_VISION_MODEL` to change the models without a deploy)
 - `TAVILY_API_KEY`
 - `SIGHTENGINE_API_USER`
 - `SIGHTENGINE_API_SECRET`

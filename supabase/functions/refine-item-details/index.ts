@@ -1,12 +1,7 @@
 import { getUser } from '../_shared/supabase.ts';
 import { json, preflight } from '../_shared/cors.ts';
-import { captureGeminiGeneration } from '../_shared/aiObservability.ts';
-import {
-  buildRefinePrompt,
-  readRefineInput,
-  readRefineOutput,
-  REFINE_RESPONSE_SCHEMA,
-} from '../_shared/refine.ts';
+import { completeJson } from '../_shared/llm.ts';
+import { buildRefinePrompt, readRefineInput, readRefineOutput } from '../_shared/refine.ts';
 
 /**
  * refine-item-details
@@ -18,13 +13,15 @@ import {
  *
  * Request: POST { name, description, url? } from a signed-in user.
  * Response: 200 { name, description }, or { error } with 400 (bad input),
- * 401 (signed out), 502 (the model gave no usable answer) or 503 (not set up).
+ * 401 (signed out), 429 (too many requests to the model for now), 502 (the
+ * model gave no usable answer) or 503 (no API key, or the model's account
+ * can't be used).
  */
 Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
 
-  // Signed-in app users only: this spends Gemini credit.
+  // Signed-in app users only: this spends model quota.
   if (!(await getUser(req))) {
     return json({ error: 'unauthorized' }, 401);
   }
@@ -38,55 +35,26 @@ Deno.serve(async (req) => {
   const input = readRefineInput(body);
   if (!input.ok) return json({ error: input.message }, 400);
 
-  const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
-  if (!geminiKey) {
-    console.error('refine-item-details: GEMINI_API_KEY is not set');
-    return json({ error: 'Refine is not available right now.' }, 503);
-  }
-
-  const prompt = buildRefinePrompt(input.value);
-  const traceId = crypto.randomUUID();
-  const startedAt = performance.now();
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(15000),
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: 'application/json',
-            responseSchema: REFINE_RESPONSE_SCHEMA,
-            thinkingConfig: { thinkingBudget: 0 },
-          },
-        }),
-      }
-    );
-
-    const data = res.ok ? await res.json() : null;
-    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    captureGeminiGeneration({
-      traceId,
-      spanName: 'item_details_refinement',
-      input: prompt,
-      output: raw,
-      response: data ?? undefined,
-      status: res.status,
-      startedAt,
-      temperature: 0.2,
-    });
-
-    const refined = res.ok ? readRefineOutput(raw, input.value) : null;
-    if (!refined) {
-      console.error('refine-item-details: no usable answer, status', res.status);
-      return json({ error: 'Could not refine these details. Please try again.' }, 502);
+  const result = await completeJson({
+    spanName: 'item_details_refinement',
+    prompt: buildRefinePrompt(input.value),
+    temperature: 0.2,
+    timeoutMs: 15000,
+  });
+  if (!result.ok) {
+    if (result.reason === 'not_configured' || result.reason === 'unavailable') {
+      return json({ error: 'Refine is not available right now.' }, 503);
     }
-    return json(refined);
-  } catch (err) {
-    console.error('refine-item-details failed:', err);
+    if (result.reason === 'rate_limited') {
+      return json({ error: 'Refine is busy right now. Please try again in a minute.' }, 429);
+    }
     return json({ error: 'Could not refine these details. Please try again.' }, 502);
   }
+
+  const refined = readRefineOutput(result.value, input.value);
+  if (!refined) {
+    console.error('refine-item-details: the answer had no usable name or description');
+    return json({ error: 'Could not refine these details. Please try again.' }, 502);
+  }
+  return json(refined);
 });

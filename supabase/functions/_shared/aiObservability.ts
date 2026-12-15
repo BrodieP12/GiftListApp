@@ -1,22 +1,13 @@
-/** The parts of a Gemini REST response that are logged. */
-type GeminiResponse = {
-  candidates?: Array<{
-    content?: { parts?: Array<{ text?: string }> };
-    finishReason?: string;
-  }>;
-  usageMetadata?: {
-    promptTokenCount?: number;
-    candidatesTokenCount?: number;
-  };
-};
-
-/** What `captureGeminiGeneration` records about one call. */
-type CaptureGeminiGenerationOptions = {
+/** What `captureLlmGeneration` records about one model call. */
+type CaptureLlmGenerationOptions = {
   traceId: string;
   spanName: string;
+  model: string;
   input: string;
   output?: string;
-  response?: GeminiResponse;
+  inputTokens?: number;
+  outputTokens?: number;
+  stopReason?: string;
   status: number;
   startedAt: number;
   temperature: number;
@@ -35,37 +26,39 @@ if ((!projectToken || !host) && !isProduction) {
 }
 
 /**
- * Queues one raw Gemini REST response for AI Observability without delaying the Edge Function.
+ * Queues one model call for AI Observability without delaying the Edge Function.
  * Each Edge Function request is a one-shot trace, so its AI session is explicitly null.
  */
-export function captureGeminiGeneration({
+export function captureLlmGeneration({
   traceId,
   spanName,
+  model,
   input,
   output,
-  response,
+  inputTokens,
+  outputTokens,
+  stopReason,
   status,
   startedAt,
   temperature,
-}: CaptureGeminiGenerationOptions): void {
+}: CaptureLlmGenerationOptions): void {
   if (!projectToken || !host) return;
 
-  const usage = response?.usageMetadata;
   const properties: Record<string, unknown> = {
     distinct_id: 'anonymous',
     $ai_trace_id: traceId,
     $ai_session_id: null,
     $ai_span_id: crypto.randomUUID(),
     $ai_span_name: spanName,
-    $ai_model: 'gemini-2.5-flash',
-    $ai_provider: 'gemini',
+    $ai_model: model,
+    $ai_provider: 'groq',
     $ai_input: [{ role: 'user', content: input }],
     $ai_latency: (performance.now() - startedAt) / 1000,
     $ai_http_status: status,
     $ai_temperature: temperature,
-    $ai_input_tokens: usage?.promptTokenCount,
-    $ai_output_tokens: usage?.candidatesTokenCount,
-    $ai_stop_reason: response?.candidates?.[0]?.finishReason,
+    $ai_input_tokens: inputTokens,
+    $ai_output_tokens: outputTokens,
+    $ai_stop_reason: stopReason,
   };
 
   if (output) {

@@ -3,7 +3,7 @@ import { getUser } from '../_shared/supabase.ts';
 import { json, preflight } from '../_shared/cors.ts';
 import { BROWSER_HEADERS, parsePriceFromText } from '../_shared/product.ts';
 import { fetchPublicUrl, isPublicHttpUrl } from '../_shared/net.ts';
-import { captureGeminiGeneration } from '../_shared/aiObservability.ts';
+import { completeJson, llmConfigured } from '../_shared/llm.ts';
 import { collectProductImages, jsonLdImages } from '../_shared/productImages.ts';
 import {
   parseShopifyProductUrl,
@@ -138,7 +138,7 @@ Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
 
-  // Signed-in app users only: this spends Gemini/Tavily credit.
+  // Signed-in app users only: this spends model/Tavily credit.
   if (!(await getUser(req))) {
     return json({ error: 'unauthorized' }, 401);
   }
@@ -275,75 +275,32 @@ Deno.serve(async (req) => {
       if (!description && searchFallback.description) description = searchFallback.description;
     }
 
-    // 3. Gemini Flash Free Tier fallback if name, price, or brand is still missing
-    const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
+    // 3. Model fallback if name, price, or brand is still missing
     if (
-      geminiKey && !haveShopifyBasics &&
+      llmConfigured() && !haveShopifyBasics &&
       (!name || price === null || !brand) && (pageText || jsonLdBlocks.length > 0)
     ) {
-      try {
-        const geminiPrompt = `Extract product details as JSON with keys: name (string), description (string), price (number or null), image (string), brand (string).
+      const result = await completeJson({
+        spanName: 'product_metadata_extraction',
+        prompt: `Extract product details as JSON with keys: name (string), description (string), price (number or null), image (string), brand (string).
 URL: ${url}
 JSON-LD: ${JSON.stringify(jsonLdBlocks).slice(0, 2000)}
-Page Content: ${pageText}`;
-        const traceId = crypto.randomUUID();
-        const generationStartedAt = performance.now();
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: AbortSignal.timeout(10000),
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    { text: geminiPrompt },
-                  ],
-                },
-              ],
-              generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
-            }),
-          }
-        );
-
-        if (!geminiRes.ok) {
-          captureGeminiGeneration({
-            traceId,
-            spanName: 'product_metadata_extraction',
-            input: geminiPrompt,
-            status: geminiRes.status,
-            startedAt: generationStartedAt,
-            temperature: 0.1,
-          });
-        } else {
-          const geminiData = await geminiRes.json();
-          const raw = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text;
-          captureGeminiGeneration({
-            traceId,
-            spanName: 'product_metadata_extraction',
-            input: geminiPrompt,
-            output: raw,
-            response: geminiData,
-            status: geminiRes.status,
-            startedAt: generationStartedAt,
-            temperature: 0.1,
-          });
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (!name && typeof parsed.name === 'string') name = parsed.name.trim();
-            if (!description && typeof parsed.description === 'string') {
-              description = parsed.description.trim();
-            }
-            if (price === null && typeof parsed.price === 'number' && parsed.price > 0) {
-              price = parsed.price;
-            }
-            if (!image && typeof parsed.image === 'string') image = parsed.image;
-            if (!brand && typeof parsed.brand === 'string') brand = parsed.brand;
-          }
+Page Content: ${pageText}`,
+        temperature: 0.1,
+        timeoutMs: 10000,
+      });
+      // On failure, keep whatever we extracted so far.
+      if (result.ok) {
+        const parsed = result.value;
+        if (!name && typeof parsed.name === 'string') name = parsed.name.trim();
+        if (!description && typeof parsed.description === 'string') {
+          description = parsed.description.trim();
         }
-      } catch {
-        // Keep whatever we extracted so far
+        if (price === null && typeof parsed.price === 'number' && parsed.price > 0) {
+          price = parsed.price;
+        }
+        if (!image && typeof parsed.image === 'string') image = parsed.image;
+        if (!brand && typeof parsed.brand === 'string') brand = parsed.brand;
       }
     }
 
