@@ -28,7 +28,7 @@ createClient(EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, {
 | `profile-photo` | `ImageUploadService.uploadProfilePhoto` / `removeProfilePhoto` | `{ imageBase64, contentType: 'image/jpeg', source }` returns `{ url }`; `{ remove: true }` returns `{ url: null }`; refuses setting a photo with 403 `not_allowed` for accounts of children under 13 (`is_minor`) unless the PostHog flag `under-13-profile-photos` is on for them | as `moderation` | `supabase/functions/profile-photo/index.ts` |
 | `sync-feedback-to-sheets` | not called by the client | — | — | `supabase/functions/sync-feedback-to-sheets/index.ts` |
 
-The secrets these functions use are `GROQ_API_KEY` (plus optional `GROQ_TEXT_MODEL` / `GROQ_VISION_MODEL`; see `supabase/functions/_shared/llm.ts`), `TAVILY_API_KEY`, `SIGHTENGINE_API_USER` and
+The secrets these functions use are `GEMINI_API_KEY` and `GROQ_API_KEY` (Gemini first, Groq as fallback; optional `GEMINI_MODEL` / `GROQ_TEXT_MODEL` / `GROQ_VISION_MODEL`; see `supabase/functions/_shared/llm.ts`), `TAVILY_API_KEY`, `SIGHTENGINE_API_USER` and
 `SIGHTENGINE_API_SECRET`. They are set as Supabase secrets, not client env vars (see `.env.example`).
 
 ## RPCs (`supabase.rpc`)

@@ -1,7 +1,12 @@
 import { getUser } from '../_shared/supabase.ts';
 import { json, preflight } from '../_shared/cors.ts';
 import { completeJson } from '../_shared/llm.ts';
-import { buildRefinePrompt, readRefineInput, readRefineOutput } from '../_shared/refine.ts';
+import {
+  buildRefinePrompt,
+  readRefineInput,
+  readRefineOutput,
+  REFINE_RESPONSE_SCHEMA,
+} from '../_shared/refine.ts';
 
 /**
  * refine-item-details
@@ -13,9 +18,10 @@ import { buildRefinePrompt, readRefineInput, readRefineOutput } from '../_shared
  *
  * Request: POST { name, description, url? } from a signed-in user.
  * Response: 200 { name, description }, or { error } with 400 (bad input),
- * 401 (signed out), 429 (too many requests to the model for now), 502 (the
- * model gave no usable answer) or 503 (no API key, or the model's account
- * can't be used).
+ * 401 (signed out), 429 (too many requests to the model for now), 502 (no
+ * usable answer) or 503 (no API key, or the provider's account can't be
+ * used). Gemini answers first and Groq is the fallback (`_shared/llm.ts`), so
+ * these come from the last provider tried.
  */
 Deno.serve(async (req) => {
   const pre = preflight(req);
@@ -38,6 +44,7 @@ Deno.serve(async (req) => {
   const result = await completeJson({
     spanName: 'item_details_refinement',
     prompt: buildRefinePrompt(input.value),
+    geminiSchema: REFINE_RESPONSE_SCHEMA,
     temperature: 0.2,
     timeoutMs: 15000,
   });

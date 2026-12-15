@@ -72,6 +72,16 @@ description: ${input.description || '(empty)'}
 </item>`;
 }
 
+/** JSON schema for the model's answer (Gemini `responseSchema`). */
+export const REFINE_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    name: { type: 'STRING' },
+    description: { type: 'STRING' },
+  },
+  required: ['name', 'description'],
+};
+
 /** Plain, single-spaced text: drops any tags and stray whitespace. */
 function cleanText(text: string, max: number): string {
   return text

@@ -1,7 +1,11 @@
+/** The model providers `_shared/llm.ts` calls. */
+export type LlmProvider = 'gemini' | 'groq';
+
 /** What `captureLlmGeneration` records about one model call. */
 type CaptureLlmGenerationOptions = {
   traceId: string;
   spanName: string;
+  provider: LlmProvider;
   model: string;
   input: string;
   output?: string;
@@ -32,6 +36,7 @@ if ((!projectToken || !host) && !isProduction) {
 export function captureLlmGeneration({
   traceId,
   spanName,
+  provider,
   model,
   input,
   output,
@@ -51,7 +56,7 @@ export function captureLlmGeneration({
     $ai_span_id: crypto.randomUUID(),
     $ai_span_name: spanName,
     $ai_model: model,
-    $ai_provider: 'groq',
+    $ai_provider: provider,
     $ai_input: [{ role: 'user', content: input }],
     $ai_latency: (performance.now() - startedAt) / 1000,
     $ai_http_status: status,
