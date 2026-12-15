@@ -24,8 +24,8 @@ createClient(EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, {
 |---|---|---|---|---|
 | `extract-product` | `RetailerService.fetchItemMetadata` (`RetailerService.ts:125`) | `{ url }`; returns the product's details and `images` (up to 6 photo links from the page, best first) | handler checks `getUser(req)` | `supabase/functions/extract-product/index.ts` |
 | `find-product-listing` | `RetailerService.findProductListing` (`RetailerService.ts:87`) | `{ productName, imageUrl?, imageBase64?, contentType?, preferredRetailers? }` | handler checks `getUser(req)` | `supabase/functions/find-product-listing/index.ts` |
-| `moderation` | `ImageUploadService.uploadItemImage` (`ImageUploadService.ts:74`) | `{ imageBase64, contentType: 'image/jpeg', source }` (`source` = the screen's route name), returns `{ url }` | `verify_jwt = false` in `config.toml`, but the handler calls `getUser(req)` and returns 401 itself | `supabase/functions/moderation/index.ts` |
-| `profile-photo` | `ImageUploadService.uploadProfilePhoto` / `removeProfilePhoto` | `{ imageBase64, contentType: 'image/jpeg', source }` returns `{ url }`; `{ remove: true }` returns `{ url: null }`; refuses setting a photo with 403 `not_allowed` for accounts of children under 13 (`is_minor`) | as `moderation` | `supabase/functions/profile-photo/index.ts` |
+| `moderation` | `ImageUploadService.uploadItemImage` (`ImageUploadService.ts:74`) | `{ imageBase64, contentType: 'image/jpeg', source, purpose }` (`source` = the screen's route name; `purpose` = `item_photo` or `list_cover`), returns `{ url }`; 403 `not_allowed` for an under-13 account whose flag is off | `verify_jwt = false` in `config.toml`, but the handler calls `getUser(req)` and returns 401 itself | `supabase/functions/moderation/index.ts` |
+| `profile-photo` | `ImageUploadService.uploadProfilePhoto` / `removeProfilePhoto` | `{ imageBase64, contentType: 'image/jpeg', source }` returns `{ url }`; `{ remove: true }` returns `{ url: null }`; refuses setting a photo with 403 `not_allowed` for accounts of children under 13 (`is_minor`) unless the PostHog flag `under-13-profile-photos` is on for them | as `moderation` | `supabase/functions/profile-photo/index.ts` |
 | `sync-feedback-to-sheets` | not called by the client | — | — | `supabase/functions/sync-feedback-to-sheets/index.ts` |
 
 The secrets these functions use are `GEMINI_API_KEY`, `TAVILY_API_KEY`, `SIGHTENGINE_API_USER` and
@@ -79,6 +79,12 @@ by the app and uploaded through `moderation` on save (`supabase/migrations/017_i
 A list's cover photo is `lists.cover_photo_url`, shown on the dashboard. It's uploaded through `moderation`
 (logged with source `ListEdit`) and, like item photos, must be a file in `item-images`
 (`supabase/migrations/018_list_cover_photos.sql`).
+
+Under-13 accounts (`profiles.is_minor`) may upload each kind of photo only while its PostHog flag is on for
+them: `under-13-profile-photos`, `under-13-item-photos` (item photos, including ones from a link) and
+`under-13-list-covers`. Both the app (`usePhotoUploads`) and the Edge Functions (`_shared/minorPhotoAccess.ts`,
+which asks PostHog's `/flags` API with `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST`) check them. A flag that is
+missing, off, or can't be read counts as off. Other accounts never check them.
 
 Bucket `profile-photos` (public read): written only by the `profile-photo` Edge Function, which also sets
 `profiles.photo_url`; the app can't change that column itself (`supabase/migrations/016_profile_photos.sql`).

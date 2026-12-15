@@ -24,6 +24,8 @@ jest.mock('../hooks/useAuth', () => ({
     updateAutoRefineDetails: mockUpdateAutoRefineInMemory,
   }),
 }));
+const mockPhotoUploads = { profilePhoto: true, itemPhotos: true, listCovers: true };
+jest.mock('../hooks/usePhotoUploads', () => ({ usePhotoUploads: () => mockPhotoUploads }));
 jest.mock('../services/RetailerService', () => ({
   RetailerService: { fetchItemMetadata: jest.fn(), refineItemDetails: jest.fn() },
 }));
@@ -93,6 +95,7 @@ async function press(tree: renderer.ReactTestRenderer, label: string) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockAccountAutoRefine = null;
+  mockPhotoUploads.itemPhotos = true;
   mockGetList.mockResolvedValue(null);
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
@@ -458,6 +461,19 @@ describe('item photos', () => {
     expect(mockAddItem).toHaveBeenCalledWith('list-1', 'owner-1', expect.objectContaining({
       name: 'Mug', imageUris: [stored('front'), stored('side')],
     }));
+  });
+
+  it("offers no photos to an under-13 account while their flag is off, and keeps the link's photos out", async () => {
+    mockPhotoUploads.itemPhotos = false;
+    mockFetchMetadata.mockResolvedValueOnce({ title: 'Mug', images: linkPhotos });
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    expect(tree.root.findAll(n => n.props.accessibilityLabel === 'Add photo')).toHaveLength(0);
+    act(() => input(tree, 'https://...').props.onChangeText('https://shop.example/mug'));
+    await press(tree, LINK_BUTTON);
+    expect(tree.root.findAll(n => Array.isArray(n.props.uris) && n.props.renderOverlay)).toHaveLength(0);
+    await press(tree, 'Save Item');
+    expect(mockUploadFromUrl).not.toHaveBeenCalled();
+    expect(mockAddItem).toHaveBeenCalledWith('list-1', 'owner-1', expect.objectContaining({ name: 'Mug' }));
   });
 
   it("doesn't replace photos the item already has", async () => {

@@ -1,6 +1,6 @@
 // moderation
 // ---------------------------------------------------------------------------
-// Supabase Edge Function for item photos. Given a base64-encoded image from
+// Supabase Edge Function for item photos and list cover photos. Given a base64-encoded image from
 // the app (already resized/compressed client-side by ImageUploadService), this:
 //   1. Verifies the caller is a signed-in user (via their JWT).
 //   2. Reads the image and sends it to Sightengine BEFORE anything else is
@@ -18,11 +18,17 @@
 // client-writable RLS policy — the only way an image reaches storage is
 // through this function, ensuring every stored image is verified.
 //
-// Body: { imageBase64, contentType, source? } — `source` is the app page the
-// photo was picked on (e.g. `AddItem`); older app versions leave it out.
+// Body: { imageBase64, contentType, source?, purpose? } — `source` is the app
+// page the photo was picked on (e.g. `AddItem`); `purpose` is `item_photo`
+// (the default; older app versions leave both out) or `list_cover`.
+//
+// Accounts of children under 13 may upload each purpose only while its
+// PostHog flag is on for them (_shared/minorPhotoFlags.ts); otherwise the
+// request is refused with 403 `not_allowed` before the photo is sent anywhere.
 //
 // Required secrets (set via `supabase secrets set`):
 //   SIGHTENGINE_API_USER, SIGHTENGINE_API_SECRET  - from sightengine.com
+//   POSTHOG_PROJECT_TOKEN, POSTHOG_HOST           - for the under-13 flags
 // Auto-provided by the Supabase platform:
 //   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
 
@@ -30,6 +36,8 @@ import { json, preflight } from '../_shared/cors.ts';
 import { adminClient, getUser } from '../_shared/supabase.ts';
 import { recordUploadResult } from '../_shared/imageModeration.ts';
 import { receiveModeratedImage } from '../_shared/imageUpload.ts';
+import { minorPhotoBlock } from '../_shared/minorPhotoAccess.ts';
+import { readUploadPurpose } from '../_shared/minorPhotoFlags.ts';
 
 const BUCKET = 'item-images';
 
@@ -59,12 +67,13 @@ export async function handleImageModerationAndUpload(req: Request): Promise<Resp
     return json({ error: 'bad_request', message: 'Expected a JSON body.' }, 400);
   }
 
-  const received = await receiveModeratedImage(body, userId);
+  // Service role client: reads the profile and writes the item-images bucket.
+  const db = adminClient();
+  const blocked = await minorPhotoBlock(db, userId, readUploadPurpose(body));
+  const received = await receiveModeratedImage(body, userId, blocked);
   if ('response' in received) return received.response;
   const { image } = received;
 
-  // Upload using service role adminClient so it bypasses RLS on item-images bucket
-  const db = adminClient();
   const path = `${userId}/${crypto.randomUUID()}.${image.extension}`;
 
   const { error: uploadError } = await db.storage

@@ -13,6 +13,7 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuth } from '../hooks/useAuth';
+import { usePhotoUploads } from '../hooks/usePhotoUploads';
 import { Button } from '../components/common/Button';
 import Constants from 'expo-constants';
 import { useFeedback } from '../theme/FeedbackContext';
@@ -136,10 +137,11 @@ export const UserProfileScreen = () => {
     }
   };
 
-  // Accounts of children under 13 can't add a profile photo (the
-  // profile-photo function refuses it too); they can remove one they have.
-  const isMinor = user?.minorProtection?.isMinor ?? false;
-  const canEditPhoto = !isMinor || Boolean(user?.photoURL);
+  // Accounts of children under 13 can add a profile photo only while the
+  // PostHog flag allows it (the profile-photo function checks it too); they
+  // can always remove one they have.
+  const canChoosePhoto = usePhotoUploads().profilePhoto;
+  const canEditPhoto = canChoosePhoto || Boolean(user?.photoURL);
 
   /** Tapping the avatar: choose a photo, or remove the current one. */
   const handleAvatarPress = () => {
@@ -148,7 +150,7 @@ export const UserProfileScreen = () => {
       return;
     }
     Alert.alert('Profile Photo', undefined, [
-      ...(isMinor ? [] : [{ text: 'Choose New Photo', onPress: choosePhoto }]),
+      ...(canChoosePhoto ? [{ text: 'Choose New Photo', onPress: choosePhoto }] : []),
       { text: 'Remove Photo', style: 'destructive' as const, onPress: removePhoto },
       { text: 'Cancel', style: 'cancel' as const },
     ]);

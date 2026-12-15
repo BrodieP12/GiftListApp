@@ -6,6 +6,7 @@ import { StackScreenProps } from '@react-navigation/stack';
 import { AppStackParamList } from '../navigation/AppNavigator';
 import { ListService } from '../services/ListService';
 import { useAuth } from '../hooks/useAuth';
+import { usePhotoUploads } from '../hooks/usePhotoUploads';
 import { RetailerService, ProductMatchCandidate, RefinedDetails } from '../services/RetailerService';
 import { UserService } from '../services/UserService';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
@@ -191,6 +192,9 @@ function isLinkImage(uri: string): boolean {
 export const ItemFormScreen = ({ route, navigation }: Props) => {
   const { colors } = useAppTheme();
   const { user, updateAutoRefineDetails } = useAuth();
+  // Under-13 accounts may add item photos only while a PostHog flag allows
+  // it; without it they can still remove photos the item already has.
+  const canAddPhotos = usePhotoUploads().itemPhotos;
   const styles = createStyles(colors);
 
   const listId = route.params?.listId;
@@ -316,7 +320,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
 
   /** Fills in the fields the user left empty from a found product (see `mergeMissing`). */
   const fillMissingFields = (found: FoundDetails) => {
-    setForm((current) => mergeMissing(current, found));
+    setForm((current) => mergeMissing(current, canAddPhotos ? found : { ...found, images: undefined }));
   };
 
   /** Applies the product the user chose in the match picker. */
@@ -380,7 +384,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
       }
       before = formRef.current;
       filled = mergeMissing(before, {
-        name: data.title, price: data.price, description: data.description, images: data.images,
+        name: data.title, price: data.price, description: data.description,
+        images: canAddPhotos ? data.images : undefined,
       });
       setForm(filled);
     } finally {
@@ -698,7 +703,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
       extraScrollHeight={120}
       contentContainerStyle={styles.scrollContent}>
 
-      {form.imageUris.length === 0 ? (
+      {form.imageUris.length === 0 ? (!canAddPhotos ? null : (
         <TouchableOpacity
           style={styles.imageBtn}
           onPress={handlePickImage}
@@ -709,7 +714,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
           <FontAwesome5 name="camera" size={32} color={colors.textDim} style={{ marginBottom: 8 }} />
           <Text style={styles.imageBtnText}>Add Photo</Text>
         </TouchableOpacity>
-      ) : (
+      )) : (
         <>
           <PhotoCarousel
             uris={form.imageUris}
@@ -750,7 +755,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
             <Text style={[styles.photoCount, { color: colors.textDim }]}>
               {form.imageUris.length} of {MAX_ITEM_PHOTOS} photos
             </Text>
-            {form.imageUris.length < MAX_ITEM_PHOTOS && (
+            {canAddPhotos && form.imageUris.length < MAX_ITEM_PHOTOS && (
               <TouchableOpacity
                 style={styles.addPhotoBtn}
                 onPress={handlePickImage}

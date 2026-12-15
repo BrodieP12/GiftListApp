@@ -117,18 +117,26 @@ export const ImageUploadService = {
    *   (e.g. `file://...`).
    * @param source - The page the photo was picked on (its route name, e.g.
    *   `AddItem`), logged with the upload attempt in `image_uploads`.
+   * @param purpose - What the photo is for: an item photo (the default) or a
+   *   list's cover. Under-13 accounts may each be allowed one but not the
+   *   other (PostHog flags), so the server checks this.
    * @throws {ImageUploadError} with `reason: 'nsfw'` if the image is
    *   flagged by content moderation, `reason: 'unavailable'` if the
    *   moderation service couldn't be reached (fails closed — the image is
-   *   never uploaded unmoderated), or `reason: 'unknown'` for any other
+   *   never uploaded unmoderated), `reason: 'not_allowed'` if this account
+   *   may not upload this kind of photo, or `reason: 'unknown'` for any other
    *   failure (network error, storage failure, etc).
    */
-  async uploadItemImage(localUri: string, source: string): Promise<string> {
+  async uploadItemImage(
+    localUri: string,
+    source: string,
+    purpose: 'item_photo' | 'list_cover' = 'item_photo',
+  ): Promise<string> {
     const context = 'ImageUploadService.uploadItemImage';
     const imageBase64 = await compressToBase64(localUri, ITEM_MAX_DIMENSION, context);
     const data = await invokeImageFunction<{ url: string }>(
       'moderation',
-      { imageBase64, contentType: 'image/jpeg', source },
+      { imageBase64, contentType: 'image/jpeg', source, purpose },
       context,
     );
     if (!data?.url) {

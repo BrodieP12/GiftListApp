@@ -106,7 +106,7 @@ describe('uploadItemImage', () => {
     await expect(ImageUploadService.uploadItemImage('file://item.jpg', 'AddItem')).resolves.toBe('https://cdn/i.jpg');
     expect(mockResize).toHaveBeenCalledWith({ width: 1200 });
     expect(invoke).toHaveBeenCalledWith('moderation', {
-      body: { imageBase64: 'BASE64', contentType: 'image/jpeg', source: 'AddItem' },
+      body: { imageBase64: 'BASE64', contentType: 'image/jpeg', source: 'AddItem', purpose: 'item_photo' },
     });
   });
 });
@@ -125,7 +125,7 @@ describe('uploadItemImageFromUrl', () => {
       .resolves.toBe('https://cdn/i.jpg');
     expect(mockDownload).toHaveBeenCalledWith('https://shop.example/a.jpg', expect.anything());
     expect(invoke).toHaveBeenCalledWith('moderation', {
-      body: { imageBase64: 'BASE64', contentType: 'image/jpeg', source: 'AddItem:link' },
+      body: { imageBase64: 'BASE64', contentType: 'image/jpeg', source: 'AddItem:link', purpose: 'item_photo' },
     });
     expect(mockDelete).toHaveBeenCalled();
   });

@@ -16,11 +16,14 @@
 // Remove: { remove: true } -> { url: null }
 //   Deletes the user's photos and clears profiles.photo_url.
 //
-// Accounts marked as a child under 13 (profiles.is_minor) can't set a profile
-// photo: the request is refused with 403 `not_allowed` before the photo is
-// sent anywhere (the attempt is still logged). They can still remove one.
+// Accounts marked as a child under 13 (profiles.is_minor) can set a profile
+// photo only while the PostHog flag `under-13-profile-photos` is on for them
+// (_shared/minorPhotoFlags.ts). Otherwise the request is refused with 403
+// `not_allowed` before the photo is sent anywhere (the attempt is still
+// logged). They can always remove one.
 //
-// Required secrets: SIGHTENGINE_API_USER, SIGHTENGINE_API_SECRET.
+// Required secrets: SIGHTENGINE_API_USER, SIGHTENGINE_API_SECRET,
+// POSTHOG_PROJECT_TOKEN, POSTHOG_HOST.
 // Auto-provided: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY.
 
 import { json, preflight } from '../_shared/cors.ts';
@@ -28,6 +31,7 @@ import { adminClient, getUser } from '../_shared/supabase.ts';
 import { recordUploadResult } from '../_shared/imageModeration.ts';
 import { receiveModeratedImage } from '../_shared/imageUpload.ts';
 import { removeUserFiles } from '../_shared/storage.ts';
+import { minorPhotoBlock } from '../_shared/minorPhotoAccess.ts';
 
 const BUCKET = 'profile-photos';
 
@@ -66,22 +70,7 @@ export async function handleProfilePhoto(req: Request): Promise<Response> {
     return json({ url: null }, 200);
   }
 
-  const { data: profile, error: profileReadError } = await db
-    .from('profiles')
-    .select('is_minor')
-    .eq('id', userId)
-    .maybeSingle();
-  if (profileReadError) {
-    console.error('Reading profile failed:', profileReadError);
-    return json({ error: 'upload_failed', message: "We couldn't save your photo right now. Please try again." }, 500);
-  }
-  const blocked = profile?.is_minor
-    ? {
-      reason: 'profile photos are off for accounts of children under 13',
-      message: "Profile photos aren't available for accounts of children under 13.",
-    }
-    : undefined;
-
+  const blocked = await minorPhotoBlock(db, userId, 'profile_photo');
   const received = await receiveModeratedImage(body, userId, blocked);
   if ('response' in received) return received.response;
   const { image } = received;

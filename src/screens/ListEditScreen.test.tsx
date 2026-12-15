@@ -32,6 +32,8 @@ jest.mock('../services/UserService', () => ({ UserService: { getUserProfiles: je
 jest.mock('../services/ShareService', () => ({ ShareService: {}, sharerNameFor: jest.fn() }));
 jest.mock('../services/LoggingService', () => ({ CrashLogger: { error: jest.fn() } }));
 jest.mock('../config/posthog', () => ({ posthog: { capture: jest.fn() } }));
+const mockPhotoUploads = { profilePhoto: true, itemPhotos: true, listCovers: true };
+jest.mock('../hooks/usePhotoUploads', () => ({ usePhotoUploads: () => mockPhotoUploads }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('../services/ImageUploadService', () => {
   class MockImageUploadError extends Error {
@@ -72,6 +74,7 @@ async function save(tree: renderer.ReactTestRenderer) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockAuth.user.autoRefineDetails = true;
+  mockPhotoUploads.listCovers = true;
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
 
@@ -130,8 +133,19 @@ describe('Cover Photo', () => {
     await press(tree, 'Add Cover Photo');
     expect(coverShown(tree)).toBe('file:///cover.jpg');
     await save(tree);
-    expect(mockUpload).toHaveBeenCalledWith('file:///cover.jpg', 'ListEdit');
+    expect(mockUpload).toHaveBeenCalledWith('file:///cover.jpg', 'ListEdit', 'list_cover');
     expect(mockUpdateList).toHaveBeenCalledWith('list-1', expect.objectContaining({ coverPhotoUrl: UPLOADED }));
+  });
+
+  it("hides covers from an under-13 account while their flag is off, but lets them remove one", async () => {
+    mockPhotoUploads.listCovers = false;
+    let tree = await render(null);
+    expect(text(tree, 'Cover Photo')).toBe(false);
+    tree = await render(null, { coverPhotoUrl: STORED });
+    expect(text(tree, 'Change Photo')).toBe(false);
+    await press(tree, 'Remove Photo');
+    await save(tree);
+    expect(mockUpdateList).toHaveBeenCalledWith('list-1', expect.objectContaining({ coverPhotoUrl: null }));
   });
 
   it('saves a removed cover as null', async () => {

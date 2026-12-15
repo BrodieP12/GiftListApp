@@ -28,6 +28,7 @@ import { SUPPORTED_RETAILERS, DEFAULT_PREFERRED_RETAILERS } from '../constants/r
 import { posthog } from '../config/posthog';
 import { ShareService, sharerNameFor } from '../services/ShareService';
 import { ImageUploadError, ImageUploadService, isStoredItemImage } from '../services/ImageUploadService';
+import { usePhotoUploads } from '../hooks/usePhotoUploads';
 
 /**
  * ListEditScreen
@@ -91,7 +92,9 @@ export const ListEditScreen = () => {
   const [participants, setParticipants] = useState<UserProfile[]>([]);
   // The cover photo: stored (a URL), newly picked (a local file) or none.
   const [coverPhoto, setCoverPhoto] = useState<string | null>(null);
-  const [uploadingCover, setUploadingCover] = useState(false);
+  // Under-13 accounts may add a cover only while a PostHog flag allows it;
+  // without it they can still remove one the list has.
+  const canAddCover = usePhotoUploads().listCovers;
 
   /**
    * Loads the list itself plus its non-owner participants.
@@ -211,9 +214,8 @@ export const ListEditScreen = () => {
    */
   const uploadCoverIfNeeded = async (): Promise<string | null | undefined> => {
     if (!coverPhoto || isStoredItemImage(coverPhoto)) return coverPhoto;
-    setUploadingCover(true);
     try {
-      return await ImageUploadService.uploadItemImage(coverPhoto, 'ListEdit');
+      return await ImageUploadService.uploadItemImage(coverPhoto, 'ListEdit', 'list_cover');
     } catch (error) {
       const flagged = error instanceof ImageUploadError && error.reason === 'nsfw';
       if (flagged) setCoverPhoto(list?.coverPhotoUrl ?? null);
@@ -222,8 +224,6 @@ export const ListEditScreen = () => {
         error instanceof ImageUploadError ? error.message : 'Failed to upload the photo. Please try again.',
       );
       return undefined;
-    } finally {
-      setUploadingCover(false);
     }
   };
 
@@ -315,6 +315,7 @@ export const ListEditScreen = () => {
       overScrollMode="always"
       bounces={true}
     >
+      {(canAddCover || coverPhoto) && (
       <View style={styles.section}>
         <Text style={styles.label}>Cover Photo</Text>
         <Text style={[styles.subLabel, { marginBottom: 12 }]}>
@@ -329,15 +330,17 @@ export const ListEditScreen = () => {
               accessibilityIgnoresInvertColors
             />
             <View style={styles.coverActions}>
-              <TouchableOpacity
-                style={styles.coverAction}
-                onPress={handlePickCover}
-                disabled={saving}
-                accessibilityRole="button"
-              >
-                <FontAwesome5 name="image" size={13} color={colors.primary} style={{ marginRight: 6 }} />
-                <Text style={[styles.coverActionText, { color: colors.primary }]}>Change Photo</Text>
-              </TouchableOpacity>
+              {canAddCover ? (
+                <TouchableOpacity
+                  style={styles.coverAction}
+                  onPress={handlePickCover}
+                  disabled={saving}
+                  accessibilityRole="button"
+                >
+                  <FontAwesome5 name="image" size={13} color={colors.primary} style={{ marginRight: 6 }} />
+                  <Text style={[styles.coverActionText, { color: colors.primary }]}>Change Photo</Text>
+                </TouchableOpacity>
+              ) : <View />}
               <TouchableOpacity
                 style={styles.coverAction}
                 onPress={() => setCoverPhoto(null)}
@@ -361,6 +364,7 @@ export const ListEditScreen = () => {
           </TouchableOpacity>
         )}
       </View>
+      )}
 
       <View style={styles.section}>
         <Text style={styles.label}>List Title</Text>
