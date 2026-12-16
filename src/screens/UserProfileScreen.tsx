@@ -19,6 +19,7 @@ import Constants from 'expo-constants';
 import { useFeedback } from '../theme/FeedbackContext';
 import { useAppUpdate } from '../hooks/useAppUpdate';
 import { UpdateModal } from '../components/common/UpdateModal';
+import { OtaUpdateStatus } from '../components/common/OtaUpdateStatus';
 import { WhatsNewModal } from '../components/common/WhatsNewModal';
 import { RELEASE_NOTES } from '../constants/releaseNotes';
 import { FeatureFlags, useFlag } from '../hooks/useFlag';
@@ -307,6 +308,8 @@ export const UserProfileScreen = () => {
             <Text style={styles.updateStatusText}>Up to date • Tap to check</Text>
           </TouchableOpacity>
         )}
+
+        <OtaUpdateStatus />
       </View>
 
       <WhatsNewModal
