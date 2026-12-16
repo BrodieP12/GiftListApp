@@ -78,8 +78,10 @@ Rules used to group features: (1) put dependencies before dependents, (2) group 
 
 ### Sprint 1: Item essentials (all Small, all `items` table)
 One migration, one pass through `ItemFormScreen` and `GiftItemRow`.
-- #1 Item Priority, #6 Expiring Items (Need By), #8 Tags, #12 Condition, #101 Color, #102 Size
-- #9 "Already Own" flag, #10 Private Owner Notes, #3 Giver Notes
+
+> **Status (2026-12-16):** done: #125 char count; #1 Priority, #8 Tags, #121 "Added X ago" and #150 Read more (migration 020). Partly done: #120 (sentence-case keyboard only, by choice), #149 (photos can be removed on the Edit Item screen, not from the item sheet). Not started: #12, #9. **Moved:** #101 Color and #102 Size will be account/profile preferences instead of item fields; do them with the Sprint 6 profile work. #6 Need By, #10 Private Owner Notes and #3 Giver Notes moved to [Nice to have, not needed](#nice-to-have-not-needed).
+- #1 Item Priority, #8 Tags, #12 Condition, #101 Color, #102 Size
+- #9 "Already Own" flag
 - #125 Char count on description, #120 Auto-capitalise names, #121 "Added X days ago", #149 Remove item photo, #150 Expand/collapse descriptions
 
 ### Sprint 2: The claim experience
@@ -149,6 +151,15 @@ Reducing the effort of adding items and getting people onto a list.
 | Big platform bets | #230 web app, #231 iPad, #232–233 wearables, #234–236 voice, #87 and #260 offline | Each is its own project |
 | Marketplace, business and enterprise | #242–258, #262, #273–274, #292 | Different product and audience |
 | Games and gamification | #72, #191, #210, #217, #220, #266 | Low value, revisit last |
+
+### Nice to have, not needed
+Taken out of the sprints because they aren't needed. They stay written up in `PLANNED_FEATURES.md`, and no other planned feature depends on them, so any of them can come back into a sprint later without changes elsewhere.
+
+| Feature | Was in | Parked |
+|---|---|---|
+| #6 Expiring Items (Need By Date) | Sprint 1 | 2026-12-16 |
+| #10 Private Owner Notes | Sprint 1 | 2026-12-16 |
+| #3 Giver Notes on Items | Sprint 1 | 2026-12-16 |
 
 ---
 

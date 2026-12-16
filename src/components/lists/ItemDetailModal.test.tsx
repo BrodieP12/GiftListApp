@@ -84,3 +84,24 @@ describe('ItemDetailModal delete', () => {
     act(() => tree.unmount());
   });
 });
+
+describe('ItemDetailModal priority, tags and added date', () => {
+  it('shows the priority, every tag and when it was added', () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 11, 16, 12));
+    const tree = render(
+      <ItemDetailModal
+        item={{ ...item, priority: 'medium', tags: ['Tech', 'Music', 'Travel'], createdAt: new Date(2026, 11, 15, 12).toISOString() }}
+        {...props}
+      />
+    );
+    expect(allText(tree)).toEqual(expect.arrayContaining(['Would Love', 'Tech', 'Music', 'Travel', 'Added yesterday']));
+    act(() => tree.unmount());
+    jest.useRealTimers();
+  });
+
+  it('shows no priority or tag row when there are none', () => {
+    const tree = render(<ItemDetailModal item={{ ...item, priority: null, tags: [] }} {...props} />);
+    expect(tree.root.findAll((n) => n.props.testID === 'item-priority-tags')).toHaveLength(0);
+    act(() => tree.unmount());
+  });
+});
