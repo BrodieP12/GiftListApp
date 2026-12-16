@@ -29,6 +29,19 @@ export function noteKey(note: ReleaseNote): string {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: '1.0.20',
+    update: 3,
+    date: '2026-12-16',
+    title: 'Say what you want most',
+    highlights: [
+      'Mark items as Must Have, Would Love or Nice to Have, so the people buying know what matters most.',
+      'Add tags like Books or Tech to your items, or type your own. Anyone looking at the list can tap a tag to see just those items.',
+      'Sort a list by priority to see the Must Haves first.',
+      'Each item now shows when it was added, so you can spot what’s new.',
+      'Long descriptions are cut short on the list. Tap “Read more” to see the rest.',
+    ],
+  },
+  {
+    version: '1.0.20',
     update: 2,
     date: '2026-12-15',
     title: 'Photos everywhere',

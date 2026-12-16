@@ -107,6 +107,10 @@ export interface GiftList {
  *   may be auto-populated from a retailer link via RetailerService.
  * - `imageUris` are the item's photos in order (at most 6, migration 017);
  *   `imageUri` is the first one, the cover.
+ * - `priority` and `tags` (migration 020) are set by the owner for the
+ *   people buying: how much they want it, and labels to filter the list by.
+ *   Changing them doesn't count as changing the item for anyone who claimed
+ *   it (see `isChangedSinceClaimed`).
  */
 export interface GiftItem {
   id: string;
@@ -118,9 +122,19 @@ export interface GiftItem {
   imageUris?: string[];
   url?: string | null;
   substitutions: boolean;
+  /** How much the owner wants it; `null` when they haven't said. */
+  priority?: ItemPriority | null;
+  /** Labels such as "Books" (at most 10, see `constants/itemTags`). */
+  tags?: string[];
   createdAt: string | null;
   updatedAt?: string | null;
 }
+
+/**
+ * How much the owner wants an item: `high` is "Must Have", `medium`
+ * "Would Love" and `low` "Nice to Have" (see `constants/itemPriority`).
+ */
+export type ItemPriority = 'high' | 'medium' | 'low';
 
 /**
  * Records that a specific user has claimed (intends to buy) a gift item.

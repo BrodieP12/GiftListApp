@@ -78,6 +78,8 @@ Rules used to group features: (1) put dependencies before dependents, (2) group 
 
 ### Sprint 1: Item essentials (all Small, all `items` table)
 One migration, one pass through `ItemFormScreen` and `GiftItemRow`.
+
+> **Status (2026-12-16):** done: #125 char count; #1 Priority, #8 Tags, #121 "Added X ago" and #150 Read more (migration 020). Partly done: #120 (sentence-case keyboard only, by choice), #149 (photos can be removed on the Edit Item screen, not from the item sheet). Not started: #6, #12, #9, #10, #3. **Moved:** #101 Color and #102 Size will be account/profile preferences instead of item fields; do them with the Sprint 6 profile work.
 - #1 Item Priority, #6 Expiring Items (Need By), #8 Tags, #12 Condition, #101 Color, #102 Size
 - #9 "Already Own" flag, #10 Private Owner Notes, #3 Giver Notes
 - #125 Char count on description, #120 Auto-capitalise names, #121 "Added X days ago", #149 Remove item photo, #150 Expand/collapse descriptions

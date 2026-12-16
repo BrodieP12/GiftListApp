@@ -1,4 +1,5 @@
 import { GiftItem, GiftList, UserProfile } from '../types/models';
+import { isItemPriority } from '../constants/itemPriority';
 
 /**
  * mappers.ts
@@ -59,6 +60,9 @@ export function mapRowToItem(row: any): GiftItem {
       : row.image_uri ? [row.image_uri] : [],
     url: row.url ?? null,
     substitutions: row.substitutions ?? false,
+    // priority and tags arrive with migration 020.
+    priority: isItemPriority(row.priority) ? row.priority : null,
+    tags: Array.isArray(row.tags) ? row.tags : [],
     createdAt: row.created_at ?? null,
     updatedAt: row.updated_at ?? null,
   };

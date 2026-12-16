@@ -182,6 +182,47 @@ describe('ListService.updateItem', () => {
   });
 });
 
+describe('item priority and tags', () => {
+  it('maps them from a row, ignoring values the app does not know', async () => {
+    mockFrom.mockReturnValue(chainedBuilder({
+      maybeSingle: jest.fn().mockResolvedValue({
+        data: { id: 'item-1', list_id: 'list-1', name: 'Bike', priority: 'high', tags: ['Sports'] },
+        error: null,
+      }),
+    }));
+    await expect(ListService.getItem('item-1')).resolves.toMatchObject({ priority: 'high', tags: ['Sports'] });
+
+    // A row from before migration 020, or a value added later.
+    mockFrom.mockReturnValue(chainedBuilder({
+      maybeSingle: jest.fn().mockResolvedValue({
+        data: { id: 'item-2', list_id: 'list-1', name: 'Kite', priority: 'urgent' },
+        error: null,
+      }),
+    }));
+    await expect(ListService.getItem('item-2')).resolves.toMatchObject({ priority: null, tags: [] });
+  });
+
+  it('sends them on a new item only when set', async () => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockFrom.mockReturnValue(chainedBuilder({ insert }));
+
+    await ListService.addItem('list-1', 'owner-1', { name: 'Kite', priority: 'low', tags: ['Outdoors'] });
+    expect(insert).toHaveBeenLastCalledWith(expect.objectContaining({ priority: 'low', tags: ['Outdoors'] }));
+
+    await ListService.addItem('list-1', 'owner-1', { name: 'Kite', priority: null, tags: [] });
+    const row = insert.mock.calls[1][0];
+    expect(row).not.toHaveProperty('priority');
+    expect(row).not.toHaveProperty('tags');
+  });
+
+  it('writes a cleared priority and changed tags on update', async () => {
+    const builder = chainedBuilder({ select: jest.fn().mockResolvedValue({ data: [{ id: 'item-1' }], error: null }) });
+    mockFrom.mockReturnValue(builder);
+    await ListService.updateItem('item-1', { priority: null, tags: [] });
+    expect(builder.update).toHaveBeenCalledWith({ priority: null, tags: [] });
+  });
+});
+
 describe('ListService.getItem', () => {
   it('maps the row, or returns null when it is not visible', async () => {
     mockFrom.mockReturnValue(chainedBuilder({
