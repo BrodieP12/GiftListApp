@@ -2,6 +2,7 @@ import * as Updates from 'expo-updates';
 import {
   OtaUpdateService,
   OTA_APPLY_AFTER_BACKGROUND_MS,
+  OTA_APPLY_REQUEST_TTL_MS,
   shouldApplyOnResume,
 } from './OtaUpdateService';
 
@@ -73,5 +74,63 @@ describe('OtaUpdateService.fetchUpdate', () => {
     g.__DEV__ = true;
     await expect(OtaUpdateService.fetchUpdate()).resolves.toBe(false);
     expect(mocked.checkForUpdateAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('OtaUpdateService.updateNow', () => {
+  const g = globalThis as { __DEV__?: boolean };
+  const originalDev = g.__DEV__;
+  beforeEach(() => {
+    g.__DEV__ = false;
+    jest.clearAllMocks();
+    OtaUpdateService.takeApplyRequest();
+  });
+  afterAll(() => {
+    g.__DEV__ = originalDev;
+  });
+
+  it('downloads the update and restarts into it', async () => {
+    mocked.checkForUpdateAsync.mockResolvedValue({ isAvailable: true } as any);
+    mocked.fetchUpdateAsync.mockResolvedValue({ isNew: true } as any);
+    await expect(OtaUpdateService.updateNow()).resolves.toBe(true);
+    expect(mocked.fetchUpdateAsync).toHaveBeenCalled();
+    expect(mocked.reloadAsync).toHaveBeenCalled();
+  });
+
+  it('restarts even when the launch check already downloaded it', async () => {
+    mocked.checkForUpdateAsync.mockResolvedValue({ isAvailable: true } as any);
+    mocked.fetchUpdateAsync.mockResolvedValue({ isNew: false } as any);
+    await expect(OtaUpdateService.updateNow()).resolves.toBe(true);
+    expect(mocked.reloadAsync).toHaveBeenCalled();
+  });
+
+  it('stays put when already up to date, and leaves no request behind', async () => {
+    mocked.checkForUpdateAsync.mockResolvedValue({ isAvailable: false } as any);
+    await expect(OtaUpdateService.updateNow()).resolves.toBe(false);
+    expect(mocked.reloadAsync).not.toHaveBeenCalled();
+    expect(OtaUpdateService.takeApplyRequest()).toBe(false);
+  });
+
+  it('leaves a short-lived request for UpdateProvider when it cannot download itself', async () => {
+    mocked.checkForUpdateAsync.mockRejectedValue(new Error('A check is already in progress'));
+    const start = Date.now();
+    await expect(OtaUpdateService.updateNow()).resolves.toBe(false);
+    expect(mocked.reloadAsync).not.toHaveBeenCalled();
+    expect(OtaUpdateService.takeApplyRequest(start + 1000)).toBe(true);
+    expect(OtaUpdateService.takeApplyRequest(start + 2000)).toBe(false);
+  });
+
+  it('forgets an old request, so a later download never restarts the app unasked', async () => {
+    mocked.checkForUpdateAsync.mockRejectedValue(new Error('Network request failed'));
+    const start = Date.now();
+    await OtaUpdateService.updateNow();
+    expect(OtaUpdateService.takeApplyRequest(start + OTA_APPLY_REQUEST_TTL_MS + 60_000)).toBe(false);
+  });
+
+  it('does nothing in development', async () => {
+    g.__DEV__ = true;
+    await expect(OtaUpdateService.updateNow()).resolves.toBe(false);
+    expect(mocked.checkForUpdateAsync).not.toHaveBeenCalled();
+    expect(OtaUpdateService.takeApplyRequest()).toBe(false);
   });
 });

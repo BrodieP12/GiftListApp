@@ -48,6 +48,39 @@ graph LR
 Pushes never include an email address, because they can appear on a locked
 screen. Without a username or full name, the person shows as "Someone".
 
+## Update notifications
+
+Migration 021 adds pushes for when a new version of GiftList is ready. They
+follow the **App Updates** switch in Notification Preferences (on by
+default) and the all-notifications switch, and only go to Android phones.
+
+- **Each phone's version.** The app registers for push on every launch and
+  now sends its version (`push_tokens.app_version`). Builds from before this
+  change don't send it, so those phones get no update pushes until they run
+  a build or OTA update that does.
+- **Play release** ("GiftList 1.0.21 is out"). Sent when `latest_version` in
+  `app_config` goes up, to phones on an older version. That's the step that
+  says the release is live, so nobody hears about it before they can
+  install it. Tapping opens GiftList's Play listing. Lowering the version or
+  editing anything else in the row sends nothing.
+- **Over-the-air update** ("GiftList update ready"). Sent by the *Publish OTA
+  update* workflow when *Notify users* is ticked, to phones on the same app
+  version (the only ones the update reaches), after the update is live.
+  Tapping downloads it and restarts into it straight away instead of
+  waiting for the next cold start.
+- While the app is open the push is hidden like every other push; the app
+  checks for updates on its own then.
+
+The database function behind both is `send_app_update_push(kind, version,
+title, body)`. To send one by hand from the SQL editor, e.g. after a Play
+release without changing `app_config`:
+
+```sql
+select public.send_app_update_push('store', '1.0.21', 'GiftList 1.0.21 is out', 'Tap to update and see what''s new.');
+```
+
+It returns how many phones it sent to.
+
 ## One-time setup
 
 Android pushes are delivered by Firebase Cloud Messaging (FCM). This uses
@@ -100,8 +133,14 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
   triggers against a local Postgres 16+. They cover who gets each alert, the
   wording, preferences, mutes, permissions, dead tokens and batching. CI doesn't run
   them; run them after changing the migration.
+  `supabase/tests/update_push/run.sh` does the same for update pushes (021):
+  versions, who gets each kind, the `app_config` trigger and the switch.
 
 ## Undo
+
+`supabase/rollbacks/021_rollback.sql` stops update pushes and forgets
+phones' versions. Roll the app back first: builds that send their version
+can't register for push without 021 (their other notifications keep working).
 
 `supabase/rollbacks/012_rollback.sql` makes pushes ignore mutes again (run it
 first if undoing both). `supabase/rollbacks/011_rollback.sql` stops all pushes

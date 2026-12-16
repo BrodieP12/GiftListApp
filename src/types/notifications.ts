@@ -9,7 +9,8 @@ export type NotificationEventType =
   | 'shared_list_item_added'
   | 'list_member_joined'
   | 'item_claimed'
-  | 'item_unclaimed';
+  | 'item_unclaimed'
+  | 'app_update';
 
 /** How loudly a notification is shown. */
 export type NotificationKind = 'urgent' | 'standard' | 'silent' | 'in_app';
@@ -65,6 +66,8 @@ export interface NotificationActionData {
   listId?: string;
   ownerId?: string;
   itemId?: string;
+  /** app_update pushes: 'store' (new Play release) or 'ota' (over-the-air update). */
+  updateKind?: 'store' | 'ota';
   [key: string]: unknown;
 }
 
