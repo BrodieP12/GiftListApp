@@ -62,7 +62,7 @@ async function registerNow(): Promise<string | null> {
     const { error } = await supabase.rpc('register_push_token', {
       p_token: token,
       p_platform: Platform.OS,
-      // Lets the server send update pushes only to phones they apply to (migration 020).
+      // Lets the server send update pushes only to phones they apply to (migration 021).
       p_app_version: Constants.expoConfig?.version ?? null,
     });
     if (error) throw error;

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the app-update push tests (migration 020) against a throwaway local
+# Runs the app-update push tests (migration 021) against a throwaway local
 # Postgres (16+), on top of the push-notification migrations they build on.
 # Reuses push_notifications/stubs.sql for Supabase's auth schema and pg_net.
 #
@@ -15,9 +15,9 @@ trap 'psql -q -d postgres -c "drop database if exists $db"' EXIT
 
 run() { psql -q -v ON_ERROR_STOP=1 -d "$db" "$@"; }
 run -f "$here/../push_notifications/stubs.sql"
-# app_config as created by 004 (only what 020 uses).
+# app_config as created by 004 (only what 021 uses).
 run -c "create table public.app_config (key text primary key, value jsonb not null, updated_at timestamptz not null default now())"
-for migration in 011_push_notifications 012_push_mutes 020_update_push; do
+for migration in 011_push_notifications 012_push_mutes 021_update_push; do
   grep -v 'create extension if not exists pg_net' "$root/supabase/migrations/$migration.sql" \
     | run 2>/dev/null
 done

@@ -1,4 +1,4 @@
--- 020_update_push.sql
+-- 021_update_push.sql
 --
 -- Push notifications when a new version of GiftList is ready.
 --
@@ -24,7 +24,7 @@
 -- arguments and ignore pushes they don't understand (tapping just opens the
 -- app).
 --
--- Undo: supabase/rollbacks/020_rollback.sql
+-- Undo: supabase/rollbacks/021_rollback.sql
 
 begin;
 

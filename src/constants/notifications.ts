@@ -72,7 +72,7 @@ export const DEFAULT_EVENT_CONFIGS: Record<NotificationEventType, NotificationEv
     bodyTemplate: '"{{itemName}}" on {{listTitle}} is available again.',
     includeActions: true,
   },
-  // Only sent as a push, by the server (migration 020): when a Play release
+  // Only sent as a push, by the server (migration 021): when a Play release
   // goes live or an over-the-air update is published with "Notify users".
   app_update: {
     enabled: true,

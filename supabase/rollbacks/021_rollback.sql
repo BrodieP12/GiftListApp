@@ -1,4 +1,4 @@
--- Undoes 020_update_push.sql: no more update pushes, and phones' saved app
+-- Undoes 021_update_push.sql: no more update pushes, and phones' saved app
 -- versions are dropped. register_push_token goes back to two arguments, so
 -- roll the app back first: builds that send the version would fail to
 -- register for push (their other notifications keep working).

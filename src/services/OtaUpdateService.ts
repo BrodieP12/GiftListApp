@@ -18,7 +18,7 @@
  *    `UpdateProvider` once the user has been away long enough that reloading
  *    won't interrupt them (see `shouldApplyOnResume`).
  *
- * Tapping an "update ready" push (migration 020) skips the wait: `updateNow`
+ * Tapping an "update ready" push (migration 021) skips the wait: `updateNow`
  * downloads the update and restarts into it straight away.
  *
  * Native changes (new native modules, permissions, app.json plugins) can't

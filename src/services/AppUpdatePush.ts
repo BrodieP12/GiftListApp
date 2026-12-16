@@ -2,7 +2,7 @@
  * AppUpdatePush.ts
  *
  * What happens when someone taps an "update ready" push. The server sends
- * these (supabase/migrations/020_update_push.sql):
+ * these (supabase/migrations/021_update_push.sql):
  * - `updateKind: 'store'` when a Play release goes live (latest_version
  *   raised in app_config): opens GiftList's Play listing.
  * - `updateKind: 'ota'` when an over-the-air update is published with

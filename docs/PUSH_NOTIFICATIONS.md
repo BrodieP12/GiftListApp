@@ -50,7 +50,7 @@ screen. Without a username or full name, the person shows as "Someone".
 
 ## Update notifications
 
-Migration 020 adds pushes for when a new version of GiftList is ready. They
+Migration 021 adds pushes for when a new version of GiftList is ready. They
 follow the **App Updates** switch in Notification Preferences (on by
 default) and the all-notifications switch, and only go to Android phones.
 
@@ -133,14 +133,14 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
   triggers against a local Postgres 16+. They cover who gets each alert, the
   wording, preferences, mutes, permissions, dead tokens and batching. CI doesn't run
   them; run them after changing the migration.
-  `supabase/tests/update_push/run.sh` does the same for update pushes (020):
+  `supabase/tests/update_push/run.sh` does the same for update pushes (021):
   versions, who gets each kind, the `app_config` trigger and the switch.
 
 ## Undo
 
-`supabase/rollbacks/020_rollback.sql` stops update pushes and forgets
+`supabase/rollbacks/021_rollback.sql` stops update pushes and forgets
 phones' versions. Roll the app back first: builds that send their version
-can't register for push without 020 (their other notifications keep working).
+can't register for push without 021 (their other notifications keep working).
 
 `supabase/rollbacks/012_rollback.sql` makes pushes ignore mutes again (run it
 first if undoing both). `supabase/rollbacks/011_rollback.sql` stops all pushes

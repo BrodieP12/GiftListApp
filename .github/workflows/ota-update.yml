@@ -10,7 +10,7 @@
 # database goes first so the new JS never meets an old database.
 #
 # Tick "Notify users" to also send an "update ready" push to phones on this
-# version once the update is live (migration 020). Tapping it installs the
+# version once the update is live (migration 021). Tapping it installs the
 # update straight away. Leave it off for small fixes.
 
 name: Publish OTA update

@@ -1,4 +1,4 @@
--- App-update push tests (migration 020). Run with run.sh; each check prints "ok: …".
+-- App-update push tests (migration 021). Run with run.sh; each check prints "ok: …".
 \set ON_ERROR_STOP on
 set client_min_messages = warning;
 
