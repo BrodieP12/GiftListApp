@@ -51,8 +51,8 @@ Extends `GiftItemUI`.
   1. Extracts boolean flags: `isClaimed`, `isClaimedByMe`. Formats `displayPrice`.
   2. Returns a `TouchableOpacity` representing the main card. If `isClaimed` and not by the current user, it applies a `cardDimmed` style (opacity reduction).
   3. Image Section: If `item.imageUri` exists, shows an `Image`; otherwise, shows a placeholder view with an icon.
-  4. Content Section: Renders name and price. If a description exists, renders it up to 3 lines.
-  5. Badge Row: Checks for `substitutions` boolean and renders a badge if true. Renders the URL link button if a URL exists.
+  4. Content Section: Renders name and price, then when the item was added ("Added 3 days ago", from `utils/time.addedAgo`). If a description exists, renders it up to 3 lines (`DESCRIPTION_LINES`); a hidden full-length copy is measured, and if it runs longer a "Read more" / "Show less" toggle appears.
+  5. Badge Row: The priority label ("Must Have" / "Would Love" / "Nice to Have") if set, which also adds a coloured stripe down the card's left edge; up to 2 tags then "+N"; a badge if `substitutions` is true; the URL link button if a URL exists.
   6. Claim Action: If the viewer is NOT the owner (`!isOwner`), it renders the Claim button. The styling changes dynamically (primary color for Claim, gray for Claimed, red for Unclaim) based on the claim state. Pressing it triggers `onToggleClaim`.
 - **Error Handling**: `Linking.canOpenURL` catches invalid URL structures silently.
 - **Modification Guide**: To change the currency symbol from `$` to `€` or `£`, locate the `displayPrice` variable assignment and update the string formatting. To implement localization, pass a currency prop down.

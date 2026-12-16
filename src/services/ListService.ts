@@ -374,6 +374,9 @@ export const ListService = {
         : { image_uri: item.imageUri ?? null }),
       url: item.url ?? null,
       substitutions: item.substitutions ?? false,
+      // Sent only when set, so adding items keeps working before migration 020.
+      ...(item.priority ? { priority: item.priority } : {}),
+      ...(item.tags?.length ? { tags: item.tags } : {}),
     });
     if (error) throw error;
   },
@@ -396,6 +399,8 @@ export const ListService = {
     else if (updates.imageUri !== undefined) payload.image_uri = updates.imageUri;
     if (updates.url !== undefined) payload.url = updates.url;
     if (updates.substitutions !== undefined) payload.substitutions = updates.substitutions;
+    if (updates.priority !== undefined) payload.priority = updates.priority;
+    if (updates.tags !== undefined) payload.tags = updates.tags;
 
     const { data, error } = await supabase
       .from('items')

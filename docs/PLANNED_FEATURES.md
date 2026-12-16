@@ -13,14 +13,14 @@ Features identified as differentiating additions — things similar apps (Giftst
 |---|---------|--------|-------|------|------|
 | 1 | Item Priority / Ranked Wants | S | High | 1 | Free |
 | 2 | Soft Claim vs. Hard Claim | S | High | 1 | Free |
-| 3 | Giver Notes on Items | S | High | 1 | Free |
+| 3 | Giver Notes on Items *(parked)* | S | High | 1 | Free |
 | 4 | Surprise Mode Toggle | S | High | 1 | Free |
 | 5 | "In My Cart" / Delivery Stage | S | High | 1 | Free |
-| 6 | Expiring Items (Need By Date) | S | Med | 1 | Free |
+| 6 | Expiring Items (Need By Date) *(parked)* | S | Med | 1 | Free |
 | 7 | List Visibility Windows | S | Med | 1 | Free |
 | 8 | Item Tags / Categories | S | Med | 1 | Free |
 | 9 | "Already Own" Flag | S | Med | 1 | Free |
-| 10 | Private Owner Notes | S | Med | 1 | Free |
+| 10 | Private Owner Notes *(parked)* | S | Med | 1 | Free |
 | 11 | Smart Duplicate Detection | S | Med | 1 | Free |
 | 12 | Item Condition (New/Used) | S | Med | 1 | Free |
 | 13 | Smart List Archive | S | Med | 1 | Free |
@@ -340,6 +340,9 @@ Let owners mark items **Must Have / Would Love / Nice to Have**. Givers sort by 
 ---
 
 ### 3. Giver Notes on Items
+
+> **Parked (2026-12-16):** nice to have, not needed. Not in any sprint; see "Nice to have, not needed" in `SPRINT_PLAN.md`.
+
 Owner attaches private notes to items revealed only *after* someone claims — e.g. "She already has the blue one, get red."
 
 - Add `giver_note TEXT NULL` to `items` table
@@ -373,6 +376,9 @@ Givers can advance a claim through stages: **Claimed → Ordered → Delivered**
 ---
 
 ### 6. Expiring Items (Need By Date)
+
+> **Parked (2026-12-16):** nice to have, not needed. Not in any sprint; see "Nice to have, not needed" in `SPRINT_PLAN.md`.
+
 Items can have a "need by" date. Past-due items auto-grey out and move to an "Expired" section so the list stays clean.
 
 - Add `needs_by TIMESTAMPTZ NULL` to `items` table
@@ -416,6 +422,9 @@ Mark items as "I already own this" — they appear on your profile as a collecti
 ---
 
 ### 10. Private Owner Notes
+
+> **Parked (2026-12-16):** nice to have, not needed. Not in any sprint; see "Nice to have, not needed" in `SPRINT_PLAN.md`.
+
 Notes on items visible only to the list owner — e.g. "Dad mentioned this in October." Never visible to givers.
 
 - Add `owner_note TEXT NULL` to `items` table

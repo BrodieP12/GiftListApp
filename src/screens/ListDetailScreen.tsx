@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert
+  View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert, ScrollView
 } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
 import { StackScreenProps } from '@react-navigation/stack';
@@ -18,6 +18,11 @@ import { ConfirmationModal } from '../components/modals/Confirmation';
 import { ListService } from '../services/ListService';
 import { posthog } from '../config/posthog';
 import { MuteButton } from '../components/common/MuteButton';
+import { sortByPriority } from '../constants/itemPriority';
+import { hasTag, isPresetTag, tagsInUse } from '../constants/itemTags';
+
+/** How the items are ordered: as added (oldest first), or Must Have first. */
+type ItemSort = 'added' | 'priority';
 
 /**
  * ListDetailScreen
@@ -49,6 +54,14 @@ import { MuteButton } from '../components/common/MuteButton';
  *   (claim/unclaim) via `handleToggleClaim`, but only for themselves —
  *   `ClaimService`/RLS is the actual enforcement point preventing a user
  *   from unclaiming someone else's claim.
+ *
+ * Sorting and filtering (#1, #8), for everyone looking at the list:
+ * - Once any item has a priority, "Date Added" / "Priority" chips appear;
+ *   Priority puts Must Have first and items with no priority last.
+ * - Once any item has a tag, a row of tag chips appears; tapping one shows
+ *   only items with that tag. A tag that's no longer on any item stops
+ *   filtering by itself.
+ * Both only change what this screen shows; nothing is saved.
  */
 type Props = StackScreenProps<AppStackParamList, 'ListDetail'>;
 
@@ -63,6 +76,8 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [selectedItem, setSelectedItem] = useState<GiftItemUI | null>(null);
   const [leaveVisible, setLeaveVisible] = useState(false);
+  const [sort, setSort] = useState<ItemSort>('added');
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
 
   const currentUserId = user?.uid ?? '';
   const isOwner = currentUserId === ownerId;
@@ -73,6 +88,31 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   const { items, loading, handleToggleClaim } = useListDetail(
     ownerId, listId, isOwner, currentUserId
   );
+
+  const availableTags = useMemo(() => tagsInUse(items), [items]);
+  const hasPriorities = items.some((item) => item.priority);
+  // The chosen tag, while some item still has it (spelled as its chip is).
+  const activeTag = selectedTag
+    ? availableTags.find((tag) => tag.toLowerCase() === selectedTag.toLowerCase()) ?? null
+    : null;
+  const visibleItems = useMemo(() => {
+    const filtered = activeTag ? items.filter((item) => hasTag(item.tags ?? [], activeTag)) : items;
+    return sort === 'priority' ? sortByPriority(filtered) : filtered;
+  }, [items, activeTag, sort]);
+
+  /** Switches between date-added and priority order. */
+  const chooseSort = (next: ItemSort) => {
+    if (next === sort) return;
+    setSort(next);
+    posthog?.capture('list_items_sorted', { sort: next, is_owner: isOwner });
+  };
+
+  /** Shows only items with `tag`, or everything when `tag` is null or already chosen. */
+  const chooseTag = (tag: string | null) => {
+    const next = tag && tag !== activeTag ? tag : null;
+    setSelectedTag(next);
+    if (next) posthog?.capture('list_items_filtered', { preset_tag: isPresetTag(next), is_owner: isOwner });
+  };
 
   /**
    * Removes the current (non-owner) user from the list after they confirm.
@@ -167,8 +207,56 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
         </View>
       ) : (
         <FlatList
-          data={items}
+          data={visibleItems}
           keyExtractor={(item) => item.id}
+          ListHeaderComponent={
+            hasPriorities || availableTags.length > 0 ? (
+              <View style={styles.controls}>
+                {hasPriorities && (
+                  <View style={styles.controlRow} accessibilityRole="radiogroup" accessibilityLabel="Sort items">
+                    <Text style={[styles.controlLabel, { color: colors.textDim }]}>Sort</Text>
+                    {([['added', 'Date Added'], ['priority', 'Priority']] as const).map(([value, label]) => (
+                      <FilterChip
+                        key={value}
+                        label={label}
+                        selected={sort === value}
+                        onPress={() => chooseSort(value)}
+                        testID={`sort-${value}`}
+                        colors={colors}
+                      />
+                    ))}
+                  </View>
+                )}
+                {availableTags.length > 0 && (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.controlRow}
+                    accessibilityRole="radiogroup"
+                    accessibilityLabel="Filter by tag"
+                  >
+                    <FilterChip
+                      label="All"
+                      selected={!activeTag}
+                      onPress={() => chooseTag(null)}
+                      testID="tag-filter-all"
+                      colors={colors}
+                    />
+                    {availableTags.map((tag) => (
+                      <FilterChip
+                        key={tag}
+                        label={tag}
+                        selected={activeTag === tag}
+                        onPress={() => chooseTag(tag)}
+                        testID={`tag-filter-${tag}`}
+                        colors={colors}
+                      />
+                    ))}
+                  </ScrollView>
+                )}
+              </View>
+            ) : null
+          }
           contentContainerStyle={[styles.listContent, { paddingBottom: 100 }]}
           renderItem={({ item }) => (
             <GiftItemRow
@@ -187,7 +275,16 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
           )}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Text style={[styles.emptyText, { color: colors.textDim }]}>No items in this list yet.</Text>
+              {activeTag && items.length > 0 ? (
+                <>
+                  <Text style={[styles.emptyText, { color: colors.textDim }]}>No items tagged {activeTag}.</Text>
+                  <TouchableOpacity onPress={() => chooseTag(null)} accessibilityRole="button" style={{ marginTop: 10 }}>
+                    <Text style={[styles.emptyText, { color: colors.primary, fontWeight: '600' }]}>Show All Items</Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <Text style={[styles.emptyText, { color: colors.textDim }]}>No items in this list yet.</Text>
+              )}
             </View>
           }
         />
@@ -237,6 +334,37 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   );
 };
 
+/** A sort or tag-filter chip above the items: one choice in a group. */
+function FilterChip({ label, selected, onPress, testID, colors }: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  testID: string;
+  colors: ThemeColors;
+}) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      testID={testID}
+      style={[
+        chipStyles.chip,
+        { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primary : colors.card },
+      ]}
+    >
+      <Text style={[chipStyles.text, { color: selected ? colors.onPrimary : colors.text }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
+const chipStyles = StyleSheet.create({
+  chip: { borderWidth: 1, borderRadius: 16, paddingVertical: 6, paddingHorizontal: 12, maxWidth: 180 },
+  text: { fontSize: 13, fontWeight: '600' },
+});
+
 /** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
@@ -245,6 +373,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   listContent: { padding: 16 },
   emptyState: { marginTop: 50, alignItems: 'center' },
   emptyText: { fontSize: 16 },
+  controls: { gap: 10, marginBottom: 12 },
+  controlRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  controlLabel: { fontSize: 13, fontWeight: '600', marginRight: 2 },
   fab: {
     position: 'absolute', bottom: 30, right: 30, width: 120, height: 50, 
     borderRadius: 25, justifyContent: 'center', alignItems: 'center', 

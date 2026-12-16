@@ -35,6 +35,8 @@ Defines a specific gift within a `GiftList`.
   - `price`: Optional numeric value for the cost.
   - `url`: Optional web link to buy the item.
   - `substitutions`: Boolean indicating if the receiver accepts alternative brands/colors.
+  - `priority`: `'high' | 'medium' | 'low'` (shown as Must Have / Would Love / Nice to Have) or `null` when not set. Migration 020.
+  - `tags`: Labels for filtering the list, at most 10 of up to 30 characters each. Migration 020.
 - **`GiftItemUI`**: Extends `GiftItem` by adding a `claimStatus` property. This is used by the frontend to combine the raw item data with its current claim status.
 
 ### `ItemClaim`

@@ -165,8 +165,76 @@ describe('adding an item', () => {
     expect(mockGetItem).not.toHaveBeenCalled();
     expect(mockAddItem).toHaveBeenCalledWith('list-1', 'owner-1', {
       name: 'Kite', price: null, description: '', url: null, substitutions: true, imageUris: [],
+      priority: null, tags: [],
     });
     expect(navigation.goBack).toHaveBeenCalled();
+  });
+});
+
+describe('priority and tags', () => {
+  /** Presses the chip with this test ID. */
+  const pressChip = (tree: renderer.ReactTestRenderer, testID: string) =>
+    act(() => tree.root.find(n => n.props.testID === testID && n.props.onPress).props.onPress());
+  const chipChecked = (tree: renderer.ReactTestRenderer, testID: string) =>
+    tree.root.find(n => n.props.testID === testID && n.props.onPress).props.accessibilityState.checked;
+
+  it('saves a new item with its priority, preset tags and a typed tag', async () => {
+    const { posthog } = jest.requireMock('../config/posthog');
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    act(() => input(tree, 'e.g. Lego Star Wars Set').props.onChangeText('Kite'));
+    pressChip(tree, 'priority-high');
+    pressChip(tree, 'tag-Outdoors');
+    pressChip(tree, 'tag-Toys');
+    pressChip(tree, 'tag-Toys'); // and off again
+    act(() => input(tree, 'Add your own tag').props.onChangeText('  beach   days '));
+    act(() => input(tree, 'Add your own tag').props.onSubmitEditing());
+    expect(input(tree, 'Add your own tag').props.value).toBe('');
+    // The typed tag is shown as a chip, chosen.
+    expect(chipChecked(tree, 'tag-beach days')).toBe(true);
+
+    await press(tree, 'Save Item');
+    expect(mockAddItem).toHaveBeenCalledWith('list-1', 'owner-1', expect.objectContaining({
+      priority: 'high', tags: ['Outdoors', 'beach days'],
+    }));
+    // What people type in tags isn't sent to analytics, only how many.
+    expect(posthog.capture).toHaveBeenCalledWith('item_created', expect.objectContaining({
+      priority: 'high', tag_count: 2, custom_tag_count: 1,
+    }));
+  });
+
+  it('clears the priority when the chosen one is tapped again', async () => {
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    pressChip(tree, 'priority-medium');
+    expect(chipChecked(tree, 'priority-medium')).toBe(true);
+    pressChip(tree, 'priority-low');
+    expect(chipChecked(tree, 'priority-medium')).toBe(false);
+    pressChip(tree, 'priority-low');
+    expect(chipChecked(tree, 'priority-low')).toBe(false);
+  });
+
+  it('stops at 10 tags', async () => {
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    ['Tech', 'Clothing', 'Books', 'Games', 'Toys', 'Home', 'Kitchen', 'Beauty', 'Sports', 'Outdoors']
+      .forEach(tag => pressChip(tree, `tag-${tag}`));
+    const music = tree.root.find(n => n.props.testID === 'tag-Music' && n.props.onPress);
+    expect(music.props.disabled).toBe(true);
+    act(() => input(tree, 'Add your own tag').props.onChangeText('Socks'));
+    act(() => input(tree, 'Add your own tag').props.onSubmitEditing());
+    expect(Alert.alert).toHaveBeenCalledWith('Tag Limit', expect.stringContaining('10'));
+    expect(tree.root.findAll(n => n.props.testID === 'tag-Socks')).toHaveLength(0);
+  });
+
+  it('shows an item\'s priority and tags when editing, and saves only what changed', async () => {
+    mockGetItem.mockResolvedValue({ ...existingItem, priority: 'low', tags: ['Sports', 'Signed'] });
+    const { tree } = await renderForm('EditItem', { listId: 'list-1', itemId: 'item-1' });
+    expect(chipChecked(tree, 'priority-low')).toBe(true);
+    expect(chipChecked(tree, 'tag-Sports')).toBe(true);
+    expect(chipChecked(tree, 'tag-Signed')).toBe(true);
+
+    pressChip(tree, 'priority-high');
+    pressChip(tree, 'tag-Signed');
+    await press(tree, 'Save Changes');
+    expect(mockUpdateItem).toHaveBeenCalledWith('item-1', { priority: 'high', tags: ['Sports'] });
   });
 });
 
@@ -480,7 +548,7 @@ describe('changedFields', () => {
   it('treats an unchanged price and a saved-again link as unchanged', () => {
     const initial = {
       name: 'Bike', price: '120.00', description: '', url: 'https://shop.example/bike',
-      substitutions: false, imageUris: ['a', 'b'],
+      substitutions: false, imageUris: ['a', 'b'], priority: null, tags: [],
     };
     expect(changedFields({
       name: 'Bike', price: 120, description: '', url: 'https://shop.example/bike',
@@ -491,10 +559,22 @@ describe('changedFields', () => {
   it('counts a new photo order as a change', () => {
     const initial = {
       name: 'Bike', price: '', description: '', url: '', substitutions: false, imageUris: ['a', 'b'],
+      priority: null, tags: [],
     };
     expect(changedFields({
       name: 'Bike', price: null, description: '', url: null, substitutions: false, imageUris: ['b', 'a'],
     }, initial)).toEqual({ imageUris: ['b', 'a'] });
+  });
+
+  it('counts a priority or tag change, but not the same tags again', () => {
+    const initial = {
+      name: 'Bike', price: '', description: '', url: '', substitutions: false, imageUris: [],
+      priority: 'low' as const, tags: ['Sports'],
+    };
+    const same = { name: 'Bike', price: null, description: '', url: null, substitutions: false, imageUris: [] };
+    expect(changedFields({ ...same, priority: 'low', tags: ['Sports'] }, initial)).toEqual({});
+    expect(changedFields({ ...same, priority: null, tags: ['Sports', 'Tech'] }, initial))
+      .toEqual({ priority: null, tags: ['Sports', 'Tech'] });
   });
 });
 

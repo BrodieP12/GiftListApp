@@ -8,6 +8,9 @@
  * controls the modal's visibility, so the parent screen conditionally
  * renders this by passing the selected item or `null`.
  *
+ * Also shows the item's priority ("Must Have" etc.) and all of its tags, and
+ * when it was added.
+ *
  * Shares the same "owner never sees claims" business rule as GiftItemRow:
  * the claim button is only rendered when `isOwner` is false. The owner gets
  * an "Edit Item" button instead. Someone who claimed the item is told when
@@ -26,6 +29,8 @@ import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 import { linkDomain, openItemLink } from '../../utils/url';
 import { isChangedSinceClaimed } from '../../utils/claims';
 import { posthog } from '../../config/posthog';
+import { PRIORITY_ICONS, PRIORITY_LABELS } from '../../constants/itemPriority';
+import { addedAgo } from '../../utils/time';
 
 /** How long the copy button shows "Copied!" before going back to "Copy Link". */
 export const COPIED_FEEDBACK_MS = 2000;
@@ -75,6 +80,7 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
   const changedSinceMyClaim = isClaimedByMe && isChangedSinceClaimed(item, claim);
   const displayPrice = item.price && item.price > 0 ? `$${item.price.toFixed(2)}` : 'Price not set';
   const photos = item.imageUris?.length ? item.imageUris : item.imageUri ? [item.imageUri] : [];
+  const addedLabel = addedAgo(item.createdAt);
 
   /** Copies the item's link and briefly shows "Copied!" on the button. */
   const copyLink = async () => {
@@ -124,9 +130,33 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
           <Text style={[styles.name, { color: colors.text }]}>{item.name}</Text>
           <Text style={[styles.price, { color: colors.primary }]}>{displayPrice}</Text>
 
+          {(item.priority || (item.tags?.length ?? 0) > 0) && (
+            <View style={styles.chipRow} testID="item-priority-tags">
+              {item.priority && (
+                <View
+                  style={[styles.chip, { backgroundColor: colors.primary }]}
+                  accessibilityLabel={`Priority: ${PRIORITY_LABELS[item.priority]}`}
+                >
+                  <FontAwesome5 name={PRIORITY_ICONS[item.priority]} solid size={11} color={colors.onPrimary} style={{ marginRight: 6 }} />
+                  <Text style={[styles.chipText, { color: colors.onPrimary }]}>{PRIORITY_LABELS[item.priority]}</Text>
+                </View>
+              )}
+              {item.tags?.map((tag) => (
+                <View key={tag} style={[styles.chip, { backgroundColor: colors.surfaceMuted }]}>
+                  <FontAwesome5 name="tag" size={10} color={colors.textDim} style={{ marginRight: 6 }} />
+                  <Text style={[styles.chipText, { color: colors.textDim }]}>{tag}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+
           {item.description ? (
             <Text style={[styles.description, { color: colors.textDim }]}>{item.description}</Text>
           ) : null}
+
+          {addedLabel && (
+            <Text style={[styles.addedText, { color: colors.textDim }]}>{addedLabel}</Text>
+          )}
 
           {item.substitutions && (
             <View style={styles.badge}>
@@ -300,6 +330,28 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     lineHeight: 22,
     textAlign: 'center',
     marginBottom: 16,
+  },
+  addedText: {
+    fontSize: 12,
+    marginBottom: 16,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 14,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   badge: {
     flexDirection: 'row',

@@ -19,7 +19,11 @@ import { PhotoCarousel } from '../components/common/PhotoCarousel';
 import { ProductMatchModal } from '../components/modals/ProductMatchModal';
 import { ConfirmationModal, ConfirmationButton } from '../components/modals/Confirmation';
 import { posthog } from '../config/posthog';
-import { GiftItem } from '../types/models';
+import { GiftItem, ItemPriority } from '../types/models';
+import { ITEM_PRIORITIES, PRIORITY_ICONS, PRIORITY_LABELS } from '../constants/itemPriority';
+import {
+  PRESET_TAGS, MAX_ITEM_TAGS, MAX_TAG_LENGTH, addTag, removeTag, hasTag, isPresetTag, cleanTag,
+} from '../constants/itemTags';
 import { parsePriceInput, formatPriceForInput } from '../utils/price';
 import { parseUrlInput, MAX_URL_LENGTH } from '../utils/url';
 
@@ -65,6 +69,9 @@ import { parseUrlInput, MAX_URL_LENGTH } from '../utils/url';
  *   later, without blocking anything.
  * - Whenever refined text went into the form, an "Undo" link puts back what
  *   was there before (only in fields the user hasn't changed since).
+ * - Priority (#1) is optional: tapping the chosen one again clears it. Tags
+ *   (#8) are optional too: tap a preset to add or remove it, or type your
+ *   own; the limits match the database's (see `constants/itemTags`).
  *
  * Authorization is enforced by RLS: only the list's owner can add or change
  * its items.
@@ -105,11 +112,14 @@ interface FormValues {
    * at the link; the last two are uploaded through moderation on save.
    */
   imageUris: string[];
+  /** How much the owner wants it; null when not set. */
+  priority: ItemPriority | null;
+  tags: string[];
 }
 
 /** An empty form, for adding a new item. */
 const EMPTY_FORM: FormValues = {
-  name: '', price: '', description: '', url: '', substitutions: false, imageUris: [],
+  name: '', price: '', description: '', url: '', substitutions: false, imageUris: [], priority: null, tags: [],
 };
 
 /** The form values that show an existing item. */
@@ -121,18 +131,23 @@ function itemToForm(item: GiftItem): FormValues {
     url: item.url ?? '',
     substitutions: item.substitutions,
     imageUris: item.imageUris ?? (item.imageUri ? [item.imageUri] : []),
+    priority: item.priority ?? null,
+    tags: item.tags ?? [],
   };
 }
 
-/** Whether two photo lists hold the same photos in the same order. */
-function samePhotos(a: string[], b: string[]): boolean {
-  return a.length === b.length && a.every((uri, i) => uri === b[i]);
+/** Whether two lists (photos, tags) hold the same entries in the same order. */
+function sameList(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((value, i) => value === b[i]);
 }
 
 /** Whether two sets of form values differ. */
 function formsDiffer(a: FormValues, b: FormValues): boolean {
-  return (Object.keys(a) as (keyof FormValues)[]).some((key) =>
-    key === 'imageUris' ? !samePhotos(a.imageUris, b.imageUris) : a[key] !== b[key]);
+  return (Object.keys(a) as (keyof FormValues)[]).some((key) => {
+    const x = a[key];
+    const y = b[key];
+    return Array.isArray(x) && Array.isArray(y) ? !sameList(x, y) : x !== y;
+  });
 }
 
 /** The one-time question after the first Refine: refine every time, then where to turn it on later. */
@@ -250,6 +265,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   const [matchCandidates, setMatchCandidates] = useState<ProductMatchCandidate[]>([]);
   const [lastSearchQuery, setLastSearchQuery] = useState('');
   const [effectiveRetailers, setEffectiveRetailers] = useState<string[] | undefined>(undefined);
+  // The "add your own tag" box.
+  const [customTag, setCustomTag] = useState('');
 
   // Set once a save succeeds, so leaving afterwards doesn't ask about
   // unsaved changes.
@@ -576,6 +593,28 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
     setField('imageUris', form.imageUris.filter((_, i) => i !== index));
   };
 
+  /** Chooses a priority, or clears it when the chosen one is tapped again. */
+  const togglePriority = (priority: ItemPriority) => {
+    setField('priority', form.priority === priority ? null : priority);
+  };
+
+  /** Adds or removes a tag. */
+  const toggleTag = (tag: string) => {
+    setField('tags', hasTag(form.tags, tag) ? removeTag(form.tags, tag) : addTag(form.tags, tag));
+  };
+
+  /** Adds the tag typed in the "add your own" box. */
+  const addCustomTag = () => {
+    const tag = cleanTag(customTag);
+    if (!tag) return;
+    if (!hasTag(form.tags, tag) && form.tags.length >= MAX_ITEM_TAGS) {
+      Alert.alert('Tag Limit', `An item can have up to ${MAX_ITEM_TAGS} tags. Remove one to add another.`);
+      return;
+    }
+    setField('tags', addTag(form.tags, tag));
+    setCustomTag('');
+  };
+
   /** Moves the photo at `index` to the front, making it the cover. */
   const makeCover = (index: number) => {
     const uris = form.imageUris;
@@ -667,6 +706,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         url: url.value,
         substitutions: form.substitutions,
         imageUris,
+        priority: form.priority,
+        tags: form.tags,
       };
 
       if (itemId) {
@@ -681,6 +722,10 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
           has_product_url: Boolean(url.value),
           has_price: price.value !== null,
           allows_substitutions: form.substitutions,
+          priority: form.priority,
+          tag_count: form.tags.length,
+          // Only whether tags are presets: what people type stays private.
+          custom_tag_count: form.tags.filter((tag) => !isPresetTag(tag)).length,
         });
       }
       savedRef.current = true;
@@ -950,6 +995,102 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         {form.description.length.toLocaleString()} / {maxDescription.toLocaleString()}
       </Text>
 
+      <Text style={styles.label}>Priority (Optional)</Text>
+      <Text style={[styles.sectionHint, { color: colors.textDim }]}>
+        Let people know how much you want this.
+      </Text>
+      <View style={styles.chipRow} accessibilityRole="radiogroup">
+        {ITEM_PRIORITIES.map((priority) => {
+          const selected = form.priority === priority;
+          return (
+            <TouchableOpacity
+              key={priority}
+              style={[
+                styles.chip,
+                { borderColor: colors.primary },
+                selected && { backgroundColor: colors.primary },
+              ]}
+              onPress={() => togglePriority(priority)}
+              disabled={busy}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected, disabled: busy }}
+              accessibilityHint={selected ? 'Tap again to clear' : undefined}
+              testID={`priority-${priority}`}
+            >
+              <FontAwesome5
+                name={PRIORITY_ICONS[priority]}
+                solid
+                size={11}
+                color={selected ? colors.onPrimary : colors.primary}
+                style={{ marginRight: 6 }}
+              />
+              <Text style={[styles.chipText, { color: selected ? colors.onPrimary : colors.primary }]}>
+                {PRIORITY_LABELS[priority]}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      <Text style={styles.label}>Tags (Optional)</Text>
+      <Text style={[styles.sectionHint, { color: colors.textDim }]}>
+        {form.tags.length >= MAX_ITEM_TAGS
+          ? `That's the most tags an item can have (${MAX_ITEM_TAGS}).`
+          : 'People can filter your list by these.'}
+      </Text>
+      <View style={styles.chipRow}>
+        {[...PRESET_TAGS, ...form.tags.filter((tag) => !isPresetTag(tag))].map((tag) => {
+          const selected = hasTag(form.tags, tag);
+          const full = !selected && form.tags.length >= MAX_ITEM_TAGS;
+          return (
+            <TouchableOpacity
+              key={tag}
+              style={[
+                styles.chip,
+                { borderColor: selected ? colors.primary : colors.border },
+                selected && { backgroundColor: colors.primary },
+                full && styles.chipDisabled,
+              ]}
+              onPress={() => toggleTag(tag)}
+              disabled={busy || full}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: selected, disabled: busy || full }}
+              testID={`tag-${tag}`}
+            >
+              {selected && (
+                <FontAwesome5 name="check" size={10} color={colors.onPrimary} style={{ marginRight: 5 }} />
+              )}
+              <Text style={[styles.chipText, { color: selected ? colors.onPrimary : colors.text }]}>{tag}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      <View style={styles.customTagRow}>
+        <TextInput
+          style={[styles.input, styles.customTagInput]}
+          placeholder="Add your own tag"
+          placeholderTextColor={colors.textDim}
+          maxLength={MAX_TAG_LENGTH}
+          autoCapitalize="words"
+          returnKeyType="done"
+          value={customTag}
+          onChangeText={setCustomTag}
+          onSubmitEditing={addCustomTag}
+          editable={!busy}
+          testID="custom-tag-input"
+        />
+        <TouchableOpacity
+          style={[styles.customTagBtn, { borderColor: colors.primary }, !cleanTag(customTag) && styles.chipDisabled]}
+          onPress={addCustomTag}
+          disabled={busy || !cleanTag(customTag)}
+          accessibilityRole="button"
+          accessibilityLabel="Add tag"
+          testID="custom-tag-add"
+        >
+          <FontAwesome5 name="plus" size={12} color={colors.primary} />
+        </TouchableOpacity>
+      </View>
+
       <TouchableOpacity style={styles.btn} onPress={handleSave} disabled={busy}>
         {submitting ? (
           <View style={styles.btnLoadingRow}>
@@ -1081,6 +1222,7 @@ export function changedFields(values: Partial<GiftItem>, initial: FormValues): P
     description: initial.description.trim(),
     url: initial.url.trim() || null,
     substitutions: initial.substitutions,
+    priority: initial.priority,
   };
   const changed: Partial<GiftItem> = {};
   (Object.keys(before) as (keyof typeof before)[]).forEach((key) => {
@@ -1088,8 +1230,11 @@ export function changedFields(values: Partial<GiftItem>, initial: FormValues): P
       (changed as Record<string, unknown>)[key] = values[key];
     }
   });
-  if (values.imageUris !== undefined && !samePhotos(values.imageUris, initial.imageUris)) {
+  if (values.imageUris !== undefined && !sameList(values.imageUris, initial.imageUris)) {
     changed.imageUris = values.imageUris;
+  }
+  if (values.tags !== undefined && !sameList(values.tags, initial.tags)) {
+    changed.tags = values.tags;
   }
   return changed;
 }
@@ -1131,6 +1276,25 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   helperText: { fontSize: 12, marginBottom: 20, color: colors.primary },
   inputWithCounter: { marginBottom: 4 },
   charCount: { fontSize: 12, textAlign: 'right', marginBottom: 20 },
+  sectionHint: { fontSize: 12, marginBottom: 8 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    backgroundColor: colors.card,
+  },
+  chipText: { fontSize: 13, fontWeight: '600' },
+  chipDisabled: { opacity: 0.4 },
+  customTagRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 20 },
+  customTagInput: { flex: 1, marginBottom: 0, paddingVertical: 10 },
+  customTagBtn: {
+    width: 44, height: 44, borderRadius: 8, borderWidth: 1,
+    justifyContent: 'center', alignItems: 'center', backgroundColor: colors.card,
+  },
   switch: { alignSelf: 'flex-start', marginBottom: 16 },
   btn: {
     padding: 16,

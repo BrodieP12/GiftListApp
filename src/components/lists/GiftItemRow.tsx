@@ -6,6 +6,16 @@
  * name, price, description, and optional "substitutions OK" badge and
  * external link, plus a claim button.
  *
+ * Also shows, for everyone looking at the list:
+ * - the item's priority (#1): a coloured stripe down the left edge and a
+ *   "Must Have" / "Would Love" / "Nice to Have" label;
+ * - up to MAX_ROW_TAGS of its tags (#8), then "+N" for the rest;
+ * - when it was added (#121), e.g. "Added 3 days ago";
+ * - descriptions longer than DESCRIPTION_LINES lines cut short, with a
+ *   "Read more" / "Show less" toggle (#150). To know whether it runs over,
+ *   an invisible full copy is laid out once (again only if the description
+ *   changes) and then removed, so screen readers never read it twice.
+ *
  * Key business rule: the list **owner** must never see who has claimed
  * their own gift items (to preserve the surprise), so the entire claim
  * button — and by extension any "claimed"/"claimed by me" state — is only
@@ -22,7 +32,7 @@
  * so the swipe gesture is disabled for them entirely rather than revealing
  * a delete button that would just fail.
  */
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -42,6 +52,26 @@ import { ThemeColors } from '../../theme/ThemeContext';
 import { linkDomain, openItemLink } from '../../utils/url';
 import { posthog } from '../../config/posthog';
 import { isChangedSinceClaimed } from '../../utils/claims';
+import { addedAgo } from '../../utils/time';
+import { PRIORITY_ICONS, PRIORITY_LABELS } from '../../constants/itemPriority';
+import { ItemPriority } from '../../types/models';
+
+/** Lines of description shown before "Read more". */
+export const DESCRIPTION_LINES = 3;
+/** Tags shown on a row; the rest are counted as "+N". */
+export const MAX_ROW_TAGS = 2;
+
+/** Colours of a priority's stripe and label. */
+function priorityColors(priority: ItemPriority, colors: ThemeColors) {
+  switch (priority) {
+    case 'high':
+      return { stripe: colors.primary, chipBg: colors.primary, chipText: colors.onPrimary, chipBorder: colors.primary };
+    case 'medium':
+      return { stripe: colors.primary, chipBg: 'transparent', chipText: colors.primary, chipBorder: colors.primary };
+    default:
+      return { stripe: colors.border, chipBg: colors.surfaceMuted, chipText: colors.textDim, chipBorder: colors.surfaceMuted };
+  }
+}
 
 /**
  * Props for {@link GiftItemRow}.
@@ -94,6 +124,12 @@ export const GiftItemRow = ({
 }: GiftItemRowProps) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
+  // "Read more": whether the description is shown in full, whether it runs
+  // past DESCRIPTION_LINES at all, and which description that was measured
+  // for (see the hidden copy below).
+  const [expanded, setExpanded] = useState(false);
+  const [descriptionOverflows, setDescriptionOverflows] = useState(false);
+  const [measuredDescription, setMeasuredDescription] = useState<string | null>(null);
 
   // Swipe-to-delete right-action UI, matching the pattern used by
   // GiftListRow. Only rendered for the list owner (see the Swipeable usage
@@ -140,6 +176,16 @@ export const GiftItemRow = ({
   const displayPrice = item.price != undefined && item.price > 0 ? `$${item.price.toFixed(2)}` : 'Price Undetermined';
 
   const changedSinceMyClaim = isClaimedByMe && isChangedSinceClaimed(item, claim);
+  const priority = item.priority ?? null;
+  const priorityStyle = priority ? priorityColors(priority, colors) : null;
+  const tags = item.tags ?? [];
+  const addedLabel = addedAgo(item.createdAt);
+
+  /** Shows the whole description, or cuts it short again. */
+  const toggleExpanded = () => {
+    if (!expanded) posthog?.capture('item_description_expanded', { is_owner: isOwner });
+    setExpanded(!expanded);
+  };
 
   return (
     <View style={[styles.swipeContainer, containerStyle]}>
@@ -162,6 +208,7 @@ export const GiftItemRow = ({
             styles.card,
             { backgroundColor: colors.card, shadowColor: colors.border },
             isClaimed && !isClaimedByMe && styles.cardDimmed,
+            priorityStyle && [styles.cardWithPriority, { borderLeftColor: priorityStyle.stripe }],
             cardStyle,
           ]}
         >
@@ -190,11 +237,79 @@ export const GiftItemRow = ({
               <Text style={styles.price}>{displayPrice}</Text>
             </View>
 
+            {addedLabel && (
+              <Text style={[styles.addedText, { color: colors.textDim }]}>{addedLabel}</Text>
+            )}
+
             {item.description ? (
-              <Text style={[styles.description, { color: colors.textDim }]} numberOfLines={3}>{item.description}</Text>
+              <View style={styles.descriptionBlock}>
+                <Text
+                  style={[styles.description, { color: colors.textDim }]}
+                  numberOfLines={expanded ? undefined : DESCRIPTION_LINES}
+                  testID="item-description"
+                >
+                  {item.description}
+                </Text>
+                {/* The full description, invisible, laid out at the same
+                    width so its line count tells whether "Read more" is
+                    needed. (A cut-short Text reports its lines differently
+                    on iOS and Android, so it can't be measured itself.)
+                    Removed once measured. */}
+                {measuredDescription !== item.description && (
+                  <Text
+                    style={[styles.description, styles.measureText]}
+                    onTextLayout={(e) => {
+                      setDescriptionOverflows(e.nativeEvent.lines.length > DESCRIPTION_LINES);
+                      setMeasuredDescription(item.description ?? null);
+                    }}
+                    accessible={false}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    testID="item-description-measure"
+                  >
+                    {item.description}
+                  </Text>
+                )}
+                {descriptionOverflows && (
+                  <TouchableOpacity
+                    onPress={toggleExpanded}
+                    accessibilityRole="button"
+                    accessibilityLabel={expanded ? 'Show less of the description' : 'Read more of the description'}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    style={styles.readMore}
+                    testID="item-description-toggle"
+                  >
+                    <Text style={[styles.readMoreText, { color: colors.primary }]}>
+                      {expanded ? 'Show less' : 'Read more'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             ) : null}
 
             <View style={styles.badgeRow}>
+              {priority && priorityStyle && (
+                <View
+                  style={[styles.priorityChip, { backgroundColor: priorityStyle.chipBg, borderColor: priorityStyle.chipBorder }]}
+                  accessibilityLabel={`Priority: ${PRIORITY_LABELS[priority]}`}
+                >
+                  <FontAwesome5 name={PRIORITY_ICONS[priority]} solid size={9} color={priorityStyle.chipText} style={{ marginRight: 4 }} />
+                  <Text style={[styles.priorityChipText, { color: priorityStyle.chipText }]}>{PRIORITY_LABELS[priority]}</Text>
+                </View>
+              )}
+              {tags.slice(0, MAX_ROW_TAGS).map((tag) => (
+                <View key={tag} style={[styles.tagChip, { backgroundColor: colors.surfaceMuted }]}>
+                  <Text style={[styles.tagChipText, { color: colors.textDim }]} numberOfLines={1}>{tag}</Text>
+                </View>
+              ))}
+              {tags.length > MAX_ROW_TAGS && (
+                <View
+                  style={[styles.tagChip, { backgroundColor: colors.surfaceMuted }]}
+                  accessibilityLabel={`and ${tags.length - MAX_ROW_TAGS} more tags`}
+                >
+                  <Text style={[styles.tagChipText, { color: colors.textDim }]}>+{tags.length - MAX_ROW_TAGS}</Text>
+                </View>
+              )}
               {item.substitutions && (
                 <View style={styles.subBadge}>
                   <FontAwesome5 name="sync-alt" size={10} color={colors.successText} style={{ marginRight: 4 }} />
@@ -278,6 +393,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   cardDimmed: {
     opacity: 0.6,
   },
+  cardWithPriority: {
+    borderLeftWidth: 4,
+  },
   image: {
     width: 70,
     height: 70,
@@ -322,9 +440,52 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontWeight: '600',
     color: colors.success,
   },
+  addedText: {
+    fontSize: 11,
+    marginBottom: 4,
+  },
+  descriptionBlock: {
+    marginBottom: 8,
+  },
   description: {
     fontSize: 13,
-    marginBottom: 8,
+  },
+  // Off-screen copy of the description, only measured (see the component).
+  measureText: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    opacity: 0,
+  },
+  readMore: {
+    alignSelf: 'flex-start',
+    marginTop: 2,
+  },
+  readMoreText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  priorityChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  priorityChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  tagChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    maxWidth: 110,
+  },
+  tagChipText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   badgeRow: {
     flexDirection: 'row',
