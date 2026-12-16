@@ -86,17 +86,6 @@ export const NotificationSettingsScreen = () => {
     [draft, preferences]
   );
 
-  // Hide bottom tab bar while editing notification settings
-  useLayoutEffect(() => {
-    const parent = navigation.getParent();
-    parent?.setOptions({ tabBarStyle: { display: 'none' } });
-    return () => {
-      parent?.setOptions({
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border },
-      });
-    };
-  }, [navigation, colors]);
-
   const persistDraft = useCallback(
     /** Saves the given preferences. Returns whether it worked; shows an alert if not. */
     async (nextPrefs: NotificationPreferences): Promise<boolean> => {

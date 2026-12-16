@@ -70,20 +70,7 @@ export const AccountSettingsScreen = () => {
     return sortedA.some((val, idx) => val !== sortedB[idx]);
   }, [selectedRetailers, initialRetailers]);
 
-  // 1. Hide the bottom navigation bar while this settings screen is active
-  useLayoutEffect(() => {
-    const parent = navigation.getParent();
-    parent?.setOptions({
-      tabBarStyle: { display: 'none' },
-    });
-    return () => {
-      parent?.setOptions({
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border },
-      });
-    };
-  }, [navigation, colors]);
-
-  // 2. Commit store preferences to Supabase (with automatic local fallback)
+  // 1. Commit store preferences to Supabase (with automatic local fallback)
   const persistSettings = async (retailersToSave: string[]): Promise<boolean> => {
     if (!user?.uid) return false;
     try {
@@ -102,7 +89,7 @@ export const AccountSettingsScreen = () => {
     }
   };
 
-  // 3. Custom back button and gesture listener that saves on back
+  // 2. Custom back button and gesture listener that saves on back
   const handleBack = async () => {
     if (isDirty && !hasSavedRef.current) {
       hasSavedRef.current = true;

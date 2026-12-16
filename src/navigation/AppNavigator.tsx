@@ -218,6 +218,21 @@ const ProfileStack = () => {
 };
 
 /**
+ * Profile-tab screens that hide the tab bar. This is the only place that
+ * hides it: a screen must not call `navigation.getParent().setOptions(...)`
+ * for `tabBarStyle`, because options set that way override these for good,
+ * keeping the colors of the moment (stale after a light/dark switch) and
+ * showing the tab bar on these screens again.
+ */
+const SCREENS_WITHOUT_TAB_BAR = new Set([
+  'Settings',
+  'AccountSettings',
+  'NotificationSettings',
+  'AppearanceSettings',
+  'PrivacySettings',
+]);
+
+/**
  * Bottom tab navigator shown to authenticated users. Each tab hosts its own
  * independent stack (`ListsStack`/`FriendsStack`/`MessagesStack`/
  * `ProfileStack`) so navigating deeper within a tab doesn't affect the
@@ -268,14 +283,9 @@ const AppTabs = () => {
           const routeName = getFocusedRouteNameFromRoute(route) ?? 'UserProfileScreen';
           return {
             tabBarLabel: 'Profile',
-            tabBarStyle:
-              routeName === 'Settings' ||
-              routeName === 'AccountSettings' ||
-              routeName === 'NotificationSettings' ||
-              routeName === 'AppearanceSettings' ||
-              routeName === 'PrivacySettings'
-                ? { display: 'none' }
-                : { backgroundColor: colors.card, borderTopColor: colors.border },
+            tabBarStyle: SCREENS_WITHOUT_TAB_BAR.has(routeName)
+              ? { display: 'none' }
+              : { backgroundColor: colors.card, borderTopColor: colors.border },
           };
         }}
       />
