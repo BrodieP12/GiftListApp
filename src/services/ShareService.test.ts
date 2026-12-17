@@ -33,6 +33,16 @@ describe('buildListShareMessage', () => {
   });
 });
 
+describe('buildListShareMessage with an invite link', () => {
+  it('leads with the tappable link and keeps the code as a fallback', () => {
+    const msg = buildListShareMessage('ABC1234', 'Birthday', 'https://x.test', 'Sam', 'https://gifttrack.app/list/ABC1234');
+    expect(msg).toContain('Tap to open it: https://gifttrack.app/list/ABC1234');
+    expect(msg).toContain('enter the code: ABC1234');
+    expect(msg).not.toContain('List code:');
+    expect(msg.indexOf('gifttrack.app')).toBeLessThan(msg.indexOf('https://x.test'));
+  });
+});
+
 describe('ShareService.shareList', () => {
   beforeEach(() => jest.clearAllMocks());
 

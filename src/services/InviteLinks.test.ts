@@ -1,6 +1,9 @@
-import { parseInviteLink, buildInviteLink, buildAppInviteLink } from './InviteLinks';
+import { parseInviteLink, buildInviteLink, buildAppInviteLink, inviteLinksEnabled } from './InviteLinks';
 
-jest.mock('../config/posthog', () => ({ posthog: { capture: jest.fn() } }));
+const mockIsFeatureEnabled = jest.fn();
+jest.mock('../config/posthog', () => ({
+  posthog: { capture: jest.fn(), isFeatureEnabled: (key: string) => mockIsFeatureEnabled(key) },
+}));
 
 describe('parseInviteLink', () => {
   it('reads app-scheme links, in any case', () => {
@@ -31,5 +34,15 @@ describe('building links', () => {
 
   it('makes app-scheme links that parse back', () => {
     expect(parseInviteLink(buildAppInviteLink('abc1234'))).toBe('ABC1234');
+  });
+});
+
+describe('inviteLinksEnabled', () => {
+  it('follows the invite-links flag, off until PostHog says on', () => {
+    mockIsFeatureEnabled.mockReturnValue(undefined);
+    expect(inviteLinksEnabled()).toBe(false);
+    mockIsFeatureEnabled.mockReturnValue(true);
+    expect(inviteLinksEnabled()).toBe(true);
+    expect(mockIsFeatureEnabled).toHaveBeenCalledWith('invite-links');
   });
 });

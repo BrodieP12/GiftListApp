@@ -8,26 +8,41 @@
  * - `giftlistapp://list/ABC1234`: the app's own scheme. Works in every
  *   build, but most messaging apps don't make it tappable, so it suits QR
  *   codes rather than messages.
- * - `https://<invite host>/list/ABC1234`: an Android App Link. Tappable
- *   everywhere, but only once the app is built with that host
- *   (`INVITE_LINK_HOST` in app.config.js) and the host serves
- *   `/.well-known/assetlinks.json` for this app. Until then
- *   `EXPO_PUBLIC_INVITE_LINK_HOST` is unset and no https link is made or read.
+ * - `https://gifttrack.app/list/ABC1234`: an Android App Link, tappable
+ *   everywhere. The host is baked into the build (app.config.js, from
+ *   1.0.21) and serves `/.well-known/assetlinks.json` for this app (web/).
+ *   Without the app, the link opens a page there with the code and a link
+ *   to install.
+ *
+ * All of it is behind the `invite-links` PostHog flag: while it's off, share
+ * messages carry only the code and opened links are ignored, so the domain
+ * can be set up (and the app verified for it) before anyone relies on it.
  *
  * Opening a link only fills in the code on the Join screen; joining is still
  * the user's tap, so a link can't add someone to a list unseen.
  */
 import { useEffect, useRef } from 'react';
 import { Linking } from 'react-native';
+import Constants from 'expo-constants';
 import { CrashLogger } from './LoggingService';
 import { posthog } from '../config/posthog';
+import { FeatureFlags } from '../hooks/useFlag';
 
 const APP_SCHEME = 'giftlistapp';
 const SHARE_CODE = /^[A-Z0-9]{7}$/;
 
-/** The host invite links use, when one is set up; see the file comment. */
-export const inviteLinkHost = (): string | null =>
-  process.env.EXPO_PUBLIC_INVITE_LINK_HOST?.trim().toLowerCase() || null;
+/** The host invite links use (app.config.js `extra.inviteLinkHost`); null if none. */
+export const inviteLinkHost = (): string | null => {
+  const host = (Constants.expoConfig?.extra as { inviteLinkHost?: string } | undefined)?.inviteLinkHost;
+  return host?.trim().toLowerCase() || null;
+};
+
+/**
+ * Whether invite links are switched on (the `invite-links` flag), for code
+ * outside React. Off until PostHog says otherwise.
+ */
+export const inviteLinksEnabled = (): boolean =>
+  posthog?.isFeatureEnabled?.(FeatureFlags.inviteLinks) === true;
 
 /**
  * The share code in an invite link, upper-cased, or null when `url` isn't

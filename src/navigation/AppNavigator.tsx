@@ -33,6 +33,7 @@ import { useThemedHeaderOptions } from '../theme/decor/useThemedHeaderOptions';
 import { navigationIntegration } from '../services/sentry';
 import { ShareIntentHandler } from '../components/common/ShareIntentHandler';
 import { useInviteLinks } from '../services/InviteLinks';
+import { FeatureFlags, useFlag } from '../hooks/useFlag';
 import { LoginScreen } from '../screens/LoginScreen';
 import { CreateProfile } from '../screens/CreateProfile';
 import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
@@ -323,7 +324,8 @@ export const RootNavigator = () => {
     pendingInvite.current = null;
     nav.navigate('ListsTab', { screen: 'Dashboard', params: { joinCode: code } });
   }, []);
-  useInviteLinks(openInvite, !loading && Boolean(user) && !isRecoveringPassword);
+  const inviteLinksOn = useFlag(FeatureFlags.inviteLinks);
+  useInviteLinks(openInvite, inviteLinksOn && !loading && Boolean(user) && !isRecoveringPassword);
 
   if (loading) {
     return (

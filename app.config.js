@@ -13,13 +13,15 @@ const googleServicesFile =
   process.env.GOOGLE_SERVICES_JSON ||
   (fs.existsSync(localGoogleServices) ? './google-services.json' : undefined);
 
-// Tappable invite links (https://<host>/list/<code>, see src/services/InviteLinks.ts)
-// need the host baked into the build as a verified Android App Link. Set
-// EXPO_PUBLIC_INVITE_LINK_HOST (e.g. "giftlist.app") in the EAS environment
-// before building, and serve /.well-known/assetlinks.json on that host for
-// this package and the Play app-signing certificate. Unset: no App Link, and
-// the app neither makes nor reads https invite links.
-const inviteLinkHost = process.env.EXPO_PUBLIC_INVITE_LINK_HOST?.trim().toLowerCase();
+// Tappable invite links (https://gifttrack.app/list/<code>, see
+// src/services/InviteLinks.ts) need the host baked into the build as a
+// verified Android App Link; a new host needs a new store build. The site in
+// web/ serves /.well-known/assetlinks.json there, which Android checks when
+// the app is installed or updated. Whether the app makes and reads invite
+// links is the `invite-links` PostHog flag. EXPO_PUBLIC_INVITE_LINK_HOST
+// overrides the host (e.g. for a staging domain).
+const inviteLinkHost =
+  process.env.EXPO_PUBLIC_INVITE_LINK_HOST?.trim().toLowerCase() || 'gifttrack.app';
 const inviteLinkFilters = inviteLinkHost
   ? [
       {
@@ -45,5 +47,6 @@ module.exports = {
     ...app.expo.extra,
     posthogProjectToken: process.env.EXPO_PUBLIC_POSTHOG_KEY,
     posthogHost: process.env.EXPO_PUBLIC_POSTHOG_HOST,
+    inviteLinkHost,
   },
 };

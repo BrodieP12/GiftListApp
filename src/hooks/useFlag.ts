@@ -23,6 +23,8 @@ export const FeatureFlags = {
   under13ListCovers: 'under-13-list-covers',
   /** "Continue with Google" on the login screen (#178); see GoogleSignInService. */
   googleSignIn: 'google-sign-in',
+  /** Tappable invite links (https://gifttrack.app/list/CODE) in share messages, and opening them; see InviteLinks. */
+  inviteLinks: 'invite-links',
 } as const;
 
 /** The name of one feature flag. */
