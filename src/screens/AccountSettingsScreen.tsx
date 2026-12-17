@@ -10,6 +10,7 @@ import {
   Platform,
   Switch,
 } from 'react-native';
+import { KeyboardSafeScrollView } from '../components/common/KeyboardSafeView';
 import { ScrollView } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -230,7 +231,7 @@ export const AccountSettingsScreen = () => {
   }, [selectedRetailers]);
 
   return (
-    <ScrollView
+    <KeyboardSafeScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
@@ -402,7 +403,7 @@ export const AccountSettingsScreen = () => {
           Tapping the back button automatically saves these choices to your account.
         </Text>
       </View>
-    </ScrollView>
+    </KeyboardSafeScrollView>
   );
 };
 

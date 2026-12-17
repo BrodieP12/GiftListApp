@@ -118,6 +118,13 @@ Rebuild claim state so every later claim feature sits on it. Uses the server-enf
 - #22 Timed Reservations, #98 Item Waitlist, #140 "Claim on Behalf of", #113 Haptics on claim
 - #25 Delivery Confirmation Ping, #99 Claim Purchase Reminder (both need F1 push)
 
+### Messaging: group chats, givers' chats and cards
+> **Status (2026-12-17):** built, behind two flags.
+> - `group-chats`: named group chats of friends (Messages → group icon), with rename, add friends and leave in Chat Details; and each shared list's **givers' chat**, opened from the list's header (comments icon) or offered right after joining a list. The list's owner can never be in or read it: the database refuses them (`guard_list_chat_participant`, `can_message`), leaving a list leaves its chat, and the chat opens with "Sam can't see this chat. It's only for the people giving."
+> - `chat-cards`: "Send in a chat" for an item (item sheet) or a list (paper-plane in the list header), and the + in any chat. The database fills the card in from the real item or list, only if the sender can see it, and never with claims. Older app versions see a plain line such as "Shared an item: Bike".
+> - Migration 025; tests `supabase/tests/group_chats/run.sh`, `MessageService.test.ts`, `ConversationScreen.test.tsx`, `SendToChatSheet.test.tsx`.
+> - Still to come: group chats for group gifts ("chip in") and Secret Santa, added when those features are built (each will get its own chat kind).
+
 ### Sprint 3: List management and Dashboard polish
 All Small, mostly `DashboardScreen`, `ListDetailScreen`, and `GiftListRow`.
 - #106 Pin list, #107 Dashboard sort, #111 Unclaimed count badge, #152 Member count, #153 Lock icon, #147 Card/Row toggle, #133 Density

@@ -35,6 +35,10 @@ export const FeatureFlags = {
   comparePrices: 'compare-prices',
   /** Reserved, Bought and Delivered in place of "Claimed", with reminders and arrival pings (#2/#5/#25); see ClaimService.setStage. */
   claimStages: 'claim-stages',
+  /** Named group chats and each shared list's givers' chat, which the owner can't see; see MessageService. */
+  groupChats: 'group-chats',
+  /** Sharing items and lists into chats as cards ("Send in a chat", the + in a chat). */
+  chatCards: 'chat-cards',
 } as const;
 
 /** The name of one feature flag. */

@@ -14,11 +14,10 @@ import {
   Modal,
   StyleSheet,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   TouchableWithoutFeedback,
   Keyboard,
 } from 'react-native';
+import { KeyboardSafeView } from '../common/KeyboardSafeView';
 import { FontAwesome5 } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
@@ -92,10 +91,7 @@ export const JoinListModal = ({
       transparent={true}
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.overlay}
-        >
+        <KeyboardSafeView style={styles.overlay}>
           <View style={styles.content}>
             {/* Top Close Button */}
             <TouchableOpacity
@@ -204,7 +200,7 @@ export const JoinListModal = ({
               <Text style={styles.cancelButtonText}>Cancel</Text>
             </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardSafeView>
       </TouchableWithoutFeedback>
     </Modal>
   );

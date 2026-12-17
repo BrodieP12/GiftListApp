@@ -21,6 +21,9 @@ import { ListService } from '../services/ListService';
 import { posthog } from '../config/posthog';
 import { HapticsService } from '../services/HapticsService';
 import { MuteButton } from '../components/common/MuteButton';
+import { SendToChatSheet } from '../components/messages/SendToChatSheet';
+import { CardToSend, MessageService, cardFallbackText } from '../services/MessageService';
+import { UserService } from '../services/UserService';
 import { isPresetTag, tagsInUse } from '../constants/itemTags';
 import { applyItemView, itemCountLabel, ItemSort, PriceDirection } from '../utils/itemFilters';
 import { useItemInsights } from '../hooks/useItemInsights';
@@ -114,6 +117,38 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   const { items, loading, handleToggleClaim, handleSetStage, claimerNames = {} } = useListDetail(
     ownerId, listId, isOwner, currentUserId, claimStages
   );
+  // The givers' chat (group-chats flag) and "Send in a chat" (chat-cards flag).
+  const groupChats = useFlag(FeatureFlags.groupChats);
+  const chatCards = useFlag(FeatureFlags.chatCards);
+  const [chatCard, setChatCard] = useState<CardToSend | null>(null);
+  const [ownerFirstName, setOwnerFirstName] = useState<string | null>(null);
+
+  // The owner's first name, for "Sam will see this item…" when sending to them.
+  useEffect(() => {
+    if (!chatCards || isOwner) return;
+    let live = true;
+    UserService.getUserProfiles([ownerId])
+      .then(([owner]) => { if (live) setOwnerFirstName(owner?.givenName || owner?.displayName || null); })
+      .catch(() => { /* the sheet falls back to "The list's owner" */ });
+    return () => { live = false; };
+  }, [chatCards, isOwner, ownerId]);
+
+  /** Opens this list's givers' chat, making it the first time anyone does. */
+  const openGiversChat = async () => {
+    try {
+      const conversationId = await MessageService.openListChat(listId);
+      posthog?.capture('givers_chat_opened', { source: 'list' });
+      navigation.navigate('MessagesTab', { screen: 'Conversation', params: { conversationId } } as any);
+    } catch (error: any) {
+      Alert.alert('Couldn’t open the chat', error?.message || 'Please try again.');
+    }
+  };
+
+  /** Opens "Send in a chat" for the whole list. */
+  const sendListToChat = async () => {
+    const list = await ListService.getList(listId).catch(() => null);
+    setChatCard({ kind: 'list', id: listId, fallback: cardFallbackText('list', list?.title ?? '') });
+  };
   // The open item as it is now, so the sheet follows live changes such as
   // its stage moving on.
   const openItem = selectedItem ? items.find((i) => i.id === selectedItem.id) ?? selectedItem : null;
@@ -298,6 +333,29 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
       headerRight: () => (
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <MuteButton target="list" id={listId} />
+          {chatCards && (
+            <TouchableOpacity
+              onPress={sendListToChat}
+              style={{ marginRight: 15 }}
+              accessibilityRole="button"
+              accessibilityLabel="Send list in a chat"
+              testID="send-list-to-chat"
+            >
+              <FontAwesome5 name="paper-plane" size={17} color={colors.primary} />
+            </TouchableOpacity>
+          )}
+          {groupChats && !isOwner && (
+            <TouchableOpacity
+              onPress={openGiversChat}
+              style={{ marginRight: 15 }}
+              accessibilityRole="button"
+              accessibilityLabel="Givers’ chat"
+              accessibilityHint="Chat with the other people giving. The list’s owner can’t see it."
+              testID="givers-chat"
+            >
+              <FontAwesome5 name="comments" size={18} color={colors.primary} />
+            </TouchableOpacity>
+          )}
           {isOwner ? (
             <TouchableOpacity
               onPress={() => navigation.navigate('ListEdit', { listId })}
@@ -320,7 +378,8 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
         </View>
       ),
     });
-  }, [listId, isOwner, navigation, colors.primary, colors.danger]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the handlers only read listId
+  }, [listId, isOwner, navigation, colors.primary, colors.danger, groupChats, chatCards]);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -608,6 +667,17 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
         claimStages={claimStages}
         claimerName={claimerNameOf(openItem)}
         onSetStage={handleStageChange}
+        onSendToChat={chatCards
+          ? (item) => setChatCard({ kind: 'item', id: item.id, fallback: cardFallbackText('item', item.name) })
+          : undefined}
+      />
+      <SendToChatSheet
+        visible={!!chatCard}
+        userId={currentUserId}
+        card={chatCard}
+        ownerId={ownerId}
+        ownerName={ownerFirstName}
+        onClose={() => setChatCard(null)}
       />
     </SafeAreaView>
   );

@@ -52,6 +52,8 @@ import { AccountScreen } from '../screens/AccountScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { FriendsScreen } from '../screens/FriendsScreen';
 import { ConversationsScreen } from '../screens/ConversationsScreen';
+import { NewGroupChatScreen } from '../screens/NewGroupChatScreen';
+import { ChatInfoScreen } from '../screens/ChatInfoScreen';
 import { ConversationScreen } from '../screens/ConversationScreen';
 import { posthog } from '../config/posthog';
 import type { SharedItemDraft } from '../services/SharedContent';
@@ -93,6 +95,9 @@ export type AppStackParamList = {
   Friends: undefined;
   Conversations: undefined;
   Conversation: { conversationId: string };
+  /** New group chat; with `conversationId`, add friends to that group (`memberIds` are already in it). */
+  NewGroupChat: { conversationId?: string; memberIds?: string[] } | undefined;
+  ChatInfo: { conversationId: string };
   MessagesTab: { screen: string; params?: any };
 };
 
@@ -182,6 +187,12 @@ const MessagesStack = () => {
     <AppStack.Navigator screenOptions={headerOptions}>
       <AppStack.Screen name="Conversations" component={ConversationsScreen} options={{ title: 'Messages' }} />
       <AppStack.Screen name="Conversation" component={ConversationScreen} options={{ title: 'Chat' }} />
+      <AppStack.Screen
+        name="NewGroupChat"
+        component={NewGroupChatScreen}
+        options={({ route }) => ({ title: route.params?.conversationId ? 'Add Friends' : 'New Group' })}
+      />
+      <AppStack.Screen name="ChatInfo" component={ChatInfoScreen} options={{ title: 'Chat Details' }} />
     </AppStack.Navigator>
   );
 };

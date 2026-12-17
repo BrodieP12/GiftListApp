@@ -250,6 +250,42 @@ export interface Conversation {
   createdAt: string | null;
   participants: UserProfile[];
   lastMessage?: Message | null;
+  /**
+   * `direct`: two friends. `group`: a named chat someone made. `list`: the
+   * givers' chat of a shared list, which its owner can never see (migration
+   * 025). Missing on servers before 025, so read it as `direct`.
+   */
+  kind?: ConversationKind;
+  /** A group chat's name. */
+  title?: string | null;
+  /** The list a givers' chat belongs to. */
+  listId?: string | null;
+  listTitle?: string | null;
+  /** Who owns that list, so the chat can say they can't see it. */
+  listOwnerId?: string | null;
+}
+
+/** What kind of chat a `Conversation` is; see `Conversation.kind`. */
+export type ConversationKind = 'direct' | 'group' | 'list';
+
+/**
+ * Something shared into a chat. The database fills it in from the real item
+ * or list when the message is sent, so it never holds who claimed what.
+ */
+export interface MessageCard {
+  kind: 'item' | 'list';
+  /** The item's or list's id. */
+  id: string;
+  listId: string;
+  listTitle: string | null;
+  ownerId: string;
+  /** Items only. */
+  name?: string | null;
+  price?: number | null;
+  imageUri?: string | null;
+  /** Lists only. */
+  ownerName?: string | null;
+  itemCount?: number | null;
 }
 
 /** A single chat message within a `Conversation`. */
@@ -259,4 +295,11 @@ export interface Message {
   senderId: string;
   content: string;
   createdAt: string | null;
+  /** An item or list shared in the message. */
+  card?: MessageCard | null;
+  /**
+   * True when `content` is only the stand-in text written for older app
+   * versions ("Shared an item: …"), so a card bubble can leave it out.
+   */
+  contentIsFallback?: boolean;
 }

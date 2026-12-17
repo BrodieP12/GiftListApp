@@ -19,6 +19,8 @@ import { GiftListRow } from '../components/lists/GiftListRow';
 import { ConfirmationModal } from '../components/modals/Confirmation';
 import { CrashLogger } from '../services/LoggingService';
 import { posthog } from '../config/posthog';
+import { FeatureFlags, useFlag } from '../hooks/useFlag';
+import { MessageService } from '../services/MessageService';
 import { PostHogLogger } from '../services/PostHogLogger';
 
 /**
@@ -55,6 +57,7 @@ type DashboardRouteProp = RouteProp<AppStackParamList, 'Dashboard'>;
  * `InviteLinks`) opens the Join modal with that code filled in.
  */
 export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNavProp; route?: DashboardRouteProp }) => {
+  const groupChats = useFlag(FeatureFlags.groupChats);
   const { user } = useAuth();
   const { ownedLists, sharedLists, loading, createList, archiveList, deleteList, joinList } = useLists(user?.uid);
   const { colors } = useAppTheme();
@@ -120,15 +123,34 @@ export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNa
    * code surfaces the server's error message (or a generic fallback) rather
    * than failing silently.
    */
+  /** Opens a list's givers' chat (made on first use) in the Messages tab. */
+  const openGiversChat = async (listId: string) => {
+    try {
+      const conversationId = await MessageService.openListChat(listId);
+      posthog?.capture('givers_chat_opened', { source: 'join' });
+      navigation.navigate('MessagesTab', { screen: 'Conversation', params: { conversationId } } as any);
+    } catch (error) {
+      Alert.alert('Couldn’t open the chat', (error as Error).message || 'Please try again.');
+    }
+  };
+
   const handleJoinList = async (code: string) => {
     if (!code.trim()) return;
     setJoinLoading(true);
     try {
-      await joinList(code.trim().toUpperCase());
+      const { listId } = await joinList(code.trim().toUpperCase());
       posthog?.capture('list_joined');
       setJoinModalVisible(false);
       setInviteCode(undefined);
-      Alert.alert('Joined!', 'You now have access to that list.');
+      if (groupChats) {
+        // Offer the givers' chat straight away; the owner never sees it.
+        Alert.alert('Joined!', 'You now have access to that list. Want to chat with the others giving? The list’s owner can’t see that chat.', [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Open givers’ chat', onPress: () => void openGiversChat(listId) },
+        ]);
+      } else {
+        Alert.alert('Joined!', 'You now have access to that list.');
+      }
     } catch (error) {
       Alert.alert('Error', (error as Error).message || 'Invalid share code.');
     } finally {

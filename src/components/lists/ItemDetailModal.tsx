@@ -74,12 +74,14 @@ interface Props {
   claimerName?: string | null;
   /** Moves the viewer's own claim on to a stage. */
   onSetStage?: (itemId: string, stage: ClaimStage) => void;
+  /** Opens "Send in a chat" for this item (the `chat-cards` flag). */
+  onSendToChat?: (item: GiftItemUI) => void;
 }
 
 /** Bottom sheet with an item's full details, link, photo and (for non-owners) claim button. */
 export const ItemDetailModal = ({
   item, isOwner, currentUserId, onClose, onToggleClaim, onEdit, onDelete, insights,
-  claimStages = false, claimerName, onSetStage,
+  claimStages = false, claimerName, onSetStage, onSendToChat,
 }: Props) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
@@ -336,6 +338,25 @@ export const ItemDetailModal = ({
             />
           )}
 
+          {onSendToChat && (
+            <TouchableOpacity
+              style={[styles.chatRow, { borderColor: colors.border }]}
+              onPress={() => onSendToChat(item)}
+              accessibilityRole="button"
+              accessibilityLabel="Send in a chat"
+              testID="send-item-to-chat"
+            >
+              <FontAwesome5 name="paper-plane" size={15} color={colors.textDim} style={styles.chatRowIcon} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.chatRowTitle, { color: colors.text }]}>Send in a chat</Text>
+                <Text style={[styles.chatRowSub, { color: colors.textDim }]}>
+                  {isOwner ? 'Share it with friends' : 'Plan it with the other givers or a friend'}
+                </Text>
+              </View>
+              <FontAwesome5 name="chevron-right" size={12} color={colors.textDim} />
+            </TouchableOpacity>
+          )}
+
           {changedSinceMyClaim && (
             <View style={[styles.notice, { backgroundColor: colors.background, borderColor: colors.primary }]}>
               <FontAwesome5 name="info-circle" size={14} color={colors.primary} style={{ marginRight: 8 }} />
@@ -444,6 +465,10 @@ export const ItemDetailModal = ({
 
 /** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  chatRow: { width: '100%', flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12 },
+  chatRowIcon: { marginRight: 12, width: 18, textAlign: 'center' },
+  chatRowTitle: { fontSize: 15, fontWeight: '600' },
+  chatRowSub: { fontSize: 12, marginTop: 2 },
   backdrop: {
     flex: 1,
     backgroundColor: colors.overlay,

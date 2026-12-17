@@ -22,6 +22,7 @@ import { NotificationService } from '../services/NotificationService';
 import { CrashLogger } from '../services/LoggingService';
 import { posthog } from '../config/posthog';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
+import { chatDisplayName } from '../services/MessageService';
 import {
   NotificationEventConfig,
   NotificationEventType,
@@ -50,9 +51,12 @@ export const NotificationSettingsScreen = () => {
     [priceTrackingOn, claimStagesOn]
   );
 
-  // One row per chat (chats are 1:1, so this is per person) and per active list.
+  // One row per chat (a person, a group or a list's givers) and per active list.
   const muteRows = useMemo(() => {
     const chats = conversations.map((c) => {
+      if (c.kind === 'group' || c.kind === 'list') {
+        return { key: 'mutedConversationIds' as const, id: c.id, label: chatDisplayName(c) };
+      }
       const other = c.participants[0];
       const name = other
         ? `${other.givenName ?? ''} ${other.familyName ?? ''}`.trim() ||

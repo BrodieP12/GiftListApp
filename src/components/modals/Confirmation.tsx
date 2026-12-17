@@ -6,9 +6,8 @@ import {
     TextInput,
     TouchableOpacity,
     StyleSheet,
-    KeyboardAvoidingView,
-    Platform,
 } from 'react-native';
+import { KeyboardSafeView } from '../common/KeyboardSafeView';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 
@@ -149,10 +148,7 @@ export const ConfirmationModal = ({
             transparent={true}
             onRequestClose={handleRequestClose}
         >
-            <KeyboardAvoidingView
-                style={styles.overlay}
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            >
+            <KeyboardSafeView style={styles.overlay}>
                 <View style={styles.content}>
                     <View style={styles.header}>
                         <FontAwesome5 name={iconName} size={24} color={iconColor} style={styles.icon} />
@@ -196,7 +192,7 @@ export const ConfirmationModal = ({
                         })}
                     </View>
                 </View>
-            </KeyboardAvoidingView>
+            </KeyboardSafeView>
         </Modal>
     );
 };

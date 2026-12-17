@@ -5,9 +5,10 @@
  */
 import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput,
+  ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput,
   TouchableOpacity, View,
 } from 'react-native';
+import { KeyboardSafeView } from '../common/KeyboardSafeView';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { PriceAlert, PriceTrackingService } from '../../services/PriceTrackingService';
@@ -156,7 +157,7 @@ export function WatchPriceSheet({ visible, itemId, itemName, currentPrice, alert
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardSafeView style={{ flex: 1 }}>
         <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: colors.card }]} testID="watch-price-sheet">
           <Text style={[styles.title, { color: colors.text }]}>Watch a price</Text>
@@ -225,7 +226,7 @@ export function WatchPriceSheet({ visible, itemId, itemName, currentPrice, alert
             </TouchableOpacity>
           )}
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardSafeView>
     </Modal>
   );
 }

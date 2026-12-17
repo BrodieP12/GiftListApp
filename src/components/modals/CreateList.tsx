@@ -18,11 +18,10 @@ import {
   StyleSheet,
   Switch,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   TouchableWithoutFeedback,
   Keyboard,
 } from 'react-native';
+import { KeyboardSafeView } from '../common/KeyboardSafeView';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 
@@ -84,10 +83,7 @@ export const CreateListModal = ({
       transparent={true}
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <KeyboardAvoidingView 
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.overlay}
-        >
+        <KeyboardSafeView style={styles.overlay}>
           <View style={styles.content}>
           <View style={styles.titleContainer}>
             <FontAwesome5 name="list-alt" size={24} color={colors.primary} style={{ marginRight: 10 }} />
@@ -147,7 +143,7 @@ export const CreateListModal = ({
             </TouchableOpacity>
           </View>
         </View>
-        </KeyboardAvoidingView>
+        </KeyboardSafeView>
       </TouchableWithoutFeedback>
     </Modal>
   );

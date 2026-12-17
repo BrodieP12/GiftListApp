@@ -104,8 +104,8 @@ export const useLists = (userId: string | undefined) => {
    * Joins a shared list by its share code. The shared-lists subscription
    * picks up the new membership, so no refetch is needed.
    */
-  const joinList = useCallback(async (shareCode: string): Promise<void> => {
-    await ListService.joinListByCode(shareCode);
+  const joinList = useCallback(async (shareCode: string): Promise<{ listId: string }> => {
+    return ListService.joinListByCode(shareCode);
   }, []);
 
   /** Leaves a list shared with the current user, hiding it at once and restoring it on failure. */

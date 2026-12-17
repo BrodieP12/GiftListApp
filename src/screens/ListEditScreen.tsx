@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   Image,
 } from 'react-native';
+import { KeyboardSafeScrollView } from '../components/common/KeyboardSafeView';
 import * as ImagePicker from 'expo-image-picker';
 import { ScrollView } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
@@ -306,7 +307,7 @@ export const ListEditScreen = () => {
   }
 
   return (
-    <ScrollView 
+    <KeyboardSafeScrollView 
       style={styles.container} 
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
@@ -575,7 +576,7 @@ export const ListEditScreen = () => {
           <Text style={styles.cancelLinkText}>Cancel</Text>
         </TouchableOpacity>
       </View>
-    </ScrollView>
+    </KeyboardSafeScrollView>
   );
 };
 

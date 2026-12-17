@@ -116,7 +116,9 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
 2. In Supabase → SQL editor: `select user_id, platform, updated_at from push_tokens;`
    should show a row per phone.
 3. Close the app on phone B (swipe it away), then send B a message from phone
-   A. B should get "Message from …" within a few seconds.
+   A. B should get "Message from …" within a few seconds. In a group chat the
+   title is the group's name and the text starts "Name: …"; in a list's givers'
+   chat the title is "<list> · givers", and the list's owner never gets it.
 4. If nothing arrives:
    - No `push_tokens` row: the app couldn't get a token. Check Sentry/PostHog
      logs for `PushNotificationService.register`. "Default FirebaseApp is not
