@@ -169,15 +169,12 @@ describe('GiftItemRow insights', () => {
     expect(byTestID(render({ url }, false, { priceTracking: true, latestPrices: higher }), 'row-price-drop')).toHaveLength(0);
   });
 
-  it('tells people buying about a cheaper shop, not the owner or once claimed', () => {
+  it('leaves other shops’ prices to the item sheet', () => {
     const offers = new Map([[
       'item-1',
       { searchedAt: '2026-12-01', offers: [{ domain: 'target.com', url: 'https://target.com/p', title: 'x', price: 89, currency: 'USD' }] },
     ]]);
-    const giver = render({ url }, false, { comparePrices: true, offers });
-    expect(byTestID(giver, 'row-cheaper')).toHaveLength(1);
-    expect(texts(giver)).toEqual(expect.arrayContaining([expect.stringContaining('Cheaper at Target'), '$89.00']));
-    expect(byTestID(render({ url }, true, { comparePrices: true, offers }), 'row-cheaper')).toHaveLength(0);
-    expect(byTestID(render({ url }, false, { comparePrices: true, offers }, 'someone-else'), 'row-cheaper')).toHaveLength(0);
+    const tree = render({ url }, false, { comparePrices: true, offers });
+    expect(texts(tree).some((t) => t.includes('Cheaper'))).toBe(false);
   });
 });

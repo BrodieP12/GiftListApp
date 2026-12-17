@@ -41,6 +41,12 @@ const item = (name: string, extra: Partial<GiftItemUI> = {}): GiftItemUI => ({
   id: name, listId: 'list-1', name, substitutions: false, createdAt: null, claimStatus: null, ...extra,
 });
 
+const mounted: renderer.ReactTestRenderer[] = [];
+afterEach(() => {
+  // Unmount, so the list doesn't update after the test has finished.
+  mounted.splice(0).forEach((tree) => act(() => tree.unmount()));
+});
+
 function render() {
   const navigation = { setOptions: jest.fn(), navigate: jest.fn(), goBack: jest.fn() };
   let tree!: renderer.ReactTestRenderer;
@@ -52,6 +58,7 @@ function render() {
       />
     );
   });
+  mounted.push(tree);
   return tree;
 }
 

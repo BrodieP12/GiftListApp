@@ -21,6 +21,8 @@
  * - a lower tracked price, the 30-day price chart and, for people buying,
  *   "Watch price";
  * - "Open on <Shop>" with the shop's icon;
+ * - for people buying, "Cheaper at <Shop>" under the price when another
+ *   shop has it for less (tap to open it there);
  * - "Other shops" selling the same item.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -45,6 +47,7 @@ import { RetailerIcon } from '../common/RetailerIcon';
 import { PriceHistoryCard } from './PriceHistoryCard';
 import { WatchPriceRow } from './WatchPrice';
 import { OtherShops } from './OtherShops';
+import { cheaperOffer } from '../../services/OffersService';
 
 /** How long the copy button shows "Copied!" before going back to "Copy Link". */
 export const COPIED_FEEDBACK_MS = 2000;
@@ -108,6 +111,11 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
   // The price now, for alerts and comparing shops: the tracked one if it's in dollars.
   const priceNow = lowerPrice ?? (item.price && item.price > 0 ? item.price : null);
   const showShop = Boolean(insights?.shopIcons && domain);
+  // Only for people buying, and not once someone else has claimed it.
+  const cheaper =
+    insights?.comparePrices && !isOwner && !(isClaimed && !isClaimedByMe)
+      ? cheaperOffer(insights.offers.get(item.id)?.offers ?? [], priceNow)
+      : null;
 
   /** Copies the item's link and briefly shows "Copied!" on the button. */
   const copyLink = async () => {
@@ -167,6 +175,29 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
             </View>
           ) : (
             <Text style={[styles.price, { color: colors.primary }]}>{displayPrice}</Text>
+          )}
+
+          {cheaper && cheaper.price !== null && (
+            <TouchableOpacity
+              style={styles.cheaper}
+              onPress={() => {
+                posthog?.capture('item_offer_opened', { is_owner: false, domain: cheaper.domain, cheaper: true, source: 'cheaper_line' });
+                openItemLink(cheaper.url, { toolbarColor: colors.card });
+              }}
+              accessibilityRole="link"
+              accessibilityLabel={`Cheaper at ${getRetailerDisplayName(cheaper.domain)}, ${formatMoney(cheaper.price)}. Opens the shop.`}
+              testID="item-cheaper"
+            >
+              {insights?.shopIcons && (
+                <View style={{ marginRight: 6 }}>
+                  <RetailerIcon domain={cheaper.domain} size={14} fallbackColor={colors.textDim} />
+                </View>
+              )}
+              <Text style={[styles.cheaperText, { color: colors.textDim }]}>
+                Cheaper at {getRetailerDisplayName(cheaper.domain)} ·{' '}
+                <Text style={{ color: colors.success, fontWeight: '700' }}>{formatMoney(cheaper.price)}</Text>
+              </Text>
+            </TouchableOpacity>
           )}
 
           {(item.priority || (item.tags?.length ?? 0) > 0) && (
@@ -515,6 +546,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   priceWas: {
     fontSize: 15,
     textDecorationLine: 'line-through',
+  },
+  cheaper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: -6,
+    marginBottom: 12,
+    minHeight: 32,
+  },
+  cheaperText: {
+    fontSize: 14,
   },
   claimBtn: {
     width: '100%',

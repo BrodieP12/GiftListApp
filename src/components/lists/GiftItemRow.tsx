@@ -19,9 +19,9 @@
  * With `insights` (each part behind its own flag, see useItemInsights), it
  * changes what's already there rather than adding badges: the link reads
  * "Link may not work" when the server found it broken, or "View on <Shop>"
- * with the shop's icon; a lower tracked price shows with the owner's price
- * struck under it; and people buying see "Cheaper at <Shop>" when another
- * shop has it for less.
+ * with the shop's icon; and a lower tracked price shows with the owner's
+ * price struck under it. Other shops' prices are left to the item sheet, to
+ * keep rows short.
  *
  * Key business rule: the list **owner** must never see who has claimed
  * their own gift items (to preserve the surprise), so the entire claim
@@ -64,7 +64,6 @@ import { PRIORITY_ICONS, PRIORITY_LABELS } from '../../constants/itemPriority';
 import { ItemPriority } from '../../types/models';
 import { getRetailerDisplayName } from '../../constants/retailers';
 import { formatMoney } from '../../utils/price';
-import { cheaperOffer } from '../../services/OffersService';
 import { droppedPrice, ItemInsights } from '../../hooks/useItemInsights';
 import { RetailerIcon } from '../common/RetailerIcon';
 
@@ -199,11 +198,6 @@ export const GiftItemRow = ({
   const linkBroken = Boolean(insights?.deadLinks && insights.brokenIds.has(item.id));
   const lowerPrice = insights?.priceTracking && item.url ? droppedPrice(item, insights.latestPrices.get(item.id)) : null;
   const showShop = Boolean(insights?.shopIcons && domain);
-  // Only for people buying, and not once it's someone else's to buy.
-  const cheaper =
-    insights?.comparePrices && !isOwner && !(isClaimed && !isClaimedByMe)
-      ? cheaperOffer(insights.offers.get(item.id)?.offers ?? [], lowerPrice ?? item.price)
-      : null;
 
   /** Shows the whole description, or cuts it short again. */
   const toggleExpanded = () => {
@@ -388,12 +382,7 @@ export const GiftItemRow = ({
                 </TouchableOpacity>
               )}
             </View>
-            {cheaper && cheaper.price !== null && (
-              <Text style={[styles.cheaperText, { color: colors.textDim }]} numberOfLines={1} testID="row-cheaper">
-                Cheaper at {getRetailerDisplayName(cheaper.domain)} ·{' '}
-                <Text style={{ color: colors.success, fontWeight: '600' }}>{formatMoney(cheaper.price)}</Text>
-              </Text>
-            )}
+
           </View>
 
           {/* Claim Action — hidden entirely for the list owner so they can never
@@ -510,10 +499,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 12,
     textDecorationLine: 'line-through',
   },
-  cheaperText: {
-    fontSize: 12,
-    marginTop: 6,
-  },
+
   descriptionBlock: {
     marginBottom: 8,
   },
