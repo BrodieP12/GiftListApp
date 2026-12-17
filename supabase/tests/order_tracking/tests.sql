@@ -83,6 +83,12 @@ select pg_temp.fails(
 reset role;
 
 -- What the Edge Function sees --------------------------------------------------------
+select pg_temp.check(public.inbound_email_secret() is null, 'no secret until one is saved in Vault');
+insert into vault.decrypted_secrets values ('inbound_email_secret', 'a-long-test-secret-value-1234');
+select pg_temp.check(public.inbound_email_secret() = 'a-long-test-secret-value-1234', 'the Edge Function reads the secret from Vault');
+set role authenticated;
+select pg_temp.fails($$select public.inbound_email_secret()$$, 'permission denied', 'the app can''t read the secret');
+reset role;
 select pg_temp.check(public.order_email_context('nope00000000') is null, 'an unknown address is ignored');
 select pg_temp.check(
   (select (public.order_email_context(upper(token)) ->> 'user_id') = 'b0000000-0000-0000-0000-000000000002' from t),

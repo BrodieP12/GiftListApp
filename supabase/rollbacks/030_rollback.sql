@@ -3,6 +3,7 @@
 
 begin;
 
+drop function if exists public.inbound_email_secret();
 drop function if exists public.record_tracked_order(uuid, jsonb);
 drop function if exists public.record_gmail_forwarding_code(text, text);
 drop function if exists public.order_email_context(text);

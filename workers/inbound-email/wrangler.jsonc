@@ -1,8 +1,7 @@
 {
-  // Deploy: npx wrangler deploy (from this folder), then
-  //   npx wrangler secret put INBOUND_SECRET
-  // and in Cloudflare: gifttrack.app > Email > Email Routing > Routing rules,
-  // send the catch-all address to this Worker ("Send to a Worker").
+  // Deployed 2026-12-17. Redeploy: npx wrangler deploy (from this folder);
+  // the INBOUND_SECRET secret matches inbound_email_secret in Supabase Vault.
+  // Email Routing on gifttrack.app sends the catch-all address to this Worker.
   "name": "giftlist-inbound-email",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",

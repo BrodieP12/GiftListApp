@@ -11,26 +11,32 @@ Gmail filter / forward → Cloudflare Email Routing (gifttrack.app)
   → this Worker → Supabase inbound-email → record_tracked_order (database)
 ```
 
-## Setting it up (once)
+## How it's set up (done 2026-12-17)
 
-1. **Make a secret.** Any long random string, for example from
-   `openssl rand -hex 32`. Don't paste it anywhere public.
-2. **Supabase:** Edge Functions › Secrets, add `INBOUND_EMAIL_SECRET` with
-   that value. (`GEMINI_API_KEY` is already set for other functions.) The
-   `inbound-email` function is deployed with the others when the branch
-   merges; `supabase/config.toml` turns off its sign-in check, since it checks
-   the secret instead.
-3. **Cloudflare Worker:** from this folder run `npx wrangler deploy`, then
-   `npx wrangler secret put INBOUND_SECRET` and paste the same value.
-4. **Cloudflare Email Routing:** in the dashboard, gifttrack.app › Email ›
-   Email Routing. Turning it on adds Cloudflare's MX and SPF records to the
-   domain (the site keeps working). Under Routing rules, set the
-   **Catch-all address** to "Send to a Worker" › `giftlist-inbound-email`.
-5. **Try it:** turn on the `email-tracking` flag for yourself, open Settings ›
-   Deliveries › Set up, and forward an order email to the address shown. It
-   should appear in Deliveries within a minute. The Worker's and the Edge
-   Function's logs show the result (`order`, `not_an_order`, `gmail_code`),
-   never the email's content.
+- **Secret:** a random 64-character value, generated in the database and
+  kept in Supabase Vault as `inbound_email_secret`. The Edge Function reads
+  it from there (`public.inbound_email_secret()`, migration 030), unless an
+  Edge Function secret `INBOUND_EMAIL_SECRET` is set, which then wins. The
+  Worker holds the same value as its `INBOUND_SECRET` secret.
+- **Worker:** `giftlist-inbound-email`, deployed with this folder's code; it
+  only handles email, and its workers.dev address is off.
+- **Email Routing:** on for gifttrack.app (Cloudflare's MX, SPF and DKIM
+  records were added; the site's record is unchanged). The catch-all rule
+  sends every address to the Worker, which bounces anything that isn't an
+  `orders-…` address.
+- **Edge Function:** `inbound-email` deploys with the others when the branch
+  merges (`supabase/config.toml` turns off its sign-in check, since it checks
+  the secret instead). Until then the Worker bounces every email.
+
+To change the secret: update `inbound_email_secret` in Vault, then
+`npx wrangler secret put INBOUND_SECRET` here with the same value. To
+redeploy the Worker after changing its code: `npx wrangler deploy`.
+
+To try it: turn on the `email-tracking` flag for yourself, open Settings ›
+Deliveries › Set up, and forward an order email to the address shown. It
+should appear in Deliveries within a minute. The Worker's and the Edge
+Function's logs show the result (`order`, `not_an_order`, `gmail_code`),
+never the email's content.
 
 ## Behaviour
 

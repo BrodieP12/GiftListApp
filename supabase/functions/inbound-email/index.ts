@@ -11,7 +11,8 @@
  *   database (record_tracked_order) checks every link and moves the gifts on.
  *
  * Request: POST, body = the raw email (message/rfc822), headers
- *   x-inbound-secret: INBOUND_EMAIL_SECRET
+ *   x-inbound-secret: INBOUND_EMAIL_SECRET, or the 'inbound_email_secret'
+ *     kept in Supabase Vault when that isn't set
  *   x-email-to: the envelope recipient (our address; a forwarded email's own
  *     To: header is the person's inbox, so it can't be used)
  *   x-email-from: the envelope sender
@@ -71,9 +72,22 @@ async function readWithModel(from: string, subject: string, text: string): Promi
   }
 }
 
+/** INBOUND_EMAIL_SECRET, else the copy in Vault (migration 030); kept for the instance's life. */
+let cachedSecret: string | null = null;
+async function inboundSecret(db: ReturnType<typeof adminClient>): Promise<string | undefined> {
+  const fromEnv = Deno.env.get('INBOUND_EMAIL_SECRET');
+  if (fromEnv) return fromEnv;
+  if (cachedSecret) return cachedSecret;
+  const { data, error } = await db.rpc('inbound_email_secret');
+  if (error || typeof data !== 'string') return undefined;
+  cachedSecret = data;
+  return data;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  if (!hasSecretHeader(req.headers, 'x-inbound-secret', Deno.env.get('INBOUND_EMAIL_SECRET'))) {
+  const db = adminClient();
+  if (!hasSecretHeader(req.headers, 'x-inbound-secret', await inboundSecret(db))) {
     return json({ error: 'Forbidden' }, 403);
   }
   if (Number(req.headers.get('content-length') ?? 0) > MAX_EMAIL_BYTES) return json({ error: 'Too large' }, 413);
@@ -81,7 +95,6 @@ Deno.serve(async (req) => {
   const token = forwardingToken(req.headers.get('x-email-to'));
   if (!token) return json({ error: 'Unknown address' }, 404);
 
-  const db = adminClient();
   const { data: context, error } = await db.rpc('order_email_context', { p_token: token });
   if (error) {
     console.error('inbound-email: lookup failed', error.message);

@@ -681,12 +681,36 @@ begin
 end;
 $$;
 
+-- The secret the Cloudflare Email Worker sends, kept in Vault as
+-- 'inbound_email_secret' (the Edge Function's INBOUND_EMAIL_SECRET, when
+-- set, is used instead). Null when neither is set: then every email is
+-- refused.
+create or replace function public.inbound_email_secret()
+returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_secret text;
+begin
+  select s.decrypted_secret into v_secret
+  from vault.decrypted_secrets s
+  where s.name = 'inbound_email_secret'
+  limit 1;
+  return v_secret;
+exception when others then
+  return null;
+end;
+$$;
+
 revoke all on function public.order_email_context(text), public.record_gmail_forwarding_code(text, text),
   public.record_tracked_order(uuid, jsonb), public.order_status_rank(text), public.order_claim_stage(text),
-  public.order_date(text)
+  public.order_date(text), public.inbound_email_secret()
   from public, anon, authenticated;
 grant execute on function public.order_email_context(text), public.record_gmail_forwarding_code(text, text),
-  public.record_tracked_order(uuid, jsonb)
+  public.record_tracked_order(uuid, jsonb), public.inbound_email_secret()
   to service_role;
 
 commit;
