@@ -14,6 +14,7 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NOTIFICATION_EVENT_META, mergeNotificationPreferences } from '../constants/notifications';
 import { useAuth } from '../hooks/useAuth';
+import { FeatureFlags, useFlag } from '../hooks/useFlag';
 import { useConversations } from '../hooks/useConversations';
 import { useLists } from '../hooks/useLists';
 import { useNotifications } from '../hooks/useNotifications';
@@ -36,6 +37,12 @@ export const NotificationSettingsScreen = () => {
   const { user } = useAuth();
   const { conversations } = useConversations(user?.uid);
   const { ownedLists, sharedLists } = useLists(user?.uid);
+  // "Price Drops" only means something once price alerts are switched on.
+  const priceTrackingOn = useFlag(FeatureFlags.priceTracking);
+  const visibleEventMeta = useMemo(
+    () => NOTIFICATION_EVENT_META.filter((meta) => meta.type !== 'price_drop' || priceTrackingOn),
+    [priceTrackingOn]
+  );
 
   // One row per chat (chats are 1:1, so this is per person) and per active list.
   const muteRows = useMemo(() => {
@@ -282,7 +289,7 @@ export const NotificationSettingsScreen = () => {
         </View>
       </View>
 
-      {NOTIFICATION_EVENT_META.map((meta) => {
+      {visibleEventMeta.map((meta) => {
         const config = draft.events[meta.type];
         return (
           <View

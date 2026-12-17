@@ -10,7 +10,8 @@ export type NotificationEventType =
   | 'list_member_joined'
   | 'item_claimed'
   | 'item_unclaimed'
-  | 'app_update';
+  | 'app_update'
+  | 'price_drop';
 
 /** How loudly a notification is shown. */
 export type NotificationKind = 'urgent' | 'standard' | 'silent' | 'in_app';

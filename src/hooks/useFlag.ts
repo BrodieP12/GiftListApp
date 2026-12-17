@@ -25,6 +25,10 @@ export const FeatureFlags = {
   googleSignIn: 'google-sign-in',
   /** Tappable invite links (https://gifttrack.app/list/CODE) in share messages, and opening them; see InviteLinks. */
   inviteLinks: 'invite-links',
+  /** "Link may be broken" warnings from the server's link checks (#142/#165); see LinkHealthService. */
+  deadLinkDetection: 'dead-link-detection',
+  /** Price alerts, price history and the "Price drops" notification setting (#67/#227); see PriceTrackingService. */
+  priceTracking: 'price-tracking',
 } as const;
 
 /** The name of one feature flag. */

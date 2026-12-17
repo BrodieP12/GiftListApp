@@ -87,6 +87,15 @@ Native modules can only reach users through a store build, so this release bundl
 | #34 Calendar Integration | **Groundwork.** `expo-calendar` (plugin, calendar permissions); `CalendarService` (system editor, or direct add with a reminder) | `event_date` on lists (#19), the button |
 | #92 Share Card | **Groundwork.** `react-native-view-shot` + `expo-sharing`; `ShareCardService` captures a view at 1080×1920. Drawn on the phone instead of the planned server render | The card design and the button |
 
+### Server-side groundwork: dead links and price tracking
+No native code, so none of this needs a store build: the server parts deploy with `supabase/`, and the app parts can ship in any OTA update. Status as of 2026-12-17:
+
+| Feature | Status | What's left |
+|---|---|---|
+| #142 / #165 Dead-link detection | **Groundwork.** Migration 022 (`item_link_checks`: results kept apart from `items`, so checks never touch item rows); Edge Function `check-item-links` (classifier in `_shared/linkHealth.ts`: only 404/410, a product redirecting to the home page, a "not found" page or a dead domain count; blocks and timeouts never do; broken only after two checks in a row); `LinkHealthService`; `dead-link-detection` flag | Run `supabase/later/schedule_item_checks.sql` (needs CRON_SECRET + Vault secrets), watch a few runs, then the "Link may be broken" badge (`GiftItemRow`) and owner banner (`ListDetailScreen`) |
+| #67 Price Alert Subscriptions | **Groundwork.** Migration 022 (`price_alerts`, private to the watcher, 50 active max; `item_price_checks`); Edge Function `check-prices` (structured data and Shopify JSON only, never guesses); `price_drop` push once per new low; `PriceTrackingService`; "Price Drops" notification switch, shown only with the `price-tracking` flag | Same schedule step, then the "Notify me if it drops below…" control in `ItemDetailModal`. Shops that block automated requests (Amazon, mostly) give no price |
+| #227 Price Trend History | **Groundwork.** `price_history` (180 days, visible to anyone who can see the item); `PriceTrackingService.getPriceHistory` / `summarizePriceHistory` | The sparkline in `ItemDetailModal` (`react-native-svg` is already in the app) |
+
 **Feature Sprints 1–12 cover the Small and Medium features plus the highest-value Large ones.** The remaining features (mostly XL, L and Business) are grouped into themes at the bottom and should be re-planned after Sprint 12, once real usage data exists. A few features are not yet placed in a sprint or theme (for example #43 Trending Items, #54 Friend Activity Feed, #75 Gift Inspiration, #81 Multi-Occasion Planning, #90 Multi-Language, #94 Public Profile, #64 Compatibility Score, #65 Household Lists, #66 Secret Santa, #69 Bulk Import), so sweep these into Sprint 12 or the later themes when you review.
 
 ### Sprint 1: Item essentials (all Small, all `items` table)

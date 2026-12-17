@@ -3,3 +3,11 @@ verify_jwt = false
 
 [functions.profile-photo]
 verify_jwt = false
+
+# Run by pg_cron, not the app: they check the x-cron-secret header instead of
+# a user's sign-in (see supabase/later/schedule_item_checks.sql).
+[functions.check-item-links]
+verify_jwt = false
+
+[functions.check-prices]
+verify_jwt = false
