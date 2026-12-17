@@ -98,7 +98,7 @@ export const ConversationScreen = ({ route, navigation }: Props) => {
     return () => { live = false; };
   }, [chat?.kind, chat?.listOwnerId]);
 
-  const isShared = chat?.kind === 'group' || chat?.kind === 'list' || chat?.kind === 'gift';
+  const isShared = chat?.kind === 'group' || chat?.kind === 'list' || chat?.kind === 'gift' || chat?.kind === 'exchange';
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -209,6 +209,13 @@ export const ConversationScreen = ({ route, navigation }: Props) => {
       <FontAwesome5 name="lock" size={13} color={colors.textDim} />
       <Text style={[styles.bannerText, { color: colors.textDim }]}>
         {ownerName ? `${ownerName} can’t see this chat.` : 'The list’s owner can’t see this chat.'} It’s only for the people giving.
+      </Text>
+    </View>
+  ) : chat?.kind === 'exchange' ? (
+    <View style={[styles.banner, { backgroundColor: colors.card, borderColor: colors.border }]} testID="exchange-secret">
+      <FontAwesome5 name="user-secret" size={13} color={colors.textDim} />
+      <Text style={[styles.bannerText, { color: colors.textDim }]}>
+        Everyone in the exchange is here. Keep who you drew a secret!
       </Text>
     </View>
   ) : chat?.kind === 'gift' ? (

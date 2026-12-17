@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Alert, Modal, Pressable } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
 import { useAuth } from '../hooks/useAuth';
 import { useLists } from '../hooks/useLists';
@@ -22,6 +22,8 @@ import { posthog } from '../config/posthog';
 import { FeatureFlags, useFlag } from '../hooks/useFlag';
 import { MessageService } from '../services/MessageService';
 import { PostHogLogger } from '../services/PostHogLogger';
+import { ExchangeService, ExchangeSummary, exchangeIsCurrent, exchangeSubtitle } from '../services/ExchangeService';
+import { ExchangeForm } from '../components/exchanges/ExchangeForm';
 
 /**
  * DashboardScreen
@@ -59,6 +61,7 @@ type DashboardRouteProp = RouteProp<AppStackParamList, 'Dashboard'>;
 export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNavProp; route?: DashboardRouteProp }) => {
   const groupChats = useFlag(FeatureFlags.groupChats);
   const occasionsOn = useFlag(FeatureFlags.occasions);
+  const secretSanta = useFlag(FeatureFlags.secretSanta);
   const { user } = useAuth();
   const { ownedLists, sharedLists, loading, createList, archiveList, deleteList, joinList } = useLists(user?.uid);
   const { colors } = useAppTheme();
@@ -82,6 +85,22 @@ export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNa
     setJoinModalVisible(true);
     navigation.setParams({ joinCode: undefined });
   }, [joinCodeParam, navigation]);
+
+  // Gift exchanges (the secret-santa flag): shown above the lists, and the
+  // + button offers to start one.
+  const [exchanges, setExchanges] = useState<ExchangeSummary[]>([]);
+  const [plusMenu, setPlusMenu] = useState(false);
+  const [exchangeForm, setExchangeForm] = useState(false);
+  useEffect(() => {
+    if (!secretSanta) return;
+    const load = () => {
+      ExchangeService.mine()
+        .then((all) => setExchanges(all.filter((x) => exchangeIsCurrent(x))))
+        .catch((error) => CrashLogger.error(error, 'DashboardScreen.loadExchanges'));
+    };
+    load();
+    return navigation.addListener?.('focus', load);
+  }, [secretSanta, navigation]);
 
   const [archiveDeleteTargetId, setArchiveDeleteTargetId] = useState<string | null>(null);
   const [confirmDeleteVisible1, setConfirmDeleteVisible1] = useState(false);
@@ -139,6 +158,17 @@ export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNa
     if (!code.trim()) return;
     setJoinLoading(true);
     try {
+      // The same box takes gift exchange codes; a code that isn't one is a list's.
+      if (secretSanta) {
+        const exchangeId = await ExchangeService.join(code);
+        if (exchangeId) {
+          posthog?.capture('exchange_joined');
+          setJoinModalVisible(false);
+          setInviteCode(undefined);
+          navigation.navigate('Exchange', { exchangeId });
+          return;
+        }
+      }
       const { listId } = await joinList(code.trim().toUpperCase());
       posthog?.capture('list_joined');
       setJoinModalVisible(false);
@@ -210,13 +240,19 @@ export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNa
     />
   );
 
-  /** A row of the dashboard: a section header or a list. */
+  /** A row of the dashboard: a section header, an exchange or a list. */
   type SectionItem =
     | { type: 'header'; label: string }
     | { type: 'list'; data: GiftList }
+    | { type: 'exchange'; data: ExchangeSummary }
     | { type: 'empty'; label: string };
 
   const sections: SectionItem[] = [];
+
+  if (secretSanta && exchanges.length > 0) {
+    sections.push({ type: 'header', label: 'Gift exchanges' });
+    exchanges.forEach((x) => sections.push({ type: 'exchange', data: x }));
+  }
 
   sections.push({ type: 'header', label: 'My Lists' });
   if (ownedLists.length === 0) {
@@ -240,7 +276,7 @@ export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNa
       ) : (
         <FlatList
           data={sections}
-          keyExtractor={(item) => item.type === 'list' ? item.data.id : `${item.type}-${item.label}`}
+          keyExtractor={(item) => item.type === 'list' || item.type === 'exchange' ? `${item.type}-${item.data.id}` : `${item.type}-${item.label}`}
           contentContainerStyle={styles.listContent}
           renderItem={({ item }) => {
             if (item.type === 'header') {
@@ -248,6 +284,28 @@ export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNa
             }
             if (item.type === 'empty') {
               return <Text style={[styles.empty, { color: colors.textDim }]}>{item.label}</Text>;
+            }
+            if (item.type === 'exchange') {
+              const x = item.data;
+              return (
+                <TouchableOpacity
+                  style={[styles.exchange, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  onPress={() => navigation.navigate('Exchange', { exchangeId: x.id })}
+                  accessibilityRole="button"
+                  testID={`exchange-row-${x.id}`}
+                >
+                  <View style={[styles.exchangeIcon, { backgroundColor: colors.primary }]}>
+                    <FontAwesome5 name="user-secret" size={16} color={colors.onPrimary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.exchangeName, { color: colors.text }]} numberOfLines={1}>{x.name}</Text>
+                    <Text style={{ color: colors.textDim, fontSize: 13 }} numberOfLines={1}>{exchangeSubtitle(x)}</Text>
+                  </View>
+                  <Text style={{ color: x.status === 'drawn' ? colors.primary : colors.textDim, fontSize: 12, fontWeight: '700' }}>
+                    {x.status === 'drawn' ? 'See who you got' : 'Waiting for the draw'}
+                  </Text>
+                </TouchableOpacity>
+              );
             }
             return renderList({ item: item.data });
           }}
@@ -257,9 +315,10 @@ export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNa
       {/* FABs */}
       <TouchableOpacity
         style={[styles.fab, { backgroundColor: colors.primary, right: 24 }]}
-        onPress={() => setCreateModalVisible(true)}
+        onPress={() => (secretSanta ? setPlusMenu(true) : setCreateModalVisible(true))}
         accessibilityRole="button"
-        accessibilityLabel="Create a list"
+        accessibilityLabel={secretSanta ? 'Create a list or a gift exchange' : 'Create a list'}
+        testID="dashboard-plus"
       >
         <FontAwesome5 name="plus" size={22} color={colors.onPrimary} />
       </TouchableOpacity>
@@ -272,6 +331,40 @@ export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNa
       >
         <FontAwesome5 name="sign-in-alt" size={20} color={colors.primary} />
       </TouchableOpacity>
+
+      {/* The + menu, with gift exchanges on. */}
+      <Modal visible={plusMenu} transparent animationType="fade" onRequestClose={() => setPlusMenu(false)}>
+        <Pressable style={[styles.menuBackdrop, { backgroundColor: colors.overlay }]} onPress={() => setPlusMenu(false)}>
+          <View style={[styles.menu, { backgroundColor: colors.card }]} testID="plus-menu">
+            {[
+              { icon: 'list', label: 'New gift list', id: 'plus-list', onPress: () => setCreateModalVisible(true) },
+              { icon: 'user-secret', label: 'Start a gift exchange', id: 'plus-exchange', onPress: () => setExchangeForm(true) },
+              { icon: 'sign-in-alt', label: 'Join with a code', id: 'plus-join', onPress: () => setJoinModalVisible(true) },
+            ].map((o) => (
+              <TouchableOpacity
+                key={o.id}
+                style={styles.menuRow}
+                onPress={() => { setPlusMenu(false); o.onPress(); }}
+                accessibilityRole="button"
+                testID={o.id}
+              >
+                <FontAwesome5 name={o.icon} size={15} color={colors.primary} style={{ width: 22 }} />
+                <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>{o.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
+
+      <ExchangeForm
+        visible={exchangeForm}
+        onClose={() => setExchangeForm(false)}
+        onSave={async (v) => {
+          const exchangeId = await ExchangeService.create(v.name, v.budget, v.giftDate);
+          posthog?.capture('exchange_created', { has_budget: v.budget !== null, has_date: v.giftDate !== null });
+          navigation.navigate('Exchange', { exchangeId });
+        }}
+      />
 
       <CreateListModal
         visible={createModalVisible}
@@ -295,6 +388,7 @@ export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNa
         onJoin={handleJoinList}
         loading={joinLoading}
         initialCode={inviteCode}
+        acceptsExchanges={secretSanta}
       />
 
       <ConfirmationModal
@@ -319,6 +413,15 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   listContent: { padding: 20, paddingBottom: 120 },
   sectionTitle: { fontSize: 20, fontWeight: '800', marginTop: 16, marginBottom: 8 },
   empty: { textAlign: 'center', marginVertical: 20 },
+  exchange: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 14,
+    padding: 12, marginBottom: 10,
+  },
+  exchangeIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  exchangeName: { fontSize: 16, fontWeight: '700' },
+  menuBackdrop: { flex: 1, justifyContent: 'flex-end', alignItems: 'flex-end', padding: 24, paddingBottom: 100 },
+  menu: { borderRadius: 14, paddingVertical: 6, minWidth: 240, elevation: 8 },
+  menuRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: 16 },
   fab: {
     position: 'absolute', bottom: 30, width: 56, height: 56, borderRadius: 28,
     justifyContent: 'center', alignItems: 'center', elevation: 6,

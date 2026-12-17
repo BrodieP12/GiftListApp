@@ -150,6 +150,9 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
   givers (never the owner) are told when one starts, people who chipped in
   when it's bought (with what they owe) or called off, and its chat's
   pushes are titled "<item> · group gift".
+  `supabase/tests/gift_exchanges/run.sh` covers gift exchanges (029):
+  everyone in an exchange gets "Names drawn for <name>" when the
+  organiser draws.
 
 ## Undo
 

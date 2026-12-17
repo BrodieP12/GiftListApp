@@ -18,7 +18,8 @@ export type NotificationEventType =
   | 'thank_you'
   | 'group_gift_started'
   | 'group_gift_bought'
-  | 'group_gift_cancelled';
+  | 'group_gift_cancelled'
+  | 'exchange_drawn';
 
 /** How loudly a notification is shown. */
 export type NotificationKind = 'urgent' | 'standard' | 'silent' | 'in_app';
@@ -64,7 +65,8 @@ export type MuteTarget = 'list' | 'conversation';
 export type NotificationNavigationTarget =
   | { tab: 'FriendsTab' }
   | { tab: 'MessagesTab'; screen: 'Conversation'; params: { conversationId: string } }
-  | { tab: 'ListsTab'; screen: 'ListDetail'; params: { listId: string; ownerId: string } };
+  | { tab: 'ListsTab'; screen: 'ListDetail'; params: { listId: string; ownerId: string } }
+  | { tab: 'ListsTab'; screen: 'Exchange'; params: { exchangeId: string } };
 
 /** Data attached to a notification, read when it is tapped or acted on. */
 export interface NotificationActionData {
@@ -74,6 +76,8 @@ export interface NotificationActionData {
   listId?: string;
   ownerId?: string;
   itemId?: string;
+  /** exchange_drawn pushes: the gift exchange. */
+  exchangeId?: string;
   /** app_update pushes: 'store' (new Play release) or 'ota' (over-the-air update). */
   updateKind?: 'store' | 'ota';
   [key: string]: unknown;

@@ -89,11 +89,13 @@ export const ChatInfoScreen = ({ route, navigation }: Props) => {
 
   const handleLeave = () => {
     Alert.alert(
-      isGroup ? 'Leave this group?' : chat.kind === 'gift' ? 'Leave this chat?' : 'Leave the givers’ chat?',
+      isGroup ? 'Leave this group?' : chat.kind === 'gift' || chat.kind === 'exchange' ? 'Leave this chat?' : 'Leave the givers’ chat?',
       isGroup
         ? 'You’ll stop getting its messages. Someone in it can add you back.'
         : chat.kind === 'gift'
           ? 'You’ll stop getting its messages. Your pledge stays.'
+          : chat.kind === 'exchange'
+          ? 'You’ll stop getting its messages. You stay in the exchange.'
           : 'You’ll stop getting its messages. You can open it again from the list.',
       [
         { text: 'Cancel', style: 'cancel' },
@@ -152,7 +154,9 @@ export const ChatInfoScreen = ({ route, navigation }: Props) => {
           <View style={styles.privacy}>
             <FontAwesome5 name="lock" size={13} color={colors.textDim} />
             <Text style={styles.privacyText}>
-              {chat.kind === 'gift'
+              {chat.kind === 'exchange'
+                ? 'Everyone in the gift exchange is in this chat. Who drew whom stays secret.'
+                : chat.kind === 'gift'
                 ? 'The list’s owner can’t see this chat or who’s in it. It’s for the people chipping in.'
                 : 'The list’s owner can’t see this chat or who’s in it. It’s only for the people giving.'}
             </Text>
@@ -199,7 +203,7 @@ export const ChatInfoScreen = ({ route, navigation }: Props) => {
       >
         <FontAwesome5 name="sign-out-alt" size={14} color={colors.danger} />
         <Text style={[styles.name, { color: colors.danger, marginLeft: 10 }]}>
-          {isGroup ? 'Leave group' : chat.kind === 'gift' ? 'Leave this chat' : 'Leave givers’ chat'}
+          {isGroup ? 'Leave group' : chat.kind === 'gift' || chat.kind === 'exchange' ? 'Leave this chat' : 'Leave givers’ chat'}
         </Text>
       </TouchableOpacity>
     </KeyboardSafeScrollView>

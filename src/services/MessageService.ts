@@ -68,7 +68,7 @@ function mapRowToCard(row: any): MessageCard | null {
 /** Maps a `conversations` row (with its list, for givers' chats) to the model's chat fields. */
 function mapRowToChatInfo(row: any): Pick<Conversation, 'kind' | 'title' | 'listId' | 'listTitle' | 'listOwnerId'> {
   const kind: ConversationKind =
-    row.kind === 'group' || row.kind === 'list' || row.kind === 'gift' ? row.kind : 'direct';
+    row.kind === 'group' || row.kind === 'list' || row.kind === 'gift' || row.kind === 'exchange' ? row.kind : 'direct';
   const list = Array.isArray(row.lists) ? row.lists[0] : row.lists;
   return {
     kind,
@@ -126,6 +126,7 @@ export function cardFallbackText(kind: 'item' | 'list', name: string): string {
 export function chatDisplayName(conversation: Pick<Conversation, 'kind' | 'title' | 'listTitle' | 'participants'>): string {
   if (conversation.kind === 'group') return conversation.title || 'Group chat';
   if (conversation.kind === 'gift') return conversation.title || 'Group gift';
+  if (conversation.kind === 'exchange') return conversation.title || 'Gift exchange';
   if (conversation.kind === 'list') return `${conversation.listTitle || 'Shared list'} · givers`;
   const other = conversation.participants[0];
   return other?.givenName || other?.displayName || other?.email || 'Unknown';

@@ -45,6 +45,8 @@ export const FeatureFlags = {
   thankYous: 'thank-yous',
   /** Group gifts, or chip in (#73): pledges towards an item, with its own chat; see GroupGiftService. */
   groupGifts: 'group-gifts',
+  /** Gift exchanges / Secret Santa (#66): join by code, the server draws names, with its own chat; see ExchangeService. */
+  secretSanta: 'secret-santa',
 } as const;
 
 /** The name of one feature flag. */

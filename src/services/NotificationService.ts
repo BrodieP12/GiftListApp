@@ -123,6 +123,11 @@ export function resolveNavigationTarget(
         };
       }
       return undefined;
+    case 'exchange_drawn':
+      if (data.exchangeId) {
+        return { tab: 'ListsTab', screen: 'Exchange', params: { exchangeId: data.exchangeId } };
+      }
+      return undefined;
     case 'shared_list_item_added':
     case 'list_member_joined':
     case 'item_claimed':

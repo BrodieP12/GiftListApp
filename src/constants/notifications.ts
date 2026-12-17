@@ -144,6 +144,13 @@ export const DEFAULT_EVENT_CONFIGS: Record<NotificationEventType, NotificationEv
     bodyTemplate: '{{name}} called off the group gift for the {{itemName}}. Nothing to pay.',
     includeActions: false,
   },
+  exchange_drawn: {
+    enabled: true,
+    kind: 'standard',
+    titleTemplate: 'Names drawn for {{exchangeName}}',
+    bodyTemplate: 'Tap to see who you’re getting a gift for. Keep it secret!',
+    includeActions: false,
+  },
 };
 
 /** A fresh copy of the default notification preferences. */
@@ -397,6 +404,18 @@ export const NOTIFICATION_EVENT_META: NotificationEventMeta[] = [
     variables: [
       { key: 'name', label: 'Organiser', sample: 'Mum' },
       { key: 'itemName', label: 'Item Name', sample: 'Espresso machine' },
+    ],
+  },
+  {
+    type: 'exchange_drawn',
+    label: 'Secret Santa Draws',
+    description: 'When names are drawn in a gift exchange you’re in.',
+    icon: 'user-secret',
+    categoryId: 'list_activity',
+    supportsActions: false,
+    actionSummary: 'Tap to see who you got',
+    variables: [
+      { key: 'exchangeName', label: 'Exchange Name', sample: 'Office Secret Santa' },
     ],
   },
 ];

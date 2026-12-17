@@ -43,6 +43,7 @@ import { ListDetailScreen } from '../screens/ListDetailScreen';
 import { ItemFormScreen } from '../screens/ItemFormScreen';
 import { ListEditScreen } from '../screens/ListEditScreen';
 import { WhoGaveWhatScreen } from '../screens/WhoGaveWhatScreen';
+import { ExchangeScreen } from '../screens/ExchangeScreen';
 import { UserProfileScreen } from '../screens/UserProfileScreen';
 import { AccountSettingsScreen } from '../screens/AccountSettingsScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
@@ -87,6 +88,8 @@ export type AppStackParamList = {
   ListEdit: { listId: string };
   /** After a list's occasion, who gave what (owner only). */
   WhoGaveWhat: { listId: string };
+  /** A gift exchange (Secret Santa). */
+  Exchange: { exchangeId: string };
   UserProfileScreen: undefined;
   AccountSettings: undefined;
   NotificationSettings: undefined;
@@ -168,6 +171,7 @@ const ListsStack = () => {
       <AppStack.Screen name="EditItem" component={ItemFormScreen} options={{ presentation: 'modal', title: 'Edit Item' }} />
       <AppStack.Screen name="ListEdit" component={ListEditScreen} options={{ title: 'Edit List' }} />
       <AppStack.Screen name="WhoGaveWhat" component={WhoGaveWhatScreen} options={{ title: 'Who gave what' }} />
+      <AppStack.Screen name="Exchange" component={ExchangeScreen} options={{ title: 'Gift exchange' }} />
     </AppStack.Navigator>
   );
 };
