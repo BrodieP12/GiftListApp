@@ -326,7 +326,7 @@ export const GiftItemRow = ({
                 <TouchableOpacity
                   onPress={() => {
                     posthog?.capture('item_link_opened', { source: 'list_row', is_owner: isOwner, domain: linkDomain(item.url) });
-                    openItemLink(item.url);
+                    openItemLink(item.url, { toolbarColor: colors.card });
                   }}
                   style={styles.linkContainer}
                 >

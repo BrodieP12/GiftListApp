@@ -74,6 +74,19 @@ Checking the code showed two gaps that many of the 300 features silently depend 
 
 Rules used to group features: (1) put dependencies before dependents, (2) group features that touch the same files or tables so migrations and QA happen once, (3) keep each sprint's theme easy to explain, (4) defer the XL and Business tiers.
 
+### Store build 1.0.21: native features and groundwork
+Native modules can only reach users through a store build, so this release bundles the planned features that need one, plus the native pieces for features that can then ship over the air. Status as of 2026-12-17:
+
+| Feature | Status | What's left |
+|---|---|---|
+| #24 "Gift This" Share Sheet | **Done** (Android). Share a link, text or photos to GiftList → pick a list → Add Item opens with the link read and photos in. `expo-share-intent`, `ShareIntentHandler`, `SharedContent`. The plan's `Linking.getInitialURL()` approach can't read Android's shared text, hence the module. | iOS needs the share extension (`disableIOS` is on in app.json) |
+| #166 In-App Browser | **Done**, as a Chrome Custom Tab (`expo-web-browser`) rather than the planned WebView | — |
+| #113 Haptics on Claim | **Done**, with a Vibration switch in Settings › Appearance (`HapticsService`) | — |
+| #17 QR / tappable invite links (also #63, #158) | **Groundwork.** `InviteLinks` reads `giftlistapp://list/CODE` and opens the Join modal with the code. `https://<host>/list/CODE` App Links are added to the build only when `EXPO_PUBLIC_INVITE_LINK_HOST` is set at build time | A domain you own, serving `/.well-known/assetlinks.json`; the QR code UI; share messages using `buildInviteLink` |
+| #178 Social Login (Google) | **Groundwork.** `@react-native-google-signin/google-signin` installed; `GoogleSignInService` (ID token → Supabase); `google-sign-in` PostHog flag | OAuth clients + SHA-1s in Google Cloud, Supabase Google provider, profile completion for new Google users (username, date of birth), the button |
+| #34 Calendar Integration | **Groundwork.** `expo-calendar` (plugin, calendar permissions); `CalendarService` (system editor, or direct add with a reminder) | `event_date` on lists (#19), the button |
+| #92 Share Card | **Groundwork.** `react-native-view-shot` + `expo-sharing`; `ShareCardService` captures a view at 1080×1920. Drawn on the phone instead of the planned server render | The card design and the button |
+
 **Feature Sprints 1–12 cover the Small and Medium features plus the highest-value Large ones.** The remaining features (mostly XL, L and Business) are grouped into themes at the bottom and should be re-planned after Sprint 12, once real usage data exists. A few features are not yet placed in a sprint or theme (for example #43 Trending Items, #54 Friend Activity Feed, #75 Gift Inspiration, #81 Multi-Occasion Planning, #90 Multi-Language, #94 Public Profile, #64 Compatibility Score, #65 Household Lists, #66 Secret Santa, #69 Bulk Import), so sweep these into Sprint 12 or the later themes when you review.
 
 ### Sprint 1: Item essentials (all Small, all `items` table)

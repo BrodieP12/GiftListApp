@@ -13,11 +13,33 @@ const googleServicesFile =
   process.env.GOOGLE_SERVICES_JSON ||
   (fs.existsSync(localGoogleServices) ? './google-services.json' : undefined);
 
+// Tappable invite links (https://<host>/list/<code>, see src/services/InviteLinks.ts)
+// need the host baked into the build as a verified Android App Link. Set
+// EXPO_PUBLIC_INVITE_LINK_HOST (e.g. "giftlist.app") in the EAS environment
+// before building, and serve /.well-known/assetlinks.json on that host for
+// this package and the Play app-signing certificate. Unset: no App Link, and
+// the app neither makes nor reads https invite links.
+const inviteLinkHost = process.env.EXPO_PUBLIC_INVITE_LINK_HOST?.trim().toLowerCase();
+const inviteLinkFilters = inviteLinkHost
+  ? [
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        data: [
+          { scheme: 'https', host: inviteLinkHost, pathPrefix: '/list/' },
+          { scheme: 'https', host: inviteLinkHost, pathPrefix: '/join/' },
+        ],
+        category: ['BROWSABLE', 'DEFAULT'],
+      },
+    ]
+  : [];
+
 module.exports = {
   ...app.expo,
   android: {
     ...app.expo.android,
     ...(googleServicesFile ? { googleServicesFile } : {}),
+    intentFilters: [...(app.expo.android.intentFilters ?? []), ...inviteLinkFilters],
   },
   extra: {
     ...app.expo.extra,

@@ -25,7 +25,8 @@ import {
   PRESET_TAGS, MAX_ITEM_TAGS, MAX_TAG_LENGTH, addTag, removeTag, hasTag, isPresetTag, cleanTag,
 } from '../constants/itemTags';
 import { parsePriceInput, formatPriceForInput } from '../utils/price';
-import { parseUrlInput, MAX_URL_LENGTH } from '../utils/url';
+import { parseUrlInput, MAX_URL_LENGTH, linkDomain } from '../utils/url';
+import { SharedItemDraft } from '../services/SharedContent';
 
 /**
  * ItemFormScreen
@@ -35,8 +36,13 @@ import { parseUrlInput, MAX_URL_LENGTH } from '../utils/url';
  * `ListDetailScreen`.
  *
  * Navigation:
- * - `AddItem`: `{ listId }`. `EditItem`: `{ listId, itemId }`; the item is
- *   loaded fresh so the form never starts from stale data.
+ * - `AddItem`: `{ listId, shared? }`. `EditItem`: `{ listId, itemId }`; the
+ *   item is loaded fresh so the form never starts from stale data.
+ * - `shared` is something another app shared to GiftList (#24, see
+ *   `SharedContent`). Its photos go straight into the form and its link is
+ *   read at once, as if the user had pasted it and tapped "Fill In Details
+ *   From Link"; the page's photos are added after the shared ones. The
+ *   shared text is the name only if the page doesn't give one.
  * - On save it goes back; the list screen's realtime item subscription shows
  *   the change. Leaving with unsaved changes asks first.
  *
@@ -221,6 +227,11 @@ function mergeMissing(current: FormValues, found: FoundDetails, maxDescription: 
   };
 }
 
+/** `photos` followed by those of `more` it doesn't already have, up to the limit. */
+export function withMorePhotos(photos: string[], more: string[]): string[] {
+  return [...photos, ...more.filter((uri) => !photos.includes(uri))].slice(0, MAX_ITEM_PHOTOS);
+}
+
 /** Whether `uri` is a photo from a store's page (a web address we haven't stored). */
 function isLinkImage(uri: string): boolean {
   return /^https?:\/\//i.test(uri) && !isStoredItemImage(uri);
@@ -236,6 +247,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   const styles = createStyles(colors);
 
   const listId = route.params?.listId;
+  const shared = route.name === 'AddItem' ? (route.params as { shared?: SharedItemDraft }).shared : undefined;
   const itemId = route.name === 'EditItem' ? (route.params as { itemId?: string }).itemId : undefined;
   const isEditing = Boolean(itemId);
 
@@ -299,6 +311,41 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
       ]);
     }
   }, [listId, navigation]);
+
+  // Shared from another app: put in its photos and link, then read the link
+  // like a pasted one. The shared text is the name only as a fallback.
+  const sharedHandledRef = useRef(false);
+  useEffect(() => {
+    if (!shared || sharedHandledRef.current) return;
+    sharedHandledRef.current = true;
+    const photos = canAddPhotos ? shared.imageUris : [];
+    const seeded: FormValues = {
+      ...formRef.current,
+      url: shared.url ?? formRef.current.url,
+      imageUris: withMorePhotos(formRef.current.imageUris, photos),
+    };
+    formRef.current = seeded; // read by the link fill below, before the next render
+    setForm(seeded);
+    posthog?.capture('item_shared_in', {
+      has_link: Boolean(shared.url),
+      photo_count: photos.length,
+      domain: linkDomain(shared.url),
+    });
+
+    const nameFallback = () => {
+      if (!shared.title || !mountedRef.current) return;
+      setForm((current) => (current.name.trim()
+        ? current
+        : { ...current, name: shared.title!.slice(0, MAX_NAME_LENGTH) }));
+    };
+    if (shared.url) {
+      handleAutoFillFromLink({ addPagePhotos: true }).finally(nameFallback);
+    } else {
+      nameFallback();
+    }
+    // Runs once per shared draft; the fill reads the latest form through formRef.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared]);
 
   // Editing: load the item and fill the form with it.
   useEffect(() => {
@@ -404,8 +451,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
    * Reads the product page at the typed link and fills in the fields the user
    * left empty. Best effort: on failure the user just types the details.
    */
-  const handleAutoFillFromLink = async () => {
-    const parsed = parseUrlInput(form.url);
+  const handleAutoFillFromLink = async (options: { addPagePhotos?: boolean } = {}) => {
+    const parsed = parseUrlInput(formRef.current.url);
     if (!parsed.ok || !parsed.value) {
       Alert.alert('Link Needed', parsed.ok ? 'Paste a product link first.' : parsed.message);
       return;
@@ -428,6 +475,10 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         name: data.title, price: data.price, description: data.description,
         images: canAddPhotos ? data.images : undefined,
       }, maxDescription);
+      // Shared photos came first; the page's fill the remaining slots.
+      if (options.addPagePhotos && canAddPhotos && data.images?.length) {
+        filled = { ...filled, imageUris: withMorePhotos(before.imageUris, data.images) };
+      }
       setForm(filled);
     } finally {
       setAutoFilling(false);
@@ -862,7 +913,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
             showRefine && styles.linkFillBtnWithRefine,
             { borderColor: colors.primary, backgroundColor: colors.card },
           ]}
-          onPress={handleAutoFillFromLink}
+          onPress={() => handleAutoFillFromLink()}
           disabled={busy || refining}
           accessibilityRole="button"
           accessibilityLabel="Fill in details from link"

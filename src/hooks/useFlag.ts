@@ -21,6 +21,8 @@ export const FeatureFlags = {
   under13ProfilePhotos: 'under-13-profile-photos',
   under13ItemPhotos: 'under-13-item-photos',
   under13ListCovers: 'under-13-list-covers',
+  /** "Continue with Google" on the login screen (#178); see GoogleSignInService. */
+  googleSignIn: 'google-sign-in',
 } as const;
 
 /** The name of one feature flag. */

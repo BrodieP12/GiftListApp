@@ -28,6 +28,17 @@ export function noteKey(note: ReleaseNote): string {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '1.0.21',
+    date: '2026-12-17',
+    title: 'Share straight to GiftList',
+    highlights: [
+      'Found something you want? In Chrome, Amazon or almost any app, tap Share, then GiftList. Pick a list and the name, price and photos fill in for you.',
+      'Share photos from your gallery or a screenshot too. They go on the new item, ahead of any photos from its link.',
+      'Store links now open inside GiftList. Close the page to jump straight back to your list.',
+      'Feel a little buzz when you claim a gift. Don’t want it? Turn off Vibration in Settings › Appearance.',
+    ],
+  },
+  {
     version: '1.0.20',
     update: 3,
     date: '2026-12-16',

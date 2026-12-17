@@ -5,16 +5,18 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import { useAppTheme, ThemeColors, ColorMode } from '../theme/ThemeContext';
 import { useReduceMotion } from '../theme/useReduceMotion';
 import { posthog } from '../config/posthog';
+import { useHapticsSetting } from '../services/HapticsService';
 
 /**
  * AppearanceSettingsScreen (Profile → Settings → Appearance)
  * ---------------------------------------------------------------------------
- * Three settings, each applied and saved on this phone as soon as it changes:
+ * Four settings, each applied and saved on this phone as soon as it changes:
  * - Light / dark mode: System (follow the phone), Light or Dark.
  * - Seasonal themes: on/off. Independent of light/dark.
  *   - Animations: a sub-setting shown under it only while seasonal themes are
  *     on, for the falling shapes. Greyed out, and shown as off, while the
  *     phone's Reduce Motion setting is on.
+ * - Vibration: on/off, for the buzz when you claim or unclaim an item.
  */
 
 const COLOR_MODE_OPTIONS: { mode: ColorMode; label: string; icon: string }[] = [
@@ -29,6 +31,7 @@ export const AppearanceSettingsScreen = () => {
     useAppTheme();
   const systemScheme = useColorScheme();
   const reduceMotion = useReduceMotion();
+  const [hapticsOn, setHapticsOn] = useHapticsSetting();
   const styles = createStyles(colors);
 
   const colorModeHint =
@@ -65,6 +68,10 @@ export const AppearanceSettingsScreen = () => {
   const toggleThemedAnimations = (on: boolean) => {
     posthog?.capture('appearance_changed', { setting: 'themed_animations', value: on });
     setThemedAnimations(on);
+  };
+  const toggleHaptics = (on: boolean) => {
+    posthog?.capture('appearance_changed', { setting: 'haptics', value: on });
+    setHapticsOn(on);
   };
 
   return (
@@ -125,6 +132,22 @@ export const AppearanceSettingsScreen = () => {
             />
           </View>
         )}
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <Text style={styles.title}>Vibration</Text>
+            <Text style={styles.subtitle}>A little buzz when you claim or unclaim a gift.</Text>
+          </View>
+          <Switch
+            value={hapticsOn}
+            onValueChange={toggleHaptics}
+            accessibilityLabel="Vibration"
+            testID="haptics-switch"
+            {...switchColors(hapticsOn)}
+          />
+        </View>
       </View>
     </ScrollView>
   );

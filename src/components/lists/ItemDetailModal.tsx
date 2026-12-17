@@ -171,7 +171,7 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
                 style={[styles.linkBtn, { borderColor: colors.primary }]}
                 onPress={() => {
                   posthog?.capture('item_link_opened', { source: 'item_detail', is_owner: isOwner, domain: linkDomain(item.url) });
-                  openItemLink(item.url);
+                  openItemLink(item.url, { toolbarColor: colors.card });
                 }}
                 accessibilityRole="link"
                 accessibilityLabel="Open item link"

@@ -34,7 +34,7 @@ export const SETTINGS_TILES: SettingsTile[] = [
   {
     route: 'AppearanceSettings',
     title: 'Appearance',
-    description: 'Light, dark and seasonal themes',
+    description: 'Themes, animations and vibration',
     icon: 'palette',
   },
   {

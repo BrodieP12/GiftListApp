@@ -1,4 +1,5 @@
 import { Linking } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { parseUrlInput, isWebUrl, openItemLink, linkDomain } from './url';
 
 describe('parseUrlInput', () => {
@@ -18,15 +19,29 @@ describe('parseUrlInput', () => {
   });
 });
 
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn() }));
+
 describe('openItemLink', () => {
+  const openBrowser = jest.mocked(WebBrowser.openBrowserAsync);
   beforeEach(() => {
     jest.clearAllMocks();
+    openBrowser.mockResolvedValue({ type: 'opened' } as any);
     jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
     jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it('opens web links', async () => {
+  it('opens web links in the in-app browser, in the theme color', async () => {
+    await openItemLink('https://shop.example/bike', { toolbarColor: '#123456' });
+    expect(openBrowser).toHaveBeenCalledWith(
+      'https://shop.example/bike',
+      expect.objectContaining({ toolbarColor: '#123456' }),
+    );
+    expect(Linking.openURL).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the phone browser when there is no in-app browser', async () => {
+    openBrowser.mockRejectedValueOnce(new Error('No browser'));
     await openItemLink('https://shop.example/bike');
     expect(Linking.openURL).toHaveBeenCalledWith('https://shop.example/bike');
   });
@@ -35,6 +50,7 @@ describe('openItemLink', () => {
     expect(isWebUrl('tel:123')).toBe(false);
     await openItemLink('tel:123');
     await openItemLink(null);
+    expect(openBrowser).not.toHaveBeenCalled();
     expect(Linking.openURL).not.toHaveBeenCalled();
   });
 });

@@ -17,6 +17,7 @@ import { GiftItemUI, ItemClaim } from '../types/models';
 import { ConfirmationModal } from '../components/modals/Confirmation';
 import { ListService } from '../services/ListService';
 import { posthog } from '../config/posthog';
+import { HapticsService } from '../services/HapticsService';
 import { MuteButton } from '../components/common/MuteButton';
 import { sortByPriority } from '../constants/itemPriority';
 import { hasTag, isPresetTag, tagsInUse } from '../constants/itemTags';
@@ -162,9 +163,9 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   const handleClaimToggle = async (itemId: string, currentClaimer: string | null) => {
     const succeeded = await handleToggleClaim(itemId, currentClaimer);
     if (succeeded) {
-      posthog?.capture('item_claim_toggled', {
-        action: currentClaimer === currentUserId ? 'unclaimed' : 'claimed',
-      });
+      const action = currentClaimer === currentUserId ? 'unclaimed' : 'claimed';
+      HapticsService.claimToggled(action);
+      posthog?.capture('item_claim_toggled', { action });
     }
   };
   // Header: a mute bell for everyone, plus "Edit" for the owner or "Leave"
