@@ -7,9 +7,9 @@
  * apply next time the app opens. Renders nothing otherwise.
  *
  * expo-updates only reports download progress for downloads the app starts
- * (`OtaUpdateService.fetchUpdate` when the app returns to the foreground).
- * The automatic download at launch reports none, so the ring spins until
- * progress arrives.
+ * itself (`OtaUpdateService`), which from 1.0.21 includes the one at launch.
+ * Until the first progress arrives (and for the whole download on builds
+ * that still check natively at launch), the ring spins instead.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -23,7 +23,7 @@ export const OtaUpdateStatus = () => {
   const { colors } = useAppTheme();
 
   if (isDownloading) {
-    // 0 means "nothing reported yet" (always the case for the launch download).
+    // 0 means "nothing reported yet".
     const progress = downloadProgress ? downloadProgress : undefined;
     return (
       <View style={styles.row} testID="ota-downloading">

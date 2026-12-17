@@ -9,9 +9,16 @@
  * an update published while `version` is 1.0.17 reaches 1.0.17 builds only.
  *
  * Lifecycle:
- * 1. Every cold start, expo-updates checks for a newer update and downloads it
- *    in the background (`checkAutomatically: ON_LOAD`,
- *    `fallbackToCacheTimeout: 0`, so startup never waits on the network).
+ * 1. Every cold start, `UpdateProvider` calls `checkOnLaunch`, which checks
+ *    for a newer update and downloads it in the background. From 1.0.21 the
+ *    app does this itself (`checkAutomatically: ON_ERROR_RECOVERY`) instead
+ *    of expo-updates doing it natively, because expo-updates only reports
+ *    download progress (`useUpdates().downloadProgress`, shown on Profile)
+ *    for downloads started from JS. Startup never waits on the network
+ *    (`fallbackToCacheTimeout: 0`). If an update crashes on launch,
+ *    expo-updates still downloads a newer one natively (error recovery), so
+ *    a bad update can be fixed by the next. Builds before 1.0.21 check
+ *    natively (`ON_LOAD`), so `checkOnLaunch` does nothing there.
  * 2. `UpdateProvider` also calls `fetchUpdate()` when the app returns to the
  *    foreground, since Android can keep an app alive for days.
  * 3. A downloaded update is applied on the next cold start, or sooner by
@@ -26,6 +33,7 @@
  */
 
 import * as Updates from 'expo-updates';
+import { UpdatesCheckAutomaticallyValue } from 'expo-updates';
 import { AppLogger, CrashLogger } from './LoggingService';
 
 /** Don't check more than once per this interval when the app resumes. */
@@ -81,6 +89,17 @@ export const OtaUpdateService = {
       AppLogger.info('OTA update check failed', { error: String(err) });
       return false;
     }
+  },
+
+  /**
+   * The launch check: downloads a newer update in the background, as
+   * expo-updates did natively before 1.0.21 (see the file comment). Only
+   * when this build leaves the launch check to JS, so builds that still
+   * check natively don't check twice. Never throws.
+   */
+  async checkOnLaunch(): Promise<boolean> {
+    if (Updates.checkAutomatically !== UpdatesCheckAutomaticallyValue.ON_ERROR_RECOVERY) return false;
+    return this.fetchUpdate();
   },
 
   /**

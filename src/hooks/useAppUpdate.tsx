@@ -101,8 +101,9 @@ export const UpdateProvider = ({ children }: { children: React.ReactNode }) => {
     });
   }, []);
 
-  // OTA updates. expo-updates already checks on every cold start; this also
-  // checks when the app comes back to the foreground (at most hourly), and
+  // OTA updates. Checks on every cold start (OtaUpdateService.checkOnLaunch:
+  // started from JS so its download progress shows on Profile), and also
+  // when the app comes back to the foreground (at most hourly), and
   // applies a downloaded update on return only if the user has been away a
   // while, so a reload never interrupts something they're in the middle of.
   // Otherwise the update simply applies on the next cold start.
@@ -111,6 +112,7 @@ export const UpdateProvider = ({ children }: { children: React.ReactNode }) => {
   isUpdatePendingRef.current = isUpdatePending;
   useEffect(() => {
     if (!OtaUpdateService.isEnabled()) return;
+    OtaUpdateService.checkOnLaunch();
     let lastCheck = Date.now();
     let backgroundedAt: number | null = null;
     const sub = AppState.addEventListener('change', (state) => {
