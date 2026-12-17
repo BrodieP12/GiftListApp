@@ -27,6 +27,8 @@ import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { CrashLogger } from "../services/LoggingService";
 import { SUPPORTED_RETAILERS, DEFAULT_PREFERRED_RETAILERS } from '../constants/retailers';
 import { posthog } from '../config/posthog';
+import { FeatureFlags, useFlag } from '../hooks/useFlag';
+import { OccasionSection, OccasionValue } from '../components/lists/OccasionSection';
 import { ShareService, sharerNameFor } from '../services/ShareService';
 import { ImageUploadError, ImageUploadService, isStoredItemImage } from '../services/ImageUploadService';
 import { usePhotoUploads } from '../hooks/usePhotoUploads';
@@ -93,6 +95,9 @@ export const ListEditScreen = () => {
   const [participants, setParticipants] = useState<UserProfile[]>([]);
   // The cover photo: stored (a URL), newly picked (a local file) or none.
   const [coverPhoto, setCoverPhoto] = useState<string | null>(null);
+  // The day the list is for (the occasions flag).
+  const occasionsOn = useFlag(FeatureFlags.occasions);
+  const [occasion, setOccasion] = useState<OccasionValue>({ kind: null, date: null, repeats: false, reminders: true });
   // Under-13 accounts may add a cover only while a PostHog flag allows it;
   // without it they can still remove one the list has.
   const canAddCover = usePhotoUploads().listCovers;
@@ -122,6 +127,12 @@ export const ListEditScreen = () => {
       setList(listData);
       setTitle(listData.title);
       setCoverPhoto(listData.coverPhotoUrl ?? null);
+      setOccasion({
+        kind: listData.occasionKind ?? null,
+        date: listData.occasionDate ?? null,
+        repeats: !!listData.occasionRepeats,
+        reminders: listData.occasionReminders !== false,
+      });
       setIsPrivate(listData.isPrivate);
       setInheritStores(listData.inheritStorePreferences ?? true);
       setSelectedRetailers(
@@ -233,6 +244,10 @@ export const ListEditScreen = () => {
       Alert.alert('Error', 'List title cannot be empty');
       return;
     }
+    if (occasionsOn && occasion.kind && !occasion.date) {
+      Alert.alert('Pick a date', 'Choose the day for this occasion, or pick “No date”.');
+      return;
+    }
 
     try {
       setSaving(true);
@@ -248,7 +263,16 @@ export const ListEditScreen = () => {
         inheritStorePreferences: inheritStores,
         preferredRetailers: inheritStores ? null : selectedRetailers,
         autoRefineDetails: inheritRefine ? null : refineOn,
+        ...(occasionsOn ? {
+          occasionKind: occasion.kind,
+          occasionDate: occasion.date,
+          occasionRepeats: occasion.repeats,
+          occasionReminders: occasion.reminders,
+        } : {}),
       });
+      if (occasionsOn && (occasion.kind ?? null) !== (list?.occasionKind ?? null)) {
+        posthog?.capture('occasion_set', { kind: occasion.kind ?? 'none', repeats: occasion.repeats });
+      }
       posthog?.capture('list_updated', { is_private: isPrivate, has_cover_photo: Boolean(coverPhotoUrl) });
       Alert.alert('Success', 'List updated successfully');
       navigation.goBack();
@@ -380,6 +404,18 @@ export const ListEditScreen = () => {
           />
         </View>
       </View>
+
+      {occasionsOn && (
+        <View style={styles.section}>
+          <OccasionSection
+            value={occasion}
+            onChange={setOccasion}
+            listTitle={title}
+            ownerName={user?.givenName || user?.displayName}
+            isPrivate={isPrivate}
+          />
+        </View>
+      )}
 
       <View style={styles.section}>
         <View style={styles.row}>

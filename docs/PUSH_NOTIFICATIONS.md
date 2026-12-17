@@ -140,6 +140,9 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
   `supabase/tests/claim_stages/run.sh` covers claim stages (024): the
   owner's "A gift for you has arrived" push (once, and never what or from
   whom), the 10-day reservation reminder and the release 4 days after it.
+  `supabase/tests/occasions/run.sh` covers occasion reminders (026): two
+  weeks and three days before, only to people who haven't claimed anything,
+  never the owner, once each, and again next year for yearly occasions.
 
 ## Undo
 

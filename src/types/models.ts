@@ -77,6 +77,9 @@ export interface User {
  * - `shareCode` is a short, human-shareable code (see ListService) used to
  *   let friends find and view a list without needing a direct invite link.
  */
+/** What a list's occasion is; see `GiftList.occasionKind`. */
+export type OccasionKind = 'birthday' | 'christmas' | 'wedding' | 'baby' | 'anniversary' | 'other';
+
 export interface GiftList {
   id: string;
   ownerId: string;
@@ -91,6 +94,14 @@ export interface GiftList {
   autoRefineDetails?: boolean | null;
   /** The list's cover photo (stored in item-images after moderation), or null. */
   coverPhotoUrl?: string | null;
+  /** What the list is for (#19, migration 026); null when it has no date. */
+  occasionKind?: OccasionKind | null;
+  /** The occasion's day as "YYYY-MM-DD"; for a yearly one, any year's (e.g. a birth date). */
+  occasionDate?: string | null;
+  /** It comes round every year, so countdowns and reminders aim at the next one. */
+  occasionRepeats?: boolean;
+  /** Remind people on the list 2 weeks and 3 days before, if they haven't claimed anything. */
+  occasionReminders?: boolean;
   createdAt: string | null;
   updatedAt?: string | null;
 }

@@ -130,6 +130,7 @@ export function resolveNavigationTarget(
     case 'price_drop':
     case 'gift_delivered':
     case 'claim_reminder':
+    case 'occasion_reminder':
       if (data.listId && data.ownerId) {
         return {
           tab: 'ListsTab',

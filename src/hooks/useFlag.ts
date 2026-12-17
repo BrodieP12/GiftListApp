@@ -39,6 +39,8 @@ export const FeatureFlags = {
   groupChats: 'group-chats',
   /** Sharing items and lists into chats as cards ("Send in a chat", the + in a chat). */
   chatCards: 'chat-cards',
+  /** Occasion dates on lists, countdowns, reminders to givers and "Add to calendar" (#19/#20/#34). */
+  occasions: 'occasions',
 } as const;
 
 /** The name of one feature flag. */

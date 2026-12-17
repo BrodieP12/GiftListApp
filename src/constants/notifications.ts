@@ -109,6 +109,13 @@ export const DEFAULT_EVENT_CONFIGS: Record<NotificationEventType, NotificationEv
     bodyTemplate: 'You reserved "{{itemName}}" on {{listTitle}}. Mark it bought, or it will be released in 4 days.',
     includeActions: false,
   },
+  occasion_reminder: {
+    enabled: true,
+    kind: 'standard',
+    titleTemplate: '{{occasion}} is in 2 weeks',
+    bodyTemplate: '{{count}} gifts on the list are still unclaimed. Take a look?',
+    includeActions: false,
+  },
 };
 
 /** A fresh copy of the default notification preferences. */
@@ -295,6 +302,19 @@ export const NOTIFICATION_EVENT_META: NotificationEventMeta[] = [
     variables: [
       { key: 'itemName', label: 'Item Name', sample: 'Red Bike' },
       { key: 'listTitle', label: 'List Title', sample: 'Holiday List' },
+    ],
+  },
+  {
+    type: 'occasion_reminder',
+    label: 'Occasion Reminders',
+    description: 'Two weeks and three days before a birthday or other day on a list shared with you, if you haven’t claimed anything yet.',
+    icon: 'calendar-day',
+    categoryId: 'list_activity',
+    supportsActions: false,
+    actionSummary: 'Tap to view the list',
+    variables: [
+      { key: 'occasion', label: 'Occasion', sample: 'Sam’s birthday' },
+      { key: 'count', label: 'Unclaimed Gifts', sample: '5' },
     ],
   },
 ];

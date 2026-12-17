@@ -59,7 +59,7 @@ export type ListUpdates = Partial<
   Pick<
     GiftList,
     'title' | 'isPrivate' | 'shareCode' | 'inheritStorePreferences' | 'preferredRetailers' | 'autoRefineDetails'
-    | 'coverPhotoUrl'
+    | 'coverPhotoUrl' | 'occasionKind' | 'occasionDate' | 'occasionRepeats' | 'occasionReminders'
   >
 >;
 
@@ -137,6 +137,14 @@ export const ListService = {
     if (updates.autoRefineDetails !== undefined) {
       payload.auto_refine_details = updates.autoRefineDetails;
     }
+    // An occasion is a kind and a date together (lists_occasion_check, migration 026).
+    if (updates.occasionKind !== undefined || updates.occasionDate !== undefined) {
+      const hasDate = !!updates.occasionKind && !!updates.occasionDate;
+      payload.occasion_kind = hasDate ? updates.occasionKind : null;
+      payload.occasion_date = hasDate ? updates.occasionDate : null;
+    }
+    if (updates.occasionRepeats !== undefined) payload.occasion_repeats = updates.occasionRepeats;
+    if (updates.occasionReminders !== undefined) payload.occasion_reminders = updates.occasionReminders;
     // Must already be in item-images (migration 018); null removes it.
     if (updates.coverPhotoUrl !== undefined) {
       payload.cover_photo_url = updates.coverPhotoUrl;

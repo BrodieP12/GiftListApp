@@ -14,13 +14,14 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import { GiftItemRow } from '../components/lists/GiftItemRow';
 import { ItemDetailModal } from '../components/lists/ItemDetailModal';
 import { CrashLogger } from '../services/LoggingService';
-import { ClaimStage, GiftItemUI, ItemClaim } from '../types/models';
+import { ClaimStage, GiftItemUI, GiftList, ItemClaim } from '../types/models';
 import { FeatureFlags, useFlag } from '../hooks/useFlag';
 import { ConfirmationModal } from '../components/modals/Confirmation';
 import { ListService } from '../services/ListService';
 import { posthog } from '../config/posthog';
 import { HapticsService } from '../services/HapticsService';
 import { MuteButton } from '../components/common/MuteButton';
+import { OccasionHeader } from '../components/lists/OccasionHeader';
 import { SendToChatSheet } from '../components/messages/SendToChatSheet';
 import { CardToSend, MessageService, cardFallbackText } from '../services/MessageService';
 import { UserService } from '../services/UserService';
@@ -31,6 +32,9 @@ import { FadeIn, Reveal, RotatingChevron } from '../components/common/Motion';
 
 /** What the "Show" chips limit the list to: everything, a tag, unclaimed items, or broken links. */
 type ItemFilter = { kind: 'all' } | { kind: 'tag'; tag: string } | { kind: 'unclaimed' } | { kind: 'broken' };
+
+/** Where the owner's "When's the day?" card remembers being closed, per list. */
+export const occasionPromptKey = (listId: string) => `occasionPrompt:${listId}`;
 
 /** Where the owner's "links may not work" banner remembers being closed, per list. */
 export const brokenBannerKey = (listId: string) => `brokenLinksBanner:${listId}`;
@@ -123,15 +127,46 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   const [chatCard, setChatCard] = useState<CardToSend | null>(null);
   const [ownerFirstName, setOwnerFirstName] = useState<string | null>(null);
 
-  // The owner's first name, for "Sam will see this item…" when sending to them.
+  // The list itself, for its occasion (the occasions flag); reloaded when the
+  // screen comes back from list settings.
+  const occasionsOn = useFlag(FeatureFlags.occasions);
+  const [listInfo, setListInfo] = useState<GiftList | null>(null);
+  const [occasionPromptClosed, setOccasionPromptClosed] = useState(true);
   useEffect(() => {
-    if (!chatCards || isOwner) return;
+    if (!occasionsOn) return;
+    let live = true;
+    const load = () => {
+      ListService.getList?.(listId)
+        .then((l) => { if (live) setListInfo(l); })
+        .catch(() => { /* no countdown, nothing else lost */ });
+    };
+    load();
+    if (isOwner) {
+      AsyncStorage.getItem(occasionPromptKey(listId))
+        .then((v) => { if (live) setOccasionPromptClosed(v === 'closed'); })
+        .catch(() => {});
+    }
+    const unsubscribe = navigation.addListener?.('focus', load);
+    return () => { live = false; unsubscribe?.(); };
+  }, [occasionsOn, listId, isOwner, navigation]);
+
+  /** Closes the "When's the day?" card on this list for good. */
+  const closeOccasionPrompt = () => {
+    setOccasionPromptClosed(true);
+    AsyncStorage.setItem(occasionPromptKey(listId), 'closed').catch(() => {});
+    posthog?.capture('occasion_prompt_closed');
+  };
+
+  // The owner's first name, for "Sam will see this item…" when sending to
+  // them, and "Sam's birthday" in calendars.
+  useEffect(() => {
+    if ((!chatCards && !occasionsOn) || isOwner) return;
     let live = true;
     UserService.getUserProfiles([ownerId])
       .then(([owner]) => { if (live) setOwnerFirstName(owner?.givenName || owner?.displayName || null); })
       .catch(() => { /* the sheet falls back to "The list's owner" */ });
     return () => { live = false; };
-  }, [chatCards, isOwner, ownerId]);
+  }, [chatCards, occasionsOn, isOwner, ownerId]);
 
   /** Opens this list's givers' chat, making it the first time anyone does. */
   const openGiversChat = async () => {
@@ -393,7 +428,18 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
           data={visibleItems}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={
-            items.length > 0 ? (
+            <>
+            {occasionsOn && listInfo && (
+              <OccasionHeader
+                list={listInfo}
+                isOwner={isOwner}
+                ownerName={isOwner ? null : ownerFirstName}
+                onAddDate={isOwner ? () => navigation.navigate('ListEdit', { listId }) : undefined}
+                promptClosed={occasionPromptClosed}
+                onClosePrompt={closeOccasionPrompt}
+              />
+            )}
+            {items.length > 0 ? (
               <View style={styles.controls}>
                 <Reveal visible={showBrokenBanner}>
                   <View
@@ -577,7 +623,8 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                   )}
                 </View>
               </View>
-            ) : null
+            ) : null}
+            </>
           }
           contentContainerStyle={[styles.listContent, { paddingBottom: 100 }]}
           renderItem={({ item }) => (

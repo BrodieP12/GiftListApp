@@ -139,6 +139,7 @@ Reducing the effort of adding items and getting people onto a list.
 - #4 Surprise Mode toggle, #7 List Visibility Windows, #97 "Surprise Me" random pick
 
 ### Sprint 5: Occasions and reminders (builds on F1)
+> **Status (2026-12-17):** the core is built, behind `occasions`: #19 (an occasion on a list: Birthday, Christmas, Wedding, Baby, Anniversary or Other date, optionally every year), #20 (people a list is shared with who haven't claimed anything get "Sam's birthday is in 2 weeks" and a 3-day reminder, every year for yearly ones; the owner never learns who) and #34 ("Add to calendar" on the list and in list settings). Countdowns show on My Lists and at the top of a list; owners of a list with no date see a closable "When's the day?" card. Migration 026: `lists.occasion_*`, `next_occasion_date()`, `process_occasion_reminders()` run daily by pg_cron. Tests: `supabase/tests/occasions/run.sh`, `occasions.test.ts`, `OccasionHeader.test.tsx`. Not started: #160, #21, #16, #172, and a date when creating a list.
 - #20 Birthday and Occasion Reminders, #160 Monthly Occasion Calendar View, #34 Calendar integration, #21 Occasion Templates
 - #37 Read Receipts (needed by reminders and by #38), #32 New Item Alert, #31 Announcement Posts
 - #16 Annual List Cloning, #172 Occasion-specific onboarding prompts

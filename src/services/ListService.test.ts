@@ -89,6 +89,24 @@ describe('ListService.updateList', () => {
     expect(builder.update.mock.calls[0][0]).toMatchObject({ is_private: true, share_code: null });
   });
 
+  it('saves an occasion as a kind and a date together', async () => {
+    const builder = awaitableBuilder({ error: null });
+    mockFrom.mockReturnValue(builder);
+    await ListService.updateList('list1', {
+      occasionKind: 'birthday', occasionDate: '1996-03-02', occasionRepeats: true, occasionReminders: false,
+    });
+    expect(builder.update.mock.calls[0][0]).toMatchObject({
+      occasion_kind: 'birthday', occasion_date: '1996-03-02', occasion_repeats: true, occasion_reminders: false,
+    });
+
+    // A kind without a date (or "No date") clears both.
+    await ListService.updateList('list1', { occasionKind: 'wedding', occasionDate: null });
+    expect(builder.update.mock.calls[1][0]).toMatchObject({ occasion_kind: null, occasion_date: null });
+
+    await ListService.updateList('list1', { title: 'Only the title' });
+    expect(builder.update.mock.calls[2][0]).not.toHaveProperty('occasion_date');
+  });
+
   it('leaves sharing alone when privacy is not being changed', async () => {
     const builder = awaitableBuilder({ error: null });
     mockFrom.mockReturnValue(builder);

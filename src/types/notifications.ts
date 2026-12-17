@@ -13,7 +13,8 @@ export type NotificationEventType =
   | 'app_update'
   | 'price_drop'
   | 'gift_delivered'
-  | 'claim_reminder';
+  | 'claim_reminder'
+  | 'occasion_reminder';
 
 /** How loudly a notification is shown. */
 export type NotificationKind = 'urgent' | 'standard' | 'silent' | 'in_app';

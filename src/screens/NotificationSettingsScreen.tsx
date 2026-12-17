@@ -42,13 +42,16 @@ export const NotificationSettingsScreen = () => {
   const priceTrackingOn = useFlag(FeatureFlags.priceTracking);
   // Likewise gift arrivals and reservation reminders, with claim stages.
   const claimStagesOn = useFlag(FeatureFlags.claimStages);
+  // And occasion reminders, with occasions.
+  const occasionsOn = useFlag(FeatureFlags.occasions);
   const visibleEventMeta = useMemo(
     () => NOTIFICATION_EVENT_META.filter((meta) => {
       if (meta.type === 'price_drop') return priceTrackingOn;
       if (meta.type === 'gift_delivered' || meta.type === 'claim_reminder') return claimStagesOn;
+      if (meta.type === 'occasion_reminder') return occasionsOn;
       return true;
     }),
-    [priceTrackingOn, claimStagesOn]
+    [priceTrackingOn, claimStagesOn, occasionsOn]
   );
 
   // One row per chat (a person, a group or a list's givers) and per active list.

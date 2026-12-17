@@ -58,6 +58,7 @@ type DashboardRouteProp = RouteProp<AppStackParamList, 'Dashboard'>;
  */
 export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNavProp; route?: DashboardRouteProp }) => {
   const groupChats = useFlag(FeatureFlags.groupChats);
+  const occasionsOn = useFlag(FeatureFlags.occasions);
   const { user } = useAuth();
   const { ownedLists, sharedLists, loading, createList, archiveList, deleteList, joinList } = useLists(user?.uid);
   const { colors } = useAppTheme();
@@ -205,6 +206,7 @@ export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNa
       list={item}
       onPress={() => navigation.navigate('ListDetail', { listId: item.id, ownerId: item.ownerId })}
       onDelete={item.ownerId === user?.uid ? handleDeletePress : undefined}
+      showOccasion={occasionsOn}
     />
   );
 
