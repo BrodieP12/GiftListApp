@@ -2,7 +2,7 @@
  * GoogleSignInService.ts
  *
  * Groundwork for "Continue with Google" (#178). The native Google Sign-In
- * module is in the app from 1.0.21, so the button can ship later as an
+ * module is in the app from 1.1.0, so the button can ship later as an
  * over-the-air update. Nothing calls this yet, and it stays unavailable
  * until all of these are done:
  *

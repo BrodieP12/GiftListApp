@@ -10,7 +10,7 @@
  *   codes rather than messages.
  * - `https://gifttrack.app/list/ABC1234`: an Android App Link, tappable
  *   everywhere. The host is baked into the build (app.config.js, from
- *   1.0.21) and serves `/.well-known/assetlinks.json` for this app (web/).
+ *   1.1.0) and serves `/.well-known/assetlinks.json` for this app (web/).
  *   Without the app, the link opens a page there with the code and a link
  *   to install.
  *

@@ -1,4 +1,4 @@
-/** Tests for the 1.0.21 native groundwork services (calendar, share card, Google sign-in). */
+/** Tests for the 1.1.0 native groundwork services (calendar, share card, Google sign-in). */
 import { Platform } from 'react-native';
 import * as Calendar from 'expo-calendar';
 import * as Sharing from 'expo-sharing';

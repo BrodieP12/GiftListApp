@@ -74,7 +74,7 @@ Checking the code showed two gaps that many of the 300 features silently depend 
 
 Rules used to group features: (1) put dependencies before dependents, (2) group features that touch the same files or tables so migrations and QA happen once, (3) keep each sprint's theme easy to explain, (4) defer the XL and Business tiers.
 
-### Store build 1.0.21: native features and groundwork
+### Store build 1.1.0: native features and groundwork
 Native modules can only reach users through a store build, so this release bundles the planned features that need one, plus the native pieces for features that can then ship over the air. Status as of 2026-12-17:
 
 | Feature | Status | What's left |

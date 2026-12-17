@@ -2,7 +2,7 @@
  * CalendarService.ts
  *
  * Groundwork for "Add to Calendar" (#34). The native calendar module is in
- * the app from 1.0.21, so the button can ship later as an over-the-air
+ * the app from 1.1.0, so the button can ship later as an over-the-air
  * update, once lists have an occasion date (`event_date`, #19). Nothing
  * calls this yet.
  *

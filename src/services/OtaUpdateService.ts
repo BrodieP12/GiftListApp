@@ -10,14 +10,14 @@
  *
  * Lifecycle:
  * 1. Every cold start, `UpdateProvider` calls `checkOnLaunch`, which checks
- *    for a newer update and downloads it in the background. From 1.0.21 the
+ *    for a newer update and downloads it in the background. From 1.1.0 the
  *    app does this itself (`checkAutomatically: ON_ERROR_RECOVERY`) instead
  *    of expo-updates doing it natively, because expo-updates only reports
  *    download progress (`useUpdates().downloadProgress`, shown on Profile)
  *    for downloads started from JS. Startup never waits on the network
  *    (`fallbackToCacheTimeout: 0`). If an update crashes on launch,
  *    expo-updates still downloads a newer one natively (error recovery), so
- *    a bad update can be fixed by the next. Builds before 1.0.21 check
+ *    a bad update can be fixed by the next. Builds before 1.1.0 check
  *    natively (`ON_LOAD`), so `checkOnLaunch` does nothing there.
  * 2. `UpdateProvider` also calls `fetchUpdate()` when the app returns to the
  *    foreground, since Android can keep an app alive for days.
@@ -93,7 +93,7 @@ export const OtaUpdateService = {
 
   /**
    * The launch check: downloads a newer update in the background, as
-   * expo-updates did natively before 1.0.21 (see the file comment). Only
+   * expo-updates did natively before 1.1.0 (see the file comment). Only
    * when this build leaves the launch check to JS, so builds that still
    * check natively don't check twice. Never throws.
    */

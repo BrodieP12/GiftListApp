@@ -3,7 +3,7 @@
  *
  * Groundwork for the list Share Card (#92): a picture of a list to post to
  * social media or send in a chat. The native pieces (capturing a view as an
- * image, and the system share sheet for files) are in the app from 1.0.21,
+ * image, and the system share sheet for files) are in the app from 1.1.0,
  * so the card itself can ship later as an over-the-air update. Nothing
  * calls this yet.
  *

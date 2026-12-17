@@ -157,7 +157,7 @@ describe('OtaUpdateService.checkOnLaunch', () => {
     expect(mocked.fetchUpdateAsync).toHaveBeenCalled();
   });
 
-  it('leaves it to expo-updates on builds that still check natively (before 1.0.21)', async () => {
+  it('leaves it to expo-updates on builds that still check natively (before 1.1.0)', async () => {
     updates.checkAutomatically = 'ON_LOAD';
     await expect(OtaUpdateService.checkOnLaunch()).resolves.toBe(false);
     expect(mocked.checkForUpdateAsync).not.toHaveBeenCalled();

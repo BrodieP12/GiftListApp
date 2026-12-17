@@ -7,7 +7,7 @@
  * apply next time the app opens. Renders nothing otherwise.
  *
  * expo-updates only reports download progress for downloads the app starts
- * itself (`OtaUpdateService`), which from 1.0.21 includes the one at launch.
+ * itself (`OtaUpdateService`), which from 1.1.0 includes the one at launch.
  * Until the first progress arrives (and for the whole download on builds
  * that still check natively at launch), the ring spins instead.
  */

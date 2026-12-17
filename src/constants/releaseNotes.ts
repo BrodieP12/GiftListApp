@@ -28,9 +28,9 @@ export function noteKey(note: ReleaseNote): string {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    version: '1.0.21',
+    version: '1.1.0',
     date: '2026-12-17',
-    title: 'Share straight to GiftList',
+    title: 'GiftList 1.1: share, search and filter',
     highlights: [
       'Found something you want? In Chrome, Amazon or almost any app, tap Share, then GiftList. Pick a list and the name, price and photos fill in for you.',
       'Share photos from your gallery or a screenshot too. They go on the new item, ahead of any photos from its link.',
