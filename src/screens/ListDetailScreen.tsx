@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert, ScrollView, TextInput
+  View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert, TextInput
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FlatList } from 'react-native-gesture-handler';
@@ -62,14 +62,17 @@ export const brokenBannerKey = (listId: string) => `brokenLinksBanner:${listId}`
  *   from unclaiming someone else's claim.
  *
  * Finding things (#1, #8), for everyone looking at the list:
- * - The item count ("4 items", or "2 of 4 items" while filtered) and a
- *   search box over names, descriptions, tags and shops.
- * - Sort chips once there's something to sort by: "Date Added", "Priority"
- *   (Must Have first) and "Price" (tap again to flip cheapest/dearest
- *   first; items with no price always last).
- * - "Show" chips: All, Unclaimed (people buying only, since the owner never
- *   sees claims), Broken links (owner, see below) and each tag in use. A
- *   choice that stops applying (its tag removed, say) stops filtering.
+ * - A search box over names, descriptions, tags and shops, and beside it a
+ *   "Filter" button that opens a panel, so the choices take no room
+ *   until wanted. The button shows how many choices are active.
+ * - In the panel, sort chips once there's something to sort by: "Date
+ *   Added", "Priority" (Must Have first) and "Price" (tap again to flip
+ *   cheapest/dearest first; items with no price always last); and "Show"
+ *   chips: All, Unclaimed (people buying only, since the owner never sees
+ *   claims), Broken links (owner, see below) and each tag in use. A choice
+ *   that stops applying (its tag removed, say) stops filtering.
+ * - The item count ("4 items", or "2 of 4 items" with "Clear" while
+ *   something is hidden).
  * None of this is saved.
  *
  * With `dead-link-detection` on, the owner gets one banner when links look
@@ -93,6 +96,8 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   const [priceDirection, setPriceDirection] = useState<PriceDirection>('low');
   const [filter, setFilter] = useState<ItemFilter>({ kind: 'all' });
   const [search, setSearch] = useState('');
+  // Whether the sort and filter panel is open.
+  const [toolsOpen, setToolsOpen] = useState(false);
   // The broken links the owner closed the banner for (sorted ids), once read.
   const [bannerClosedFor, setBannerClosedFor] = useState<string | null | undefined>(undefined);
 
@@ -202,6 +207,9 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   ];
   const showSort = items.length > 1 && sortChoices.length > 1;
   const showFilters = availableTags.length > 0 || anyClaimed || brokenCount > 0;
+  const showTools = showSort || showFilters;
+  // Choices in effect besides the defaults, for the button's badge.
+  const activeChoices = (activeSort !== 'added' ? 1 : 0) + (activeFilter.kind !== 'all' ? 1 : 0);
 
   /**
    * Removes the current (non-owner) user from the list after they confirm.
@@ -340,107 +348,144 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                   </View>
                 )}
 
-                {items.length > 1 && (
-                  <View style={[styles.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                    <FontAwesome5 name="search" size={13} color={colors.textDim} style={{ marginRight: 8 }} />
-                    <TextInput
-                      value={search}
-                      onChangeText={setSearch}
-                      placeholder="Search items"
-                      placeholderTextColor={colors.placeholder}
-                      style={[styles.searchInput, { color: colors.text }]}
-                      returnKeyType="search"
-                      autoCorrect={false}
-                      accessibilityLabel="Search items"
-                      testID="item-search"
-                    />
-                    {search !== '' && (
-                      <TouchableOpacity onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} testID="item-search-clear">
-                        <FontAwesome5 name="times-circle" solid size={14} color={colors.textDim} />
+                {(items.length > 1 || showTools) && (
+                  <View style={styles.toolsRow}>
+                    {items.length > 1 && (
+                      <View style={[styles.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                        <FontAwesome5 name="search" size={13} color={colors.textDim} style={{ marginRight: 8 }} />
+                        <TextInput
+                          value={search}
+                          onChangeText={setSearch}
+                          placeholder="Search items"
+                          placeholderTextColor={colors.placeholder}
+                          style={[styles.searchInput, { color: colors.text }]}
+                          returnKeyType="search"
+                          autoCorrect={false}
+                          accessibilityLabel="Search items"
+                          testID="item-search"
+                        />
+                        {search !== '' && (
+                          <TouchableOpacity onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} testID="item-search-clear">
+                            <FontAwesome5 name="times-circle" solid size={14} color={colors.textDim} />
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    )}
+                    {showTools && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          if (!toolsOpen) posthog?.capture('list_tools_opened', { is_owner: isOwner });
+                          setToolsOpen(!toolsOpen);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Sort and filter${activeChoices ? `, ${activeChoices} on` : ''}`}
+                        accessibilityState={{ expanded: toolsOpen }}
+                        style={[
+                          styles.toolsBtn,
+                          {
+                            borderColor: activeChoices || toolsOpen ? colors.primary : colors.border,
+                            backgroundColor: toolsOpen ? colors.primary : colors.card,
+                          },
+                        ]}
+                        testID="list-tools-toggle"
+                      >
+                        <FontAwesome5 name="sliders-h" size={13} color={toolsOpen ? colors.onPrimary : colors.primary} />
+                        <Text style={[styles.toolsText, { color: toolsOpen ? colors.onPrimary : colors.primary }]}>
+                          Filter
+                        </Text>
+                        {activeChoices > 0 && (
+                          <View style={[styles.badge, { backgroundColor: toolsOpen ? colors.onPrimary : colors.primary }]}>
+                            <Text style={[styles.badgeText, { color: toolsOpen ? colors.primary : colors.onPrimary }]}>{activeChoices}</Text>
+                          </View>
+                        )}
+                        <FontAwesome5 name={toolsOpen ? 'chevron-up' : 'chevron-down'} size={10} color={toolsOpen ? colors.onPrimary : colors.primary} />
                       </TouchableOpacity>
                     )}
                   </View>
                 )}
 
-                {showSort && (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.controlRow}
-                    accessibilityRole="radiogroup"
-                    accessibilityLabel="Sort items"
-                  >
-                    <Text style={[styles.controlLabel, { color: colors.textDim }]}>Sort</Text>
-                    {sortChoices.map(([value, label]) => (
-                      <FilterChip
-                        key={value}
-                        label={label}
-                        selected={activeSort === value}
-                        onPress={() => chooseSort(value)}
-                        testID={`sort-${value}`}
-                        colors={colors}
-                        icon={value === 'price' && activeSort === 'price' ? (priceDirection === 'low' ? 'arrow-up' : 'arrow-down') : undefined}
-                        accessibilityLabel={
-                          value === 'price'
-                            ? activeSort === 'price'
-                              ? `Price, ${priceDirection === 'low' ? 'lowest' : 'highest'} first. Tap to flip.`
-                              : 'Price, lowest first'
-                            : undefined
-                        }
-                      />
-                    ))}
-                  </ScrollView>
+                {toolsOpen && showTools && (
+                  <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]} testID="list-tools-panel">
+                    {showSort && (
+                      <>
+                        <Text style={[styles.panelLabel, { color: colors.textDim }]}>Sort by</Text>
+                        <View style={styles.chipWrap} accessibilityRole="radiogroup" accessibilityLabel="Sort items">
+                          {sortChoices.map(([value, label]) => (
+                            <FilterChip
+                              key={value}
+                              label={label}
+                              selected={activeSort === value}
+                              onPress={() => chooseSort(value)}
+                              testID={`sort-${value}`}
+                              colors={colors}
+                              icon={value === 'price' && activeSort === 'price' ? (priceDirection === 'low' ? 'arrow-up' : 'arrow-down') : undefined}
+                              accessibilityLabel={
+                                value === 'price'
+                                  ? activeSort === 'price'
+                                    ? `Price, ${priceDirection === 'low' ? 'lowest' : 'highest'} first. Tap to flip.`
+                                    : 'Price, lowest first'
+                                  : undefined
+                              }
+                            />
+                          ))}
+                        </View>
+                      </>
+                    )}
+                    {showFilters && (
+                      <>
+                        <Text style={[styles.panelLabel, { color: colors.textDim }]}>Show</Text>
+                        <View style={styles.chipWrap} accessibilityRole="radiogroup" accessibilityLabel="Show">
+                          <FilterChip
+                            label="All"
+                            selected={activeFilter.kind === 'all'}
+                            onPress={() => chooseFilter({ kind: 'all' })}
+                            testID="tag-filter-all"
+                            colors={colors}
+                          />
+                          {anyClaimed && (
+                            <FilterChip
+                              label="Unclaimed"
+                              selected={activeFilter.kind === 'unclaimed'}
+                              onPress={() => chooseFilter({ kind: 'unclaimed' })}
+                              testID="filter-unclaimed"
+                              colors={colors}
+                            />
+                          )}
+                          {brokenCount > 0 && (
+                            <FilterChip
+                              label="Broken links"
+                              selected={activeFilter.kind === 'broken'}
+                              onPress={() => chooseFilter({ kind: 'broken' })}
+                              testID="filter-broken"
+                              colors={colors}
+                            />
+                          )}
+                          {availableTags.map((tag) => (
+                            <FilterChip
+                              key={tag}
+                              label={tag}
+                              selected={activeTag === tag}
+                              onPress={() => chooseFilter({ kind: 'tag', tag })}
+                              testID={`tag-filter-${tag}`}
+                              colors={colors}
+                            />
+                          ))}
+                        </View>
+                      </>
+                    )}
+                  </View>
                 )}
 
-                {showFilters && (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.controlRow}
-                    accessibilityRole="radiogroup"
-                    accessibilityLabel="Show"
-                  >
-                    <FilterChip
-                      label="All"
-                      selected={activeFilter.kind === 'all'}
-                      onPress={() => chooseFilter({ kind: 'all' })}
-                      testID="tag-filter-all"
-                      colors={colors}
-                    />
-                    {anyClaimed && (
-                      <FilterChip
-                        label="Unclaimed"
-                        selected={activeFilter.kind === 'unclaimed'}
-                        onPress={() => chooseFilter({ kind: 'unclaimed' })}
-                        testID="filter-unclaimed"
-                        colors={colors}
-                      />
-                    )}
-                    {brokenCount > 0 && (
-                      <FilterChip
-                        label="Broken links"
-                        selected={activeFilter.kind === 'broken'}
-                        onPress={() => chooseFilter({ kind: 'broken' })}
-                        testID="filter-broken"
-                        colors={colors}
-                      />
-                    )}
-                    {availableTags.map((tag) => (
-                      <FilterChip
-                        key={tag}
-                        label={tag}
-                        selected={activeTag === tag}
-                        onPress={() => chooseFilter({ kind: 'tag', tag })}
-                        testID={`tag-filter-${tag}`}
-                        colors={colors}
-                      />
-                    ))}
-                  </ScrollView>
-                )}
-
-                <Text style={[styles.count, { color: colors.textDim }]} testID="item-count">
-                  {isOwner ? 'Your list · ' : ''}{itemCountLabel(visibleItems.length, items.length)}
-                </Text>
+                <View style={styles.countRow}>
+                  <Text style={[styles.count, { color: colors.textDim }]} testID="item-count">
+                    {isOwner ? 'Your list · ' : ''}{itemCountLabel(visibleItems.length, items.length)}
+                  </Text>
+                  {isFiltered && (
+                    <TouchableOpacity onPress={clearFilters} accessibilityRole="button" accessibilityLabel="Clear search and filters" hitSlop={8} testID="clear-filters">
+                      <Text style={[styles.count, { color: colors.primary }]}>Clear</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
             ) : null
           }
@@ -579,7 +624,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   controlRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   controlLabel: { fontSize: 13, fontWeight: '600', marginRight: 2 },
   count: { fontSize: 13, fontWeight: '600' },
-  search: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, height: 40 },
+  countRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  toolsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  search: { flex: 1, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, height: 40 },
+  toolsBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, height: 40 },
+  toolsText: { fontSize: 14, fontWeight: '600' },
+  badge: { minWidth: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  badgeText: { fontSize: 11, fontWeight: '700' },
+  panel: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
+  panelLabel: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   searchInput: { flex: 1, fontSize: 15, paddingVertical: 0 },
   banner: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, padding: 12 },
   bannerTitle: { fontSize: 14, fontWeight: '700' },

@@ -12,7 +12,7 @@ jest.mock('../common/PhotoCarousel', () => ({ PhotoCarousel: () => null }));
 jest.mock('../common/RetailerIcon', () => ({ RetailerIcon: () => null }));
 jest.mock('./PriceHistoryCard', () => ({ PriceHistoryCard: () => null }));
 jest.mock('./WatchPrice', () => ({ WatchPriceRow: () => null }));
-jest.mock('./OtherShops', () => ({ OtherShops: () => null }));
+jest.mock('./WhereToBuy', () => ({ WhereToBuyRow: () => null }));
 const { posthog } = jest.requireMock('../../config/posthog');
 
 const item = {
@@ -124,7 +124,7 @@ describe('ItemDetailModal insights', () => {
     expect(allText(tree)).toContain('Open Link');
     expect(has(tree, 'item-link-broken')).toBe(false);
     expect(hasType(tree, 'WatchPriceRow')).toBe(false);
-    expect(hasType(tree, 'OtherShops')).toBe(false);
+    expect(hasType(tree, 'WhereToBuyRow')).toBe(false);
   });
 
   it('offers the owner "Update link" for a broken link', () => {
@@ -161,9 +161,9 @@ describe('ItemDetailModal insights', () => {
     expect(has(render(<ItemDetailModal item={taken} {...props} insights={on} />), 'item-cheaper')).toBe(false);
   });
 
-  it('names the shop and lists other shops when those flags are on', () => {
+  it('names the shop and offers "See where it\'s sold" when those flags are on', () => {
     const tree = render(<ItemDetailModal item={item} {...props} insights={insights({ shopIcons: true, comparePrices: true })} />);
     expect(allText(tree)).toContain('Open on Example');
-    expect(hasType(tree, 'OtherShops')).toBe(true);
+    expect(hasType(tree, 'WhereToBuyRow')).toBe(true);
   });
 });

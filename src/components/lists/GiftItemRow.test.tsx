@@ -145,18 +145,17 @@ describe('GiftItemRow', () => {
 describe('GiftItemRow insights', () => {
   const url = 'https://www.walmart.com/ip/1';
 
-  it('keeps the plain link with every flag off', () => {
-    expect(texts(render({ url }, false, {}))).toContain('View Link');
+  it('leaves the store link to the item sheet, keeping priority and tags', () => {
+    const tree = render({ url, priority: 'high', tags: ['Outdoors'] }, false, { shopIcons: true });
+    const shown = texts(tree);
+    expect(shown).toEqual(expect.arrayContaining(['Must Have', 'Outdoors']));
+    expect(shown.some((t) => t.includes('View'))).toBe(false);
   });
 
-  it('names the shop when shop icons are on', () => {
-    expect(texts(render({ url }, false, { shopIcons: true }))).toContain('View on Walmart');
-  });
-
-  it('says the link may not work, ahead of the shop name', () => {
-    const tree = render({ url }, true, { deadLinks: true, shopIcons: true, brokenIds: new Set(['item-1']) });
+  it('says when the link may not work', () => {
+    const tree = render({ url }, true, { deadLinks: true, brokenIds: new Set(['item-1']) });
     expect(texts(tree)).toContain('Link may not work');
-    expect(texts(tree)).not.toContain('View on Walmart');
+    expect(texts(render({ url }, true, { deadLinks: true }))).not.toContain('Link may not work');
   });
 
   it('shows a lower tracked price with the old one struck through', () => {

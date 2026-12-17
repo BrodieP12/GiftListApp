@@ -36,7 +36,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       'Share photos from your gallery or a screenshot too. They go on the new item, ahead of any photos from its link.',
       'Store links now open inside GiftList. Close the page to jump straight back to your list.',
       'Feel a little buzz when you claim a gift. Don’t want it? Turn off Vibration in Settings › Appearance.',
-      'Search any list, sort by price (tap Price again for highest first), and show just the gifts nobody has claimed yet.',
+      'Search any list, and tap Filter to sort by price (tap Price again for highest first) or show just the gifts nobody has claimed yet.',
+      'Tags you make are saved for next time: they show up as choices on every item you add.',
     ],
   },
   {

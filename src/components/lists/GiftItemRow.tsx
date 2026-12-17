@@ -3,8 +3,10 @@
  *
  * Renders a single gift item as a swipeable row (used inside a list's item
  * FlatList on the list detail screen). Shows the item's image/placeholder,
- * name, price, description, and optional "substitutions OK" badge and
- * external link, plus a claim button.
+ * name, price, description, and optional "substitutions OK" badge, plus a
+ * claim button. The store link isn't on the row: it's in the item sheet
+ * ("Open on <Shop>", "See where it's sold"), which keeps rows short and
+ * leaves room for the priority and tags.
  *
  * Also shows, for everyone looking at the list:
  * - the item's priority (#1): a coloured stripe down the left edge and a
@@ -17,11 +19,10 @@
  *   changes) and then removed, so screen readers never read it twice.
  *
  * With `insights` (each part behind its own flag, see useItemInsights), it
- * changes what's already there rather than adding badges: the link reads
- * "Link may not work" when the server found it broken, or "View on <Shop>"
- * with the shop's icon; and a lower tracked price shows with the owner's
- * price struck under it. Other shops' prices are left to the item sheet, to
- * keep rows short.
+ * changes what's already there rather than adding badges: "Link may not
+ * work" when the server found the link broken, and a lower tracked price
+ * with the owner's price struck under it. Shops and their prices are left
+ * to the item sheet.
  *
  * Key business rule: the list **owner** must never see who has claimed
  * their own gift items (to preserve the surprise), so the entire claim
@@ -56,16 +57,13 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import {GiftItem, GiftItemUI, ItemClaim} from '../../types/models';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { ThemeColors } from '../../theme/ThemeContext';
-import { linkDomain, openItemLink } from '../../utils/url';
 import { posthog } from '../../config/posthog';
 import { isChangedSinceClaimed } from '../../utils/claims';
 import { addedAgo } from '../../utils/time';
 import { PRIORITY_ICONS, PRIORITY_LABELS } from '../../constants/itemPriority';
 import { ItemPriority } from '../../types/models';
-import { getRetailerDisplayName } from '../../constants/retailers';
 import { formatMoney } from '../../utils/price';
 import { droppedPrice, ItemInsights } from '../../hooks/useItemInsights';
-import { RetailerIcon } from '../common/RetailerIcon';
 
 /** Lines of description shown before "Read more". */
 export const DESCRIPTION_LINES = 3;
@@ -194,10 +192,8 @@ export const GiftItemRow = ({
   const priorityStyle = priority ? priorityColors(priority, colors) : null;
   const tags = item.tags ?? [];
   const addedLabel = addedAgo(item.createdAt);
-  const domain = linkDomain(item.url);
   const linkBroken = Boolean(insights?.deadLinks && insights.brokenIds.has(item.id));
   const lowerPrice = insights?.priceTracking && item.url ? droppedPrice(item, insights.latestPrices.get(item.id)) : null;
-  const showShop = Boolean(insights?.shopIcons && domain);
 
   /** Shows the whole description, or cuts it short again. */
   const toggleExpanded = () => {
@@ -349,37 +345,11 @@ export const GiftItemRow = ({
                   <Text style={[styles.changedBadgeText, { color: colors.primary }]}>Changed since you claimed</Text>
                 </View>
               )}
-              {item.url && (
-                <TouchableOpacity
-                  onPress={() => {
-                    posthog?.capture('item_link_opened', { source: 'list_row', is_owner: isOwner, domain: linkDomain(item.url) });
-                    openItemLink(item.url, { toolbarColor: colors.card });
-                  }}
-                  style={styles.linkContainer}
-                  accessibilityRole="link"
-                  testID="row-link"
-                >
-                  {linkBroken ? (
-                    <>
-                      <FontAwesome5 name="unlink" size={11} color={colors.dangerText} style={{ marginRight: 4 }} />
-                      <Text style={[styles.linkText, { color: colors.dangerText }]}>Link may not work</Text>
-                    </>
-                  ) : showShop && domain ? (
-                    <>
-                      <View style={{ marginRight: 5 }}>
-                        <RetailerIcon domain={domain} size={13} fallbackColor={colors.primary} />
-                      </View>
-                      <Text style={[styles.linkText, { color: colors.primary }]} numberOfLines={1}>
-                        View on {getRetailerDisplayName(domain)}
-                      </Text>
-                    </>
-                  ) : (
-                    <>
-                      <FontAwesome5 name="link" size={12} color={colors.primary} style={{ marginRight: 4 }} />
-                      <Text style={[styles.linkText, { color: colors.primary }]}>View Link</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
+              {item.url && linkBroken && (
+                <View style={styles.linkContainer} testID="row-link-broken">
+                  <FontAwesome5 name="unlink" size={11} color={colors.dangerText} style={{ marginRight: 4 }} />
+                  <Text style={[styles.linkText, { color: colors.dangerText }]}>Link may not work</Text>
+                </View>
               )}
             </View>
 

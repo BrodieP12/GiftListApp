@@ -59,6 +59,9 @@ function render() {
     );
   });
   mounted.push(tree);
+  // Open the sort and filter panel, where there is one.
+  const toggle = tree.root.findAll((n) => n.props.testID === 'list-tools-toggle' && n.props.onPress)[0];
+  if (toggle) act(() => toggle.props.onPress());
   return tree;
 }
 
@@ -91,6 +94,7 @@ describe('ListDetailScreen sort and filter', () => {
   it('shows no controls when no item has a priority or tag', () => {
     mockItems = [item('Kite'), item('Bike')];
     const tree = render();
+    expect(has(tree, 'list-tools-toggle')).toBe(false);
     expect(has(tree, 'sort-priority')).toBe(false);
     expect(has(tree, 'tag-filter-all')).toBe(false);
     expect(rows(tree)).toEqual(['Kite', 'Bike']);
@@ -243,5 +247,21 @@ describe('ListDetailScreen broken links banner', () => {
     await flush();
     expect(has(tree, 'broken-links-banner')).toBe(false);
     expect(has(tree, 'filter-broken')).toBe(false);
+  });
+});
+
+describe('ListDetailScreen sort and filter panel', () => {
+  it('starts closed, shows how many choices are on, and Clear resets them', () => {
+    mockItems = [item('Kite', { price: 20, tags: ['Outdoors'] }), item('Bike', { price: 200 })];
+    const tree = render(); // opens the panel
+    act(() => chip(tree, 'sort-price').props.onPress());
+    act(() => chip(tree, 'tag-filter-Outdoors').props.onPress());
+    act(() => chip(tree, 'list-tools-toggle').props.onPress()); // close it
+    expect(has(tree, 'list-tools-panel')).toBe(false);
+    expect(chip(tree, 'list-tools-toggle').props.accessibilityLabel).toBe('Sort and filter, 2 on');
+    expect(rows(tree)).toEqual(['Kite']);
+
+    act(() => chip(tree, 'clear-filters').props.onPress());
+    expect(rows(tree)).toEqual(['Kite', 'Bike']);
   });
 });

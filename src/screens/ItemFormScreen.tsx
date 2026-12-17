@@ -22,7 +22,7 @@ import { posthog } from '../config/posthog';
 import { GiftItem, ItemPriority } from '../types/models';
 import { ITEM_PRIORITIES, PRIORITY_ICONS, PRIORITY_LABELS } from '../constants/itemPriority';
 import {
-  PRESET_TAGS, MAX_ITEM_TAGS, MAX_TAG_LENGTH, addTag, removeTag, hasTag, isPresetTag, cleanTag,
+  MAX_ITEM_TAGS, MAX_TAG_LENGTH, addTag, removeTag, hasTag, isPresetTag, cleanTag, tagChoices,
 } from '../constants/itemTags';
 import { parsePriceInput, formatPriceForInput } from '../utils/price';
 import { parseUrlInput, MAX_URL_LENGTH, linkDomain } from '../utils/url';
@@ -76,8 +76,10 @@ import { SharedItemDraft } from '../services/SharedContent';
  * - Whenever refined text went into the form, an "Undo" link puts back what
  *   was there before (only in fields the user hasn't changed since).
  * - Priority (#1) is optional: tapping the chosen one again clears it. Tags
- *   (#8) are optional too: tap a preset to add or remove it, or type your
- *   own; the limits match the database's (see `constants/itemTags`).
+ *   (#8) are optional too: tap one to add or remove it, or type your own.
+ *   Tags the owner made on their other items are offered first, so a custom
+ *   tag is one tap the next time. The limits match the database's (see
+ *   `constants/itemTags`).
  *
  * Authorization is enforced by RLS: only the list's owner can add or change
  * its items.
@@ -279,6 +281,9 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   const [effectiveRetailers, setEffectiveRetailers] = useState<string[] | undefined>(undefined);
   // The "add your own tag" box.
   const [customTag, setCustomTag] = useState('');
+  // Tags the user made on their other items, offered as chips so they
+  // needn't type them again.
+  const [savedTags, setSavedTags] = useState<string[]>([]);
 
   // Set once a save succeeds, so leaving afterwards doesn't ask about
   // unsaved changes.
@@ -301,6 +306,15 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   /** Changes one field of the form. */
   const setField = <K extends keyof FormValues>(key: K, value: FormValues[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    let live = true;
+    ListService.getMyTags(user.uid).then((tags) => live && setSavedTags(tags));
+    return () => {
+      live = false;
+    };
+  }, [user?.uid]);
 
   // This screen needs a list (and, when editing, an item). A malformed deep
   // link could arrive without them, so send the user back.
@@ -1090,7 +1104,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
           : 'People can filter your list by these.'}
       </Text>
       <View style={styles.chipRow}>
-        {[...PRESET_TAGS, ...form.tags.filter((tag) => !isPresetTag(tag))].map((tag) => {
+        {tagChoices(savedTags, form.tags).map((tag) => {
           const selected = hasTag(form.tags, tag);
           const full = !selected && form.tags.length >= MAX_ITEM_TAGS;
           return (

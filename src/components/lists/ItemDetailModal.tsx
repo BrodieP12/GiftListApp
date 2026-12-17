@@ -23,7 +23,7 @@
  * - "Open on <Shop>" with the shop's icon;
  * - for people buying, "Cheaper at <Shop>" under the price when another
  *   shop has it for less (tap to open it there);
- * - "Other shops" selling the same item.
+ * - "See where it's sold": a sheet of every shop selling it, with prices.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -46,7 +46,7 @@ import { droppedPrice, ItemInsights } from '../../hooks/useItemInsights';
 import { RetailerIcon } from '../common/RetailerIcon';
 import { PriceHistoryCard } from './PriceHistoryCard';
 import { WatchPriceRow } from './WatchPrice';
-import { OtherShops } from './OtherShops';
+import { WhereToBuyRow } from './WhereToBuy';
 import { cheaperOffer } from '../../services/OffersService';
 
 /** How long the copy button shows "Copied!" before going back to "Copy Link". */
@@ -308,8 +308,10 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
           )}
 
           {insights?.comparePrices && item.url && (
-            <OtherShops
+            <WhereToBuyRow
               itemId={item.id}
+              itemName={item.name}
+              url={item.url}
               price={priceNow}
               saved={insights.offers.get(item.id) ?? null}
               isOwner={isOwner}
