@@ -33,7 +33,7 @@ import {
 import { PhotoCarousel } from '../common/PhotoCarousel';
 import { FontAwesome5 } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { GiftItemUI, ItemClaim } from '../../types/models';
+import { ClaimStage, GiftItemUI, ItemClaim } from '../../types/models';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 import { linkDomain, openItemLink } from '../../utils/url';
 import { isChangedSinceClaimed } from '../../utils/claims';
@@ -49,6 +49,8 @@ import { WatchPriceRow } from './WatchPrice';
 import { WhereToBuyRow } from './WhereToBuy';
 import { cheaperOffer } from '../../services/OffersService';
 import { FadeIn } from '../common/Motion';
+import { ClaimStageCard } from './ClaimStageCard';
+import { claimStatusText } from '../../utils/claimStages';
 
 /** How long the copy button shows "Copied!" before going back to "Copy Link". */
 export const COPIED_FEEDBACK_MS = 2000;
@@ -66,10 +68,19 @@ interface Props {
   onDelete?: (item: GiftItemUI) => void;
   /** What the server knows about the list's items (broken links, prices, other shops). */
   insights?: ItemInsights;
+  /** Claim stages (the claim-stages flag): Reserve, then the "Your gift" stepper. */
+  claimStages?: boolean;
+  /** First name of whoever claimed it, for "Reserved by Jordan". */
+  claimerName?: string | null;
+  /** Moves the viewer's own claim on to a stage. */
+  onSetStage?: (itemId: string, stage: ClaimStage) => void;
 }
 
 /** Bottom sheet with an item's full details, link, photo and (for non-owners) claim button. */
-export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggleClaim, onEdit, onDelete, insights }: Props) => {
+export const ItemDetailModal = ({
+  item, isOwner, currentUserId, onClose, onToggleClaim, onEdit, onDelete, insights,
+  claimStages = false, claimerName, onSetStage,
+}: Props) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
   // The photo shown full screen, or null when none is.
@@ -357,7 +368,35 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
             </TouchableOpacity>
           )}
 
-          {!isOwner && (
+          {!isOwner && claimStages && claim && isClaimedByMe && onSetStage && (
+            <ClaimStageCard
+              claim={claim}
+              onSetStage={(stage) => onSetStage(item.id, stage)}
+              onRelease={() => {
+                onToggleClaim(item.id, claim.claimedBy);
+                onClose();
+              }}
+            />
+          )}
+
+          {!isOwner && claimStages && !isClaimedByMe && (
+            <TouchableOpacity
+              style={[styles.claimBtn, { backgroundColor: isClaimed ? colors.border : colors.primary }]}
+              onPress={() => {
+                onToggleClaim(item.id, null);
+                onClose();
+              }}
+              disabled={isClaimed}
+              accessibilityRole="button"
+              testID="sheet-reserve"
+            >
+              <Text style={[styles.claimBtnText, isClaimed && { color: colors.textDim }]}>
+                {isClaimed && claim ? claimStatusText(claim, currentUserId, claimerName) : 'Reserve This Item'}
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {!isOwner && !claimStages && (
             <TouchableOpacity
               style={[
                 styles.claimBtn,

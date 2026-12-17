@@ -148,13 +148,24 @@ export type ItemPriority = 'high' | 'medium' | 'low';
  *   surprise).
  * - `claimedBy` is who intends to purchase/gift the item; only that user
  *   (or an admin flow) may unclaim it.
+ * - `stage` (migration 024): Reserved, then Bought, then Delivered. Only
+ *   the claimer can move it. Reservations made with `autoRelease` get one
+ *   reminder after 10 days and are released 4 days later if still not bought.
  */
 export interface ItemClaim {
   itemId: string;
   claimedBy: string;
   listOwnerId: string;
   claimedAt: string | null;
+  stage?: ClaimStage;
+  boughtAt?: string | null;
+  deliveredAt?: string | null;
+  /** Whether an unbought reservation is released automatically. */
+  autoRelease?: boolean;
 }
+
+/** How far a claimed gift has got. */
+export type ClaimStage = 'reserved' | 'bought' | 'delivered';
 
 /**
  * A `GiftItem` enriched with the current viewer's claim status.

@@ -91,6 +91,24 @@ export const DEFAULT_EVENT_CONFIGS: Record<NotificationEventType, NotificationEv
     bodyTemplate: '"{{itemName}}" is now {{price}}.',
     includeActions: false,
   },
+  // Only sent as a push, by the server (migration 024), while the
+  // claim-stages flag is on: to a list's owner when a giver marks a gift
+  // delivered (never what or from whom), and to a giver whose reservation
+  // still isn't bought after 10 days.
+  gift_delivered: {
+    enabled: true,
+    kind: 'standard',
+    titleTemplate: 'A gift for you has arrived',
+    bodyTemplate: 'Something from "{{listTitle}}" has been delivered. No peeking!',
+    includeActions: false,
+  },
+  claim_reminder: {
+    enabled: true,
+    kind: 'standard',
+    titleTemplate: 'Still getting this?',
+    bodyTemplate: 'You reserved "{{itemName}}" on {{listTitle}}. Mark it bought, or it will be released in 4 days.',
+    includeActions: false,
+  },
 };
 
 /** A fresh copy of the default notification preferences. */
@@ -254,6 +272,29 @@ export const NOTIFICATION_EVENT_META: NotificationEventMeta[] = [
     variables: [
       { key: 'itemName', label: 'Item Name', sample: 'Red Bike' },
       { key: 'price', label: 'Price', sample: '$199.50' },
+    ],
+  },
+  {
+    type: 'gift_delivered',
+    label: 'Gift Arrivals',
+    description: 'When someone marks a gift for you as delivered. It never says what or from whom.',
+    icon: 'box-open',
+    categoryId: 'list_activity',
+    supportsActions: false,
+    actionSummary: 'Tap to view the list',
+    variables: [{ key: 'listTitle', label: 'List Title', sample: 'Holiday List' }],
+  },
+  {
+    type: 'claim_reminder',
+    label: 'Reservation Reminders',
+    description: 'When a gift you reserved still isn’t marked bought after 10 days.',
+    icon: 'bell',
+    categoryId: 'list_activity',
+    supportsActions: false,
+    actionSummary: 'Tap to view the list',
+    variables: [
+      { key: 'itemName', label: 'Item Name', sample: 'Red Bike' },
+      { key: 'listTitle', label: 'List Title', sample: 'Holiday List' },
     ],
   },
 ];

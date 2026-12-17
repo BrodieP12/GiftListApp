@@ -14,7 +14,8 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import { GiftItemRow } from '../components/lists/GiftItemRow';
 import { ItemDetailModal } from '../components/lists/ItemDetailModal';
 import { CrashLogger } from '../services/LoggingService';
-import { GiftItemUI, ItemClaim } from '../types/models';
+import { ClaimStage, GiftItemUI, ItemClaim } from '../types/models';
+import { FeatureFlags, useFlag } from '../hooks/useFlag';
 import { ConfirmationModal } from '../components/modals/Confirmation';
 import { ListService } from '../services/ListService';
 import { posthog } from '../config/posthog';
@@ -108,9 +109,14 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   // Item list + claim-toggle logic extracted into useListDetail; notably it
   // only subscribes to claim data when !isOwner (see hook + comment above),
   // which is what actually keeps claims hidden from the list owner.
-  const { items, loading, handleToggleClaim } = useListDetail(
-    ownerId, listId, isOwner, currentUserId
+  // Reserved / Bought / Delivered in place of Claim (the claim-stages flag).
+  const claimStages = useFlag(FeatureFlags.claimStages);
+  const { items, loading, handleToggleClaim, handleSetStage, claimerNames = {} } = useListDetail(
+    ownerId, listId, isOwner, currentUserId, claimStages
   );
+  // The open item as it is now, so the sheet follows live changes such as
+  // its stage moving on.
+  const openItem = selectedItem ? items.find((i) => i.id === selectedItem.id) ?? selectedItem : null;
 
   const insights = useItemInsights(items);
   const availableTags = useMemo(() => tagsInUse(items), [items]);
@@ -266,8 +272,24 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
     if (succeeded) {
       const action = currentClaimer === currentUserId ? 'unclaimed' : 'claimed';
       HapticsService.claimToggled(action);
-      posthog?.capture('item_claim_toggled', { action });
+      posthog?.capture('item_claim_toggled', { action, stages: claimStages });
     }
+  };
+
+  /** Moves the viewer's claim on an item to a stage (bought, delivered). */
+  const handleStageChange = async (itemId: string, stage: ClaimStage) => {
+    if (!handleSetStage) return;
+    const succeeded = await handleSetStage(itemId, stage);
+    if (succeeded) {
+      HapticsService.claimToggled('claimed');
+      posthog?.capture('claim_stage_changed', { stage });
+    }
+  };
+
+  /** The first name of whoever claimed an item, if known. */
+  const claimerNameOf = (item: GiftItemUI | null) => {
+    const by = item?.claimStatus?.claimedBy;
+    return by ? claimerNames[by] || null : null;
   };
   // Header: a mute bell for everyone, plus "Edit" for the owner or "Leave"
   // for someone the list was shared with.
@@ -513,6 +535,9 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                 isOwner={isOwner}
                 onToggleClaim={handleClaimToggle}
                 insights={insights}
+                claimStages={claimStages}
+                claimerName={claimerNameOf(item)}
+                onSetStage={handleStageChange}
             />
           )}
           ListEmptyComponent={
@@ -569,7 +594,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
       />
 
       <ItemDetailModal
-        item={selectedItem}
+        item={openItem}
         isOwner={isOwner}
         currentUserId={currentUserId}
         onClose={() => setSelectedItem(null)}
@@ -580,6 +605,9 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
           handleDeletePress(item.id);
         }}
         insights={insights}
+        claimStages={claimStages}
+        claimerName={claimerNameOf(openItem)}
+        onSetStage={handleStageChange}
       />
     </SafeAreaView>
   );

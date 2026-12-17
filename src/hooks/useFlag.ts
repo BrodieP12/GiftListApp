@@ -33,6 +33,8 @@ export const FeatureFlags = {
   shopIcons: 'shop-icons',
   /** "Other shops" for an item and "Cheaper at…" hints; see OffersService. Each search spends Tavily credit. */
   comparePrices: 'compare-prices',
+  /** Reserved, Bought and Delivered in place of "Claimed", with reminders and arrival pings (#2/#5/#25); see ClaimService.setStage. */
+  claimStages: 'claim-stages',
 } as const;
 
 /** The name of one feature flag. */

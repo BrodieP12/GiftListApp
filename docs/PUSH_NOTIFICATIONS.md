@@ -135,6 +135,9 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
   them; run them after changing the migration.
   `supabase/tests/update_push/run.sh` does the same for update pushes (021):
   versions, who gets each kind, the `app_config` trigger and the switch.
+  `supabase/tests/claim_stages/run.sh` covers claim stages (024): the
+  owner's "A gift for you has arrived" push (once, and never what or from
+  whom), the 10-day reservation reminder and the release 4 days after it.
 
 ## Undo
 

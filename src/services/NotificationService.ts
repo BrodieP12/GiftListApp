@@ -128,6 +128,8 @@ export function resolveNavigationTarget(
     case 'item_claimed':
     case 'item_unclaimed':
     case 'price_drop':
+    case 'gift_delivered':
+    case 'claim_reminder':
       if (data.listId && data.ownerId) {
         return {
           tab: 'ListsTab',

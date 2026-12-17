@@ -39,9 +39,15 @@ export const NotificationSettingsScreen = () => {
   const { ownedLists, sharedLists } = useLists(user?.uid);
   // "Price Drops" only means something once price alerts are switched on.
   const priceTrackingOn = useFlag(FeatureFlags.priceTracking);
+  // Likewise gift arrivals and reservation reminders, with claim stages.
+  const claimStagesOn = useFlag(FeatureFlags.claimStages);
   const visibleEventMeta = useMemo(
-    () => NOTIFICATION_EVENT_META.filter((meta) => meta.type !== 'price_drop' || priceTrackingOn),
-    [priceTrackingOn]
+    () => NOTIFICATION_EVENT_META.filter((meta) => {
+      if (meta.type === 'price_drop') return priceTrackingOn;
+      if (meta.type === 'gift_delivered' || meta.type === 'claim_reminder') return claimStagesOn;
+      return true;
+    }),
+    [priceTrackingOn, claimStagesOn]
   );
 
   // One row per chat (chats are 1:1, so this is per person) and per active list.

@@ -112,6 +112,8 @@ One migration, one pass through `ItemFormScreen` and `GiftItemRow`.
 
 ### Sprint 2: The claim experience
 Rebuild claim state so every later claim feature sits on it. Uses the server-enforced claim path from Bug Sprint 1.
+
+> **Status (2026-12-17):** built, behind `claim-stages`: #2 (Reserved, then Bought), #5 (Delivered), #25 (the owner's "A gift for you has arrived" ping, never what or from whom), #99 (one reminder 10 days after reserving) and the basic part of #22 (an unbought reservation is released 4 days after its reminder). Migration 024: `claims.stage` and its times, `set_claim_stage()` (claimer only), `process_claim_reservations()` run hourly by pg_cron; only claims made by an app showing stages (`auto_release`) are ever released, so old claims and older apps are untouched. App: "Reserve" and "I bought it" on rows, a line saying where a claimed gift has got ("Reserved by Jordan · not bought yet", "Bought by Mum", "Delivered"), the "Your gift" stepper in the item sheet with "Release this gift", and "Gift Arrivals" / "Reservation Reminders" notification settings. Tests: `supabase/tests/claim_stages/run.sh`, `ClaimStages.test.tsx`. **To turn on:** merge (the migration schedules the job), then turn the flag on. Not started: #26, #98, #140.
 - #2 Soft vs Hard Claim, #5 "In My Cart" Delivery Stage, #26 Pre-Claim Confirmation (basic version: item details and a note, and Gift DNA slots added in Sprint 6)
 - #22 Timed Reservations, #98 Item Waitlist, #140 "Claim on Behalf of", #113 Haptics on claim
 - #25 Delivery Confirmation Ping, #99 Claim Purchase Reminder (both need F1 push)
