@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert, ScrollView
+  View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert, ScrollView, TextInput
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FlatList } from 'react-native-gesture-handler';
 import { StackScreenProps } from '@react-navigation/stack';
 import { AppStackParamList } from '../navigation/AppNavigator';
@@ -19,11 +20,15 @@ import { ListService } from '../services/ListService';
 import { posthog } from '../config/posthog';
 import { HapticsService } from '../services/HapticsService';
 import { MuteButton } from '../components/common/MuteButton';
-import { sortByPriority } from '../constants/itemPriority';
-import { hasTag, isPresetTag, tagsInUse } from '../constants/itemTags';
+import { isPresetTag, tagsInUse } from '../constants/itemTags';
+import { applyItemView, itemCountLabel, ItemSort, PriceDirection } from '../utils/itemFilters';
+import { useItemInsights } from '../hooks/useItemInsights';
 
-/** How the items are ordered: as added (oldest first), or Must Have first. */
-type ItemSort = 'added' | 'priority';
+/** What the "Show" chips limit the list to: everything, a tag, unclaimed items, or broken links. */
+type ItemFilter = { kind: 'all' } | { kind: 'tag'; tag: string } | { kind: 'unclaimed' } | { kind: 'broken' };
+
+/** Where the owner's "links may not work" banner remembers being closed, per list. */
+export const brokenBannerKey = (listId: string) => `brokenLinksBanner:${listId}`;
 
 /**
  * ListDetailScreen
@@ -56,13 +61,20 @@ type ItemSort = 'added' | 'priority';
  *   `ClaimService`/RLS is the actual enforcement point preventing a user
  *   from unclaiming someone else's claim.
  *
- * Sorting and filtering (#1, #8), for everyone looking at the list:
- * - Once any item has a priority, "Date Added" / "Priority" chips appear;
- *   Priority puts Must Have first and items with no priority last.
- * - Once any item has a tag, a row of tag chips appears; tapping one shows
- *   only items with that tag. A tag that's no longer on any item stops
- *   filtering by itself.
- * Both only change what this screen shows; nothing is saved.
+ * Finding things (#1, #8), for everyone looking at the list:
+ * - The item count ("4 items", or "2 of 4 items" while filtered) and a
+ *   search box over names, descriptions, tags and shops.
+ * - Sort chips once there's something to sort by: "Date Added", "Priority"
+ *   (Must Have first) and "Price" (tap again to flip cheapest/dearest
+ *   first; items with no price always last).
+ * - "Show" chips: All, Unclaimed (people buying only, since the owner never
+ *   sees claims), Broken links (owner, see below) and each tag in use. A
+ *   choice that stops applying (its tag removed, say) stops filtering.
+ * None of this is saved.
+ *
+ * With `dead-link-detection` on, the owner gets one banner when links look
+ * broken ("2 links may not work"), whose Review shows just those items. It
+ * can be closed, and stays closed until another link breaks.
  */
 type Props = StackScreenProps<AppStackParamList, 'ListDetail'>;
 
@@ -78,7 +90,11 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   const [selectedItem, setSelectedItem] = useState<GiftItemUI | null>(null);
   const [leaveVisible, setLeaveVisible] = useState(false);
   const [sort, setSort] = useState<ItemSort>('added');
-  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [priceDirection, setPriceDirection] = useState<PriceDirection>('low');
+  const [filter, setFilter] = useState<ItemFilter>({ kind: 'all' });
+  const [search, setSearch] = useState('');
+  // The broken links the owner closed the banner for (sorted ids), once read.
+  const [bannerClosedFor, setBannerClosedFor] = useState<string | null | undefined>(undefined);
 
   const currentUserId = user?.uid ?? '';
   const isOwner = currentUserId === ownerId;
@@ -90,30 +106,102 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
     ownerId, listId, isOwner, currentUserId
   );
 
+  const insights = useItemInsights(items);
   const availableTags = useMemo(() => tagsInUse(items), [items]);
   const hasPriorities = items.some((item) => item.priority);
-  // The chosen tag, while some item still has it (spelled as its chip is).
-  const activeTag = selectedTag
-    ? availableTags.find((tag) => tag.toLowerCase() === selectedTag.toLowerCase()) ?? null
-    : null;
-  const visibleItems = useMemo(() => {
-    const filtered = activeTag ? items.filter((item) => hasTag(item.tags ?? [], activeTag)) : items;
-    return sort === 'priority' ? sortByPriority(filtered) : filtered;
-  }, [items, activeTag, sort]);
+  const hasPrices = items.some((item) => item.price && item.price > 0);
+  const anyClaimed = !isOwner && items.some((item) => item.claimStatus?.claimedBy);
+  const brokenIds = insights.deadLinks && isOwner ? insights.brokenIds : null;
+  const brokenCount = brokenIds ? items.filter((item) => brokenIds.has(item.id)).length : 0;
+  const brokenSignature = brokenIds ? [...brokenIds].sort().join(',') : '';
 
-  /** Switches between date-added and priority order. */
+  // The chosen filter while it still applies (a tag spelled as its chip is).
+  const activeTag =
+    filter.kind === 'tag'
+      ? availableTags.find((tag) => tag.toLowerCase() === filter.tag.toLowerCase()) ?? null
+      : null;
+  const activeFilter: ItemFilter =
+    filter.kind === 'tag' ? (activeTag ? { kind: 'tag', tag: activeTag } : { kind: 'all' })
+    : filter.kind === 'unclaimed' ? (anyClaimed ? filter : { kind: 'all' })
+    : filter.kind === 'broken' ? (brokenCount > 0 ? filter : { kind: 'all' })
+    : filter;
+  const activeSort: ItemSort =
+    (sort === 'priority' && !hasPriorities) || (sort === 'price' && !hasPrices) ? 'added' : sort;
+
+  const visibleItems = useMemo(
+    () =>
+      applyItemView(items, {
+        sort: activeSort,
+        priceDirection,
+        tag: activeTag,
+        unclaimedOnly: activeFilter.kind === 'unclaimed',
+        onlyIds: activeFilter.kind === 'broken' ? brokenIds : null,
+        search,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, activeSort, priceDirection, activeTag, activeFilter.kind, brokenIds, search]
+  );
+  const isFiltered = activeFilter.kind !== 'all' || search.trim() !== '';
+
+  useEffect(() => {
+    if (!isOwner) return;
+    AsyncStorage.getItem(brokenBannerKey(listId))
+      .then((v) => setBannerClosedFor(v))
+      .catch(() => setBannerClosedFor(null));
+  }, [isOwner, listId]);
+  const showBrokenBanner =
+    brokenCount > 0 && bannerClosedFor !== undefined && bannerClosedFor !== brokenSignature && activeFilter.kind !== 'broken';
+
+  /** Chooses an order; tapping Price again flips cheapest/dearest first. */
   const chooseSort = (next: ItemSort) => {
-    if (next === sort) return;
+    if (next === activeSort && next !== 'price') return;
+    const direction = next === 'price' && activeSort === 'price' ? (priceDirection === 'low' ? 'high' : 'low') : priceDirection;
     setSort(next);
-    posthog?.capture('list_items_sorted', { sort: next, is_owner: isOwner });
+    setPriceDirection(direction);
+    posthog?.capture('list_items_sorted', {
+      sort: next,
+      ...(next === 'price' ? { direction } : {}),
+      is_owner: isOwner,
+    });
   };
 
-  /** Shows only items with `tag`, or everything when `tag` is null or already chosen. */
-  const chooseTag = (tag: string | null) => {
-    const next = tag && tag !== activeTag ? tag : null;
-    setSelectedTag(next);
-    if (next) posthog?.capture('list_items_filtered', { preset_tag: isPresetTag(next), is_owner: isOwner });
+  /** Limits the list (tapping the chosen chip again, or All, shows everything). */
+  const chooseFilter = (next: ItemFilter) => {
+    const same =
+      next.kind === activeFilter.kind && (next.kind !== 'tag' || (activeFilter.kind === 'tag' && activeFilter.tag === next.tag));
+    const chosen: ItemFilter = same ? { kind: 'all' } : next;
+    setFilter(chosen);
+    if (chosen.kind === 'tag') posthog?.capture('list_items_filtered', { preset_tag: isPresetTag(chosen.tag), is_owner: isOwner });
+    else if (chosen.kind !== 'all') posthog?.capture('list_items_filtered', { filter: chosen.kind, is_owner: isOwner });
   };
+
+  /** Shows everything again. */
+  const clearFilters = () => {
+    setFilter({ kind: 'all' });
+    setSearch('');
+  };
+
+  /** Closes the broken-links banner until another link breaks. */
+  const closeBrokenBanner = () => {
+    setBannerClosedFor(brokenSignature);
+    AsyncStorage.setItem(brokenBannerKey(listId), brokenSignature).catch(() => {});
+    posthog?.capture('broken_links_banner_closed', { count: brokenCount });
+  };
+
+  /** Searches once someone stops typing for a moment, so it isn't one event per letter. */
+  useEffect(() => {
+    if (!search.trim()) return;
+    const timer = setTimeout(() => posthog?.capture('list_items_searched', { is_owner: isOwner }), 1500);
+    return () => clearTimeout(timer);
+  }, [search, isOwner]);
+
+  const sortChoices: [ItemSort, string][] = [
+    ['added', 'Date Added'],
+    ...(hasPriorities ? ([['priority', 'Priority']] as [ItemSort, string][]) : []),
+    ...(hasPrices ? ([['price', 'Price']] as [ItemSort, string][]) : []),
+  ];
+  const showSort = items.length > 1 && sortChoices.length > 1;
+  const showFilters = availableTags.length > 0 || anyClaimed || brokenCount > 0;
 
   /**
    * Removes the current (non-owner) user from the list after they confirm.
@@ -211,50 +299,148 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
           data={visibleItems}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={
-            hasPriorities || availableTags.length > 0 ? (
+            items.length > 0 ? (
               <View style={styles.controls}>
-                {hasPriorities && (
-                  <View style={styles.controlRow} accessibilityRole="radiogroup" accessibilityLabel="Sort items">
-                    <Text style={[styles.controlLabel, { color: colors.textDim }]}>Sort</Text>
-                    {([['added', 'Date Added'], ['priority', 'Priority']] as const).map(([value, label]) => (
-                      <FilterChip
-                        key={value}
-                        label={label}
-                        selected={sort === value}
-                        onPress={() => chooseSort(value)}
-                        testID={`sort-${value}`}
-                        colors={colors}
-                      />
-                    ))}
+                {showBrokenBanner && (
+                  <View
+                    style={[styles.banner, { backgroundColor: colors.dangerBg, borderColor: colors.dangerBorder }]}
+                    testID="broken-links-banner"
+                  >
+                    <FontAwesome5 name="unlink" size={14} color={colors.dangerText} style={{ marginRight: 10 }} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.bannerTitle, { color: colors.dangerText }]}>
+                        {brokenCount === 1 ? '1 link may not work' : `${brokenCount} links may not work`}
+                      </Text>
+                      <Text style={[styles.bannerText, { color: colors.dangerText }]}>
+                        The shop may have moved or removed {brokenCount === 1 ? 'this item' : 'these items'}.
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => {
+                        posthog?.capture('broken_links_reviewed', { count: brokenCount });
+                        setSearch('');
+                        setFilter({ kind: 'broken' });
+                      }}
+                      accessibilityRole="button"
+                      hitSlop={8}
+                      testID="broken-links-review"
+                    >
+                      <Text style={[styles.bannerAction, { color: colors.dangerText }]}>Review</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={closeBrokenBanner}
+                      accessibilityRole="button"
+                      accessibilityLabel="Close"
+                      hitSlop={10}
+                      style={{ marginLeft: 12 }}
+                      testID="broken-links-close"
+                    >
+                      <FontAwesome5 name="times" size={14} color={colors.dangerText} />
+                    </TouchableOpacity>
                   </View>
                 )}
-                {availableTags.length > 0 && (
+
+                {items.length > 1 && (
+                  <View style={[styles.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                    <FontAwesome5 name="search" size={13} color={colors.textDim} style={{ marginRight: 8 }} />
+                    <TextInput
+                      value={search}
+                      onChangeText={setSearch}
+                      placeholder="Search items"
+                      placeholderTextColor={colors.placeholder}
+                      style={[styles.searchInput, { color: colors.text }]}
+                      returnKeyType="search"
+                      autoCorrect={false}
+                      accessibilityLabel="Search items"
+                      testID="item-search"
+                    />
+                    {search !== '' && (
+                      <TouchableOpacity onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} testID="item-search-clear">
+                        <FontAwesome5 name="times-circle" solid size={14} color={colors.textDim} />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+
+                {showSort && (
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.controlRow}
                     accessibilityRole="radiogroup"
-                    accessibilityLabel="Filter by tag"
+                    accessibilityLabel="Sort items"
+                  >
+                    <Text style={[styles.controlLabel, { color: colors.textDim }]}>Sort</Text>
+                    {sortChoices.map(([value, label]) => (
+                      <FilterChip
+                        key={value}
+                        label={label}
+                        selected={activeSort === value}
+                        onPress={() => chooseSort(value)}
+                        testID={`sort-${value}`}
+                        colors={colors}
+                        icon={value === 'price' && activeSort === 'price' ? (priceDirection === 'low' ? 'arrow-up' : 'arrow-down') : undefined}
+                        accessibilityLabel={
+                          value === 'price'
+                            ? activeSort === 'price'
+                              ? `Price, ${priceDirection === 'low' ? 'lowest' : 'highest'} first. Tap to flip.`
+                              : 'Price, lowest first'
+                            : undefined
+                        }
+                      />
+                    ))}
+                  </ScrollView>
+                )}
+
+                {showFilters && (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.controlRow}
+                    accessibilityRole="radiogroup"
+                    accessibilityLabel="Show"
                   >
                     <FilterChip
                       label="All"
-                      selected={!activeTag}
-                      onPress={() => chooseTag(null)}
+                      selected={activeFilter.kind === 'all'}
+                      onPress={() => chooseFilter({ kind: 'all' })}
                       testID="tag-filter-all"
                       colors={colors}
                     />
+                    {anyClaimed && (
+                      <FilterChip
+                        label="Unclaimed"
+                        selected={activeFilter.kind === 'unclaimed'}
+                        onPress={() => chooseFilter({ kind: 'unclaimed' })}
+                        testID="filter-unclaimed"
+                        colors={colors}
+                      />
+                    )}
+                    {brokenCount > 0 && (
+                      <FilterChip
+                        label="Broken links"
+                        selected={activeFilter.kind === 'broken'}
+                        onPress={() => chooseFilter({ kind: 'broken' })}
+                        testID="filter-broken"
+                        colors={colors}
+                      />
+                    )}
                     {availableTags.map((tag) => (
                       <FilterChip
                         key={tag}
                         label={tag}
                         selected={activeTag === tag}
-                        onPress={() => chooseTag(tag)}
+                        onPress={() => chooseFilter({ kind: 'tag', tag })}
                         testID={`tag-filter-${tag}`}
                         colors={colors}
                       />
                     ))}
                   </ScrollView>
                 )}
+
+                <Text style={[styles.count, { color: colors.textDim }]} testID="item-count">
+                  {isOwner ? 'Your list · ' : ''}{itemCountLabel(visibleItems.length, items.length)}
+                </Text>
               </View>
             ) : null
           }
@@ -272,14 +458,23 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                 currentUserId={currentUserId}
                 isOwner={isOwner}
                 onToggleClaim={handleClaimToggle}
+                insights={insights}
             />
           )}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              {activeTag && items.length > 0 ? (
+              {isFiltered && items.length > 0 ? (
                 <>
-                  <Text style={[styles.emptyText, { color: colors.textDim }]}>No items tagged {activeTag}.</Text>
-                  <TouchableOpacity onPress={() => chooseTag(null)} accessibilityRole="button" style={{ marginTop: 10 }}>
+                  <Text style={[styles.emptyText, { color: colors.textDim }]}>
+                    {search.trim()
+                      ? 'No items match your search.'
+                      : activeTag
+                        ? `No items tagged ${activeTag}.`
+                        : activeFilter.kind === 'unclaimed'
+                          ? 'Everything has been claimed.'
+                          : 'No items to show.'}
+                  </Text>
+                  <TouchableOpacity onPress={clearFilters} accessibilityRole="button" style={{ marginTop: 10 }} testID="show-all-items">
                     <Text style={[styles.emptyText, { color: colors.primary, fontWeight: '600' }]}>Show All Items</Text>
                   </TouchableOpacity>
                 </>
@@ -330,24 +525,29 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
           setSelectedItem(null);
           handleDeletePress(item.id);
         }}
+        insights={insights}
       />
     </SafeAreaView>
   );
 };
 
 /** A sort or tag-filter chip above the items: one choice in a group. */
-function FilterChip({ label, selected, onPress, testID, colors }: {
+function FilterChip({ label, selected, onPress, testID, colors, icon, accessibilityLabel }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   testID: string;
   colors: ThemeColors;
+  /** A small icon after the label (the price sort's direction). */
+  icon?: string;
+  accessibilityLabel?: string;
 }) {
   return (
     <TouchableOpacity
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
+      accessibilityLabel={accessibilityLabel}
       testID={testID}
       style={[
         chipStyles.chip,
@@ -357,12 +557,13 @@ function FilterChip({ label, selected, onPress, testID, colors }: {
       <Text style={[chipStyles.text, { color: selected ? colors.onPrimary : colors.text }]} numberOfLines={1}>
         {label}
       </Text>
+      {icon && <FontAwesome5 name={icon} size={10} color={selected ? colors.onPrimary : colors.text} style={{ marginLeft: 5 }} />}
     </TouchableOpacity>
   );
 }
 
 const chipStyles = StyleSheet.create({
-  chip: { borderWidth: 1, borderRadius: 16, paddingVertical: 6, paddingHorizontal: 12, maxWidth: 180 },
+  chip: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 16, paddingVertical: 6, paddingHorizontal: 12, maxWidth: 180 },
   text: { fontSize: 13, fontWeight: '600' },
 });
 
@@ -377,6 +578,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   controls: { gap: 10, marginBottom: 12 },
   controlRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   controlLabel: { fontSize: 13, fontWeight: '600', marginRight: 2 },
+  count: { fontSize: 13, fontWeight: '600' },
+  search: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, height: 40 },
+  searchInput: { flex: 1, fontSize: 15, paddingVertical: 0 },
+  banner: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, padding: 12 },
+  bannerTitle: { fontSize: 14, fontWeight: '700' },
+  bannerText: { fontSize: 12, marginTop: 2 },
+  bannerAction: { fontSize: 14, fontWeight: '700' },
   fab: {
     position: 'absolute', bottom: 30, right: 30, width: 120, height: 50, 
     borderRadius: 25, justifyContent: 'center', alignItems: 'center', 

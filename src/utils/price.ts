@@ -39,3 +39,12 @@ export function parsePriceInput(text: string): ParsedPrice {
 export function formatPriceForInput(price: number | null | undefined): string {
   return price !== null && price !== undefined && price > 0 ? price.toFixed(2) : '';
 }
+
+/**
+ * A price to show: "$24.99" in dollars (the app's prices have no currency,
+ * so dollars is assumed), otherwise "24.99 EUR".
+ */
+export function formatMoney(price: number, currency?: string | null): string {
+  const amount = price.toFixed(2);
+  return !currency || currency.toUpperCase() === 'USD' ? `$${amount}` : `${amount} ${currency.toUpperCase()}`;
+}

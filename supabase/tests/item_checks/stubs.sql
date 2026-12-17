@@ -18,3 +18,8 @@ grant select on net.calls to service_role;
 alter default privileges in schema public grant all on tables to service_role;
 -- ...and skips row-level security, as Supabase's service_role does.
 alter role service_role bypassrls;
+
+-- Storage, for 023's retailer-icons bucket.
+create schema storage;
+create table storage.buckets (id text primary key, name text, public boolean,
+  file_size_limit bigint, allowed_mime_types text[]);

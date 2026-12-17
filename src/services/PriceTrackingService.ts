@@ -125,6 +125,22 @@ export const PriceTrackingService = {
     if (error) throw error;
   },
 
+  /**
+   * The newest tracked price of each item, for showing a drop on the list.
+   * Items with no reads are left out; empty on any error.
+   */
+  async getLatestPrices(itemIds: string[]): Promise<Map<string, PricePoint>> {
+    const latest = new Map<string, PricePoint>();
+    const ids = [...new Set(itemIds)].slice(0, 500);
+    if (ids.length === 0) return latest;
+    const { data, error } = await supabase.rpc('latest_item_prices', { p_item_ids: ids });
+    if (error) return latest;
+    for (const row of (data ?? []) as any[]) {
+      latest.set(row.item_id, { price: Number(row.price), currency: row.currency ?? null, checkedAt: row.checked_at });
+    }
+    return latest;
+  },
+
   /** Price reads for an item's current link, oldest first (empty on any error). */
   async getPriceHistory(itemId: string, days = 30): Promise<PricePoint[]> {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();

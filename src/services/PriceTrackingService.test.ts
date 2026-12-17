@@ -1,4 +1,4 @@
-jest.mock('../api/supabase', () => ({ supabase: { from: jest.fn() } }));
+jest.mock('../api/supabase', () => ({ supabase: { from: jest.fn(), rpc: jest.fn() } }));
 
 import { supabase } from '../api/supabase';
 import {
@@ -128,5 +128,25 @@ describe('PriceTrackingService', () => {
       { price: 20, currency: null, checkedAt: '2026-12-01T00:00:00Z' },
     ]);
     expect(await PriceTrackingService.getPriceHistory('item-1')).toEqual([]);
+  });
+});
+
+describe('PriceTrackingService.getLatestPrices', () => {
+  it('maps the newest price of each item', async () => {
+    (supabase.rpc as jest.Mock).mockResolvedValue({
+      data: [{ item_id: 'item-1', price: '79.50', currency: 'USD', checked_at: '2026-12-01T00:00:00Z' }],
+      error: null,
+    });
+    const latest = await PriceTrackingService.getLatestPrices(['item-1', 'item-1', 'item-2']);
+    expect(supabase.rpc).toHaveBeenCalledWith('latest_item_prices', { p_item_ids: ['item-1', 'item-2'] });
+    expect(latest.get('item-1')).toEqual({ price: 79.5, currency: 'USD', checkedAt: '2026-12-01T00:00:00Z' });
+  });
+
+  it('is empty on an error or with no items', async () => {
+    (supabase.rpc as jest.Mock).mockResolvedValue({ data: null, error: { message: 'x' } });
+    expect((await PriceTrackingService.getLatestPrices(['item-1'])).size).toBe(0);
+    (supabase.rpc as jest.Mock).mockClear();
+    expect((await PriceTrackingService.getLatestPrices([])).size).toBe(0);
+    expect(supabase.rpc).not.toHaveBeenCalled();
   });
 });

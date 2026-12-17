@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs the dead-link and price-tracking database tests (migration 022)
+# Runs the dead-link, price-tracking and other-shops database tests
+# (migrations 022 and 023)
 # against a throwaway local Postgres (16+), on top of the push-notification
 # migrations it sends price-drop pushes through. Reuses
 # push_notifications/stubs.sql for Supabase's auth schema and pg_net, and
@@ -26,6 +27,12 @@ run -f "$root/supabase/migrations/022_link_health_and_price_tracking.sql"
 # Applying it twice must be harmless.
 run -f "$root/supabase/migrations/022_link_health_and_price_tracking.sql"
 run -f "$here/tests.sql"
+# 023 builds on 022.
+run -f "$root/supabase/migrations/023_item_offers_and_retailer_icons.sql"
+run -f "$root/supabase/migrations/023_item_offers_and_retailer_icons.sql"
+run -f "$here/tests_023.sql"
+run -f "$root/supabase/rollbacks/023_rollback.sql"
+run -c "do \$\$ begin if to_regclass('public.item_offers') is not null then raise exception 'rollback left item_offers'; end if; end \$\$"
 # The rollback must apply cleanly, and 022 must re-apply after it.
 run -f "$root/supabase/rollbacks/022_rollback.sql"
 run -c "do \$\$ begin if to_regclass('public.price_alerts') is not null then raise exception 'rollback left price_alerts'; end if; end \$\$"

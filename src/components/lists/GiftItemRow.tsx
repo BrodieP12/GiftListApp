@@ -16,6 +16,13 @@
  *   an invisible full copy is laid out once (again only if the description
  *   changes) and then removed, so screen readers never read it twice.
  *
+ * With `insights` (each part behind its own flag, see useItemInsights), it
+ * changes what's already there rather than adding badges: the link reads
+ * "Link may not work" when the server found it broken, or "View on <Shop>"
+ * with the shop's icon; a lower tracked price shows with the owner's price
+ * struck under it; and people buying see "Cheaper at <Shop>" when another
+ * shop has it for less.
+ *
  * Key business rule: the list **owner** must never see who has claimed
  * their own gift items (to preserve the surprise), so the entire claim
  * button — and by extension any "claimed"/"claimed by me" state — is only
@@ -55,6 +62,11 @@ import { isChangedSinceClaimed } from '../../utils/claims';
 import { addedAgo } from '../../utils/time';
 import { PRIORITY_ICONS, PRIORITY_LABELS } from '../../constants/itemPriority';
 import { ItemPriority } from '../../types/models';
+import { getRetailerDisplayName } from '../../constants/retailers';
+import { formatMoney } from '../../utils/price';
+import { cheaperOffer } from '../../services/OffersService';
+import { droppedPrice, ItemInsights } from '../../hooks/useItemInsights';
+import { RetailerIcon } from '../common/RetailerIcon';
 
 /** Lines of description shown before "Read more". */
 export const DESCRIPTION_LINES = 3;
@@ -102,6 +114,8 @@ interface GiftItemRowProps extends GiftItemUI {
     currentUserId: string;
     isOwner: boolean;
     onToggleClaim: (itemId: string, currentClaimer: string | null) => void;
+    /** What the server knows about the list's items (broken links, prices, other shops). */
+    insights?: ItemInsights;
 }
 
 /**
@@ -121,6 +135,7 @@ export const GiftItemRow = ({
     currentUserId,
     isOwner,
     onToggleClaim,
+    insights,
 }: GiftItemRowProps) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
@@ -180,6 +195,15 @@ export const GiftItemRow = ({
   const priorityStyle = priority ? priorityColors(priority, colors) : null;
   const tags = item.tags ?? [];
   const addedLabel = addedAgo(item.createdAt);
+  const domain = linkDomain(item.url);
+  const linkBroken = Boolean(insights?.deadLinks && insights.brokenIds.has(item.id));
+  const lowerPrice = insights?.priceTracking && item.url ? droppedPrice(item, insights.latestPrices.get(item.id)) : null;
+  const showShop = Boolean(insights?.shopIcons && domain);
+  // Only for people buying, and not once it's someone else's to buy.
+  const cheaper =
+    insights?.comparePrices && !isOwner && !(isClaimed && !isClaimedByMe)
+      ? cheaperOffer(insights.offers.get(item.id)?.offers ?? [], lowerPrice ?? item.price)
+      : null;
 
   /** Shows the whole description, or cuts it short again. */
   const toggleExpanded = () => {
@@ -234,7 +258,16 @@ export const GiftItemRow = ({
           <View style={styles.contentContainer}>
             <View style={styles.headerRow}>
               <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>{item.name}</Text>
-              <Text style={styles.price}>{displayPrice}</Text>
+              {lowerPrice !== null ? (
+                <View style={styles.priceStack} testID="row-price-drop">
+                  <Text style={styles.price}>{formatMoney(lowerPrice)}</Text>
+                  <Text style={[styles.priceWas, { color: colors.textDim }]} accessibilityLabel={`was ${displayPrice}`}>
+                    {displayPrice}
+                  </Text>
+                </View>
+              ) : (
+                <Text style={styles.price}>{displayPrice}</Text>
+              )}
             </View>
 
             {addedLabel && (
@@ -329,12 +362,38 @@ export const GiftItemRow = ({
                     openItemLink(item.url, { toolbarColor: colors.card });
                   }}
                   style={styles.linkContainer}
+                  accessibilityRole="link"
+                  testID="row-link"
                 >
-                  <FontAwesome5 name="link" size={12} color={colors.primary} style={{ marginRight: 4 }} />
-                  <Text style={[styles.linkText, { color: colors.primary }]}>View Link</Text>
+                  {linkBroken ? (
+                    <>
+                      <FontAwesome5 name="unlink" size={11} color={colors.dangerText} style={{ marginRight: 4 }} />
+                      <Text style={[styles.linkText, { color: colors.dangerText }]}>Link may not work</Text>
+                    </>
+                  ) : showShop && domain ? (
+                    <>
+                      <View style={{ marginRight: 5 }}>
+                        <RetailerIcon domain={domain} size={13} fallbackColor={colors.primary} />
+                      </View>
+                      <Text style={[styles.linkText, { color: colors.primary }]} numberOfLines={1}>
+                        View on {getRetailerDisplayName(domain)}
+                      </Text>
+                    </>
+                  ) : (
+                    <>
+                      <FontAwesome5 name="link" size={12} color={colors.primary} style={{ marginRight: 4 }} />
+                      <Text style={[styles.linkText, { color: colors.primary }]}>View Link</Text>
+                    </>
+                  )}
                 </TouchableOpacity>
               )}
             </View>
+            {cheaper && cheaper.price !== null && (
+              <Text style={[styles.cheaperText, { color: colors.textDim }]} numberOfLines={1} testID="row-cheaper">
+                Cheaper at {getRetailerDisplayName(cheaper.domain)} ·{' '}
+                <Text style={{ color: colors.success, fontWeight: '600' }}>{formatMoney(cheaper.price)}</Text>
+              </Text>
+            )}
           </View>
 
           {/* Claim Action — hidden entirely for the list owner so they can never
@@ -443,6 +502,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   addedText: {
     fontSize: 11,
     marginBottom: 4,
+  },
+  priceStack: {
+    alignItems: 'flex-end',
+  },
+  priceWas: {
+    fontSize: 12,
+    textDecorationLine: 'line-through',
+  },
+  cheaperText: {
+    fontSize: 12,
+    marginTop: 6,
   },
   descriptionBlock: {
     marginBottom: 8,

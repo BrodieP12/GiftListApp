@@ -15,6 +15,13 @@
  * the claim button is only rendered when `isOwner` is false. The owner gets
  * an "Edit Item" button instead. Someone who claimed the item is told when
  * the owner changed it after they claimed it.
+ *
+ * With `insights` (each part behind its own flag, see useItemInsights):
+ * - a note when the link looks broken, with "Update link" for the owner;
+ * - a lower tracked price, the 30-day price chart and, for people buying,
+ *   "Watch price";
+ * - "Open on <Shop>" with the shop's icon;
+ * - "Other shops" selling the same item.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -31,6 +38,13 @@ import { isChangedSinceClaimed } from '../../utils/claims';
 import { posthog } from '../../config/posthog';
 import { PRIORITY_ICONS, PRIORITY_LABELS } from '../../constants/itemPriority';
 import { addedAgo } from '../../utils/time';
+import { getRetailerDisplayName } from '../../constants/retailers';
+import { formatMoney } from '../../utils/price';
+import { droppedPrice, ItemInsights } from '../../hooks/useItemInsights';
+import { RetailerIcon } from '../common/RetailerIcon';
+import { PriceHistoryCard } from './PriceHistoryCard';
+import { WatchPriceRow } from './WatchPrice';
+import { OtherShops } from './OtherShops';
 
 /** How long the copy button shows "Copied!" before going back to "Copy Link". */
 export const COPIED_FEEDBACK_MS = 2000;
@@ -46,10 +60,12 @@ interface Props {
   onEdit?: (item: GiftItemUI) => void;
   /** Starts deleting the item (the caller confirms); only used when `isOwner` is true. */
   onDelete?: (item: GiftItemUI) => void;
+  /** What the server knows about the list's items (broken links, prices, other shops). */
+  insights?: ItemInsights;
 }
 
 /** Bottom sheet with an item's full details, link, photo and (for non-owners) claim button. */
-export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggleClaim, onEdit, onDelete }: Props) => {
+export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggleClaim, onEdit, onDelete, insights }: Props) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
   // The photo shown full screen, or null when none is.
@@ -59,11 +75,14 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
 
   // True for a moment after the link is copied, so the button can say so.
   const [linkCopied, setLinkCopied] = useState(false);
+  // The viewer's alert price, for the chart's dashed line.
+  const [alertTarget, setAlertTarget] = useState<number | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setExpandedIndex(null);
     setLinkCopied(false);
+    setAlertTarget(null);
   }, [item?.id]);
 
   // Don't let the "Copied!" timer fire after the sheet closes.
@@ -81,6 +100,14 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
   const displayPrice = item.price && item.price > 0 ? `$${item.price.toFixed(2)}` : 'Price not set';
   const photos = item.imageUris?.length ? item.imageUris : item.imageUri ? [item.imageUri] : [];
   const addedLabel = addedAgo(item.createdAt);
+  const domain = linkDomain(item.url);
+  const linkBroken = Boolean(insights?.deadLinks && insights.brokenIds.has(item.id));
+  const tracking = Boolean(insights?.priceTracking && item.url);
+  const latest = tracking ? insights?.latestPrices.get(item.id) : undefined;
+  const lowerPrice = tracking ? droppedPrice(item, latest) : null;
+  // The price now, for alerts and comparing shops: the tracked one if it's in dollars.
+  const priceNow = lowerPrice ?? (item.price && item.price > 0 ? item.price : null);
+  const showShop = Boolean(insights?.shopIcons && domain);
 
   /** Copies the item's link and briefly shows "Copied!" on the button. */
   const copyLink = async () => {
@@ -128,7 +155,19 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
           )}
 
           <Text style={[styles.name, { color: colors.text }]}>{item.name}</Text>
-          <Text style={[styles.price, { color: colors.primary }]}>{displayPrice}</Text>
+          {lowerPrice !== null ? (
+            <View style={styles.priceDrop} testID="item-price-drop">
+              <Text style={[styles.price, styles.priceNow, { color: colors.success }]}>{formatMoney(lowerPrice)}</Text>
+              <Text
+                style={[styles.priceWas, { color: colors.textDim }]}
+                accessibilityLabel={`was ${displayPrice}`}
+              >
+                {displayPrice}
+              </Text>
+            </View>
+          ) : (
+            <Text style={[styles.price, { color: colors.primary }]}>{displayPrice}</Text>
+          )}
 
           {(item.priority || (item.tags?.length ?? 0) > 0) && (
             <View style={styles.chipRow} testID="item-priority-tags">
@@ -176,8 +215,16 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
                 accessibilityRole="link"
                 accessibilityLabel="Open item link"
               >
-                <FontAwesome5 name="external-link-alt" size={14} color={colors.primary} style={{ marginRight: 8 }} />
-                <Text style={[styles.linkBtnText, { color: colors.primary }]}>Open Link</Text>
+                {showShop ? (
+                  <View style={{ marginRight: 8 }}>
+                    <RetailerIcon domain={domain} size={16} fallbackColor={colors.primary} />
+                  </View>
+                ) : (
+                  <FontAwesome5 name="external-link-alt" size={14} color={colors.primary} style={{ marginRight: 8 }} />
+                )}
+                <Text style={[styles.linkBtnText, { color: colors.primary }]} numberOfLines={1}>
+                  {showShop && domain ? `Open on ${getRetailerDisplayName(domain)}` : 'Open Link'}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.linkBtn, { borderColor: colors.primary }]}
@@ -197,6 +244,47 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
                 </Text>
               </TouchableOpacity>
             </View>
+          )}
+
+          {linkBroken && (
+            <View
+              style={[styles.notice, { backgroundColor: colors.dangerBg, borderColor: colors.dangerBorder }]}
+              testID="item-link-broken"
+            >
+              <FontAwesome5 name="unlink" size={14} color={colors.dangerText} style={{ marginRight: 8 }} />
+              <Text style={[styles.noticeText, { color: colors.dangerText }]}>
+                {isOwner
+                  ? "The shop's page wasn't found on our last two checks."
+                  : "This link may not work. The shop may have moved or removed it."}
+              </Text>
+              {isOwner && onEdit && (
+                <TouchableOpacity onPress={() => onEdit(item)} accessibilityRole="button" hitSlop={8} testID="update-link">
+                  <Text style={[styles.noticeAction, { color: colors.dangerText }]}>Update link</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+
+          {tracking && <PriceHistoryCard itemId={item.id} target={alertTarget} />}
+
+          {tracking && !isOwner && (
+            <WatchPriceRow
+              itemId={item.id}
+              itemName={item.name}
+              currentPrice={priceNow}
+              onAlertChange={(a) => setAlertTarget(a?.isActive ? a.targetPrice : null)}
+            />
+          )}
+
+          {insights?.comparePrices && item.url && (
+            <OtherShops
+              itemId={item.id}
+              price={priceNow}
+              saved={insights.offers.get(item.id) ?? null}
+              isOwner={isOwner}
+              shopIcons={insights.shopIcons}
+              onFound={insights.setItemOffers}
+            />
           )}
 
           {changedSinceMyClaim && (
@@ -409,6 +497,24 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     fontSize: 14,
     lineHeight: 20,
+  },
+  noticeAction: {
+    fontSize: 14,
+    fontWeight: '700',
+    marginLeft: 10,
+  },
+  priceDrop: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 8,
+    marginBottom: 12,
+  },
+  priceNow: {
+    marginBottom: 0,
+  },
+  priceWas: {
+    fontSize: 15,
+    textDecorationLine: 'line-through',
   },
   claimBtn: {
     width: '100%',

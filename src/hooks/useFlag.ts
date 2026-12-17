@@ -29,6 +29,10 @@ export const FeatureFlags = {
   deadLinkDetection: 'dead-link-detection',
   /** Price alerts, price history and the "Price drops" notification setting (#67/#227); see PriceTrackingService. */
   priceTracking: 'price-tracking',
+  /** Shop icons and names on item links ("View on Amazon"); see RetailerIconService. */
+  shopIcons: 'shop-icons',
+  /** "Other shops" for an item and "Cheaper at…" hints; see OffersService. Each search spends Tavily credit. */
+  comparePrices: 'compare-prices',
 } as const;
 
 /** The name of one feature flag. */

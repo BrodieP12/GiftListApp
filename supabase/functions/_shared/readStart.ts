@@ -3,7 +3,12 @@
  * so a huge page can't use up the function's memory or time.
  */
 export async function readStart(res: Response, maxBytes: number): Promise<string> {
-  if (!res.body) return '';
+  return new TextDecoder().decode(await readStartBytes(res, maxBytes));
+}
+
+/** Like readStart, as bytes. */
+export async function readStartBytes(res: Response, maxBytes: number): Promise<Uint8Array> {
+  if (!res.body) return new Uint8Array(0);
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -25,5 +30,5 @@ export async function readStart(res: Response, maxBytes: number): Promise<string
     offset += take;
     if (offset >= bytes.byteLength) break;
   }
-  return new TextDecoder().decode(bytes);
+  return bytes;
 }
