@@ -1,12 +1,15 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "com.brodiepasker.giftlistapp",
       "sha256_cert_fingerprints": [
-        "REPLACE_WITH_PLAY_APP_SIGNING_KEY_SHA256",
-        "REPLACE_WITH_EAS_UPLOAD_KEY_SHA256"
+        "00:43:A3:B5:9E:DD:A1:DB:48:6A:16:AC:63:EB:32:8C:C2:E7:02:57:BD:B5:80:68:3E:C1:92:C9:0E:97:1F:30",
+        "86:D2:B2:E0:E2:4B:47:7D:F4:A9:5B:A3:8A:48:4E:9B:B2:4B:34:0E:23:E5:B8:B6:39:C9:0C:40:3A:AB:B3:FA",
+        "3A:C2:F6:8C:10:3C:63:A2:8E:1D:45:F1:D1:5C:39:CE:81:6F:B0:15:BA:10:B6:C2:C9:7C:8F:F5:32:51:12:82"
       ]
     }
   }
