@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert, TextInput
 } from 'react-native';
@@ -22,6 +22,7 @@ import { posthog } from '../config/posthog';
 import { HapticsService } from '../services/HapticsService';
 import { MuteButton } from '../components/common/MuteButton';
 import { OccasionHeader } from '../components/lists/OccasionHeader';
+import { GroupGift, GroupGiftService } from '../services/GroupGiftService';
 import { SendToChatSheet } from '../components/messages/SendToChatSheet';
 import { CardToSend, MessageService, cardFallbackText } from '../services/MessageService';
 import { UserService } from '../services/UserService';
@@ -131,6 +132,8 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   // screen comes back from list settings.
   const occasionsOn = useFlag(FeatureFlags.occasions);
   const thankYousOn = useFlag(FeatureFlags.thankYous);
+  // Group gifts on this list (the group-gifts flag; never for the owner).
+  const groupGiftsOn = useFlag(FeatureFlags.groupGifts) && !isOwner;
   const [listInfo, setListInfo] = useState<GiftList | null>(null);
   const [occasionPromptClosed, setOccasionPromptClosed] = useState(true);
   useEffect(() => {
@@ -161,13 +164,13 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   // The owner's first name, for "Sam will see this item…" when sending to
   // them, and "Sam's birthday" in calendars.
   useEffect(() => {
-    if ((!chatCards && !occasionsOn) || isOwner) return;
+    if ((!chatCards && !occasionsOn && !groupGiftsOn) || isOwner) return;
     let live = true;
     UserService.getUserProfiles([ownerId])
       .then(([owner]) => { if (live) setOwnerFirstName(owner?.givenName || owner?.displayName || null); })
       .catch(() => { /* the sheet falls back to "The list's owner" */ });
     return () => { live = false; };
-  }, [chatCards, occasionsOn, isOwner, ownerId]);
+  }, [chatCards, occasionsOn, groupGiftsOn, isOwner, ownerId]);
 
   /** Opens this list's givers' chat, making it the first time anyone does. */
   const openGiversChat = async () => {
@@ -179,6 +182,20 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
       Alert.alert('Couldn’t open the chat', error?.message || 'Please try again.');
     }
   };
+
+  const [groupGifts, setGroupGifts] = useState<Map<string, GroupGift>>(new Map());
+  const loadGroupGifts = useCallback(() => {
+    if (!groupGiftsOn) return;
+    GroupGiftService.forList(listId)
+      .then(setGroupGifts)
+      .catch((error) => CrashLogger.error(error, 'ListDetail.loadGroupGifts'));
+  }, [groupGiftsOn, listId]);
+  // Reloaded on focus and whenever a reservation on the list changes.
+  const claimKey = items.map((i) => `${i.id}:${i.claimStatus?.claimedBy ?? ''}:${i.claimStatus?.stage ?? ''}`).join(',');
+  useEffect(loadGroupGifts, [loadGroupGifts, claimKey]);
+  useEffect(() => navigation.addListener?.('focus', loadGroupGifts), [navigation, loadGroupGifts]);
+  const openChat = (conversationId: string) =>
+    navigation.navigate('MessagesTab', { screen: 'Conversation', params: { conversationId } } as any);
 
   /** Opens "Send in a chat" for the whole list. */
   const sendListToChat = async () => {
@@ -646,6 +663,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                 claimStages={claimStages}
                 claimerName={claimerNameOf(item)}
                 onSetStage={handleStageChange}
+                groupGift={groupGiftsOn ? groupGifts.get(item.id) ?? null : null}
             />
           )}
           ListEmptyComponent={
@@ -719,6 +737,11 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
         onSendToChat={chatCards
           ? (item) => setChatCard({ kind: 'item', id: item.id, fallback: cardFallbackText('item', item.name) })
           : undefined}
+        groupGifts={groupGiftsOn}
+        groupGift={openItem && groupGiftsOn ? groupGifts.get(openItem.id) ?? null : null}
+        ownerName={ownerFirstName}
+        onGroupGiftChanged={loadGroupGifts}
+        onOpenChat={openChat}
       />
       <SendToChatSheet
         visible={!!chatCard}

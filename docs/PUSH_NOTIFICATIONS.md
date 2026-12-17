@@ -146,6 +146,10 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
   `supabase/tests/thank_yous/run.sh` covers thank-yous (027): a friend's
   goes into your chat, anyone else's is a "thank_you" push titled
   "Sam says thank you" with the message as its text.
+  `supabase/tests/group_gifts/run.sh` covers group gifts (028): the other
+  givers (never the owner) are told when one starts, people who chipped in
+  when it's bought (with what they owe) or called off, and its chat's
+  pushes are titled "<item> · group gift".
 
 ## Undo
 

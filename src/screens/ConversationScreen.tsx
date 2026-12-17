@@ -98,7 +98,7 @@ export const ConversationScreen = ({ route, navigation }: Props) => {
     return () => { live = false; };
   }, [chat?.kind, chat?.listOwnerId]);
 
-  const isShared = chat?.kind === 'group' || chat?.kind === 'list';
+  const isShared = chat?.kind === 'group' || chat?.kind === 'list' || chat?.kind === 'gift';
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -211,6 +211,13 @@ export const ConversationScreen = ({ route, navigation }: Props) => {
         {ownerName ? `${ownerName} can’t see this chat.` : 'The list’s owner can’t see this chat.'} It’s only for the people giving.
       </Text>
     </View>
+  ) : chat?.kind === 'gift' ? (
+    <View style={[styles.banner, { backgroundColor: colors.card, borderColor: colors.border }]} testID="gift-privacy">
+      <FontAwesome5 name="lock" size={13} color={colors.textDim} />
+      <Text style={[styles.bannerText, { color: colors.textDim }]}>
+        The list’s owner can’t see this chat. It’s for the people chipping in.
+      </Text>
+    </View>
   ) : null;
 
   const canSend = !!draft.trim() && !sending;
@@ -231,7 +238,7 @@ export const ConversationScreen = ({ route, navigation }: Props) => {
           ListHeaderComponent={privacyBanner}
           ListEmptyComponent={
             <Text style={[styles.empty, { color: colors.textDim }]}>
-              {chat?.kind === 'list' ? 'Plan gifts together here.' : 'No messages yet. Say hello!'}
+              {chat?.kind === 'list' || chat?.kind === 'gift' ? 'Plan gifts together here.' : 'No messages yet. Say hello!'}
             </Text>
           }
         />

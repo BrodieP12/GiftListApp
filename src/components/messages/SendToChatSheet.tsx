@@ -56,8 +56,8 @@ export const SendToChatSheet = ({ visible, userId, card, ownerId, ownerName, onC
       kind: 'chat',
       id: c.id,
       label: chatDisplayName(c),
-      icon: c.kind === 'list' ? 'gift' : c.kind === 'group' ? 'users' : null,
-      photoURL: c.kind === 'group' || c.kind === 'list' ? null : c.participants[0]?.photoURL ?? null,
+      icon: c.kind === 'list' ? 'gift' : c.kind === 'gift' ? 'hand-holding-heart' : c.kind === 'group' ? 'users' : null,
+      photoURL: c.kind === 'group' || c.kind === 'list' || c.kind === 'gift' ? null : c.participants[0]?.photoURL ?? null,
       memberIds: c.participants.map((p) => p.id),
     }));
     const directWith = new Set(

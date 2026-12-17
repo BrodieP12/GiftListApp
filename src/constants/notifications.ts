@@ -123,6 +123,27 @@ export const DEFAULT_EVENT_CONFIGS: Record<NotificationEventType, NotificationEv
     bodyTemplate: '{{message}}',
     includeActions: false,
   },
+  group_gift_started: {
+    enabled: true,
+    kind: 'standard',
+    titleTemplate: 'Group gift: {{itemName}}',
+    bodyTemplate: '{{name}} started one on {{listTitle}}. Chip in?',
+    includeActions: false,
+  },
+  group_gift_bought: {
+    enabled: true,
+    kind: 'standard',
+    titleTemplate: '{{name}} bought the {{itemName}}',
+    bodyTemplate: 'You pledged {{amount}}, so settle up with {{name}}.',
+    includeActions: false,
+  },
+  group_gift_cancelled: {
+    enabled: true,
+    kind: 'standard',
+    titleTemplate: 'Group gift called off',
+    bodyTemplate: '{{name}} called off the group gift for the {{itemName}}. Nothing to pay.',
+    includeActions: false,
+  },
 };
 
 /** A fresh copy of the default notification preferences. */
@@ -335,6 +356,47 @@ export const NOTIFICATION_EVENT_META: NotificationEventMeta[] = [
     variables: [
       { key: 'name', label: 'Their Name', sample: 'Sam' },
       { key: 'message', label: 'Their Message', sample: 'Thank you so much for the bike!' },
+    ],
+  },
+  {
+    type: 'group_gift_started',
+    label: 'New Group Gifts',
+    description: 'When someone starts a group gift on a list you’re giving from. The list’s owner is never told.',
+    icon: 'hand-holding-heart',
+    categoryId: 'list_activity',
+    supportsActions: false,
+    actionSummary: 'Tap to view the list',
+    variables: [
+      { key: 'name', label: 'Organiser', sample: 'Mum' },
+      { key: 'itemName', label: 'Item Name', sample: 'Espresso machine' },
+      { key: 'listTitle', label: 'List Title', sample: 'Sam’s 30th' },
+    ],
+  },
+  {
+    type: 'group_gift_bought',
+    label: 'Group Gift Bought',
+    description: 'When a group gift you chipped in to is bought, with what you owe.',
+    icon: 'shopping-bag',
+    categoryId: 'list_activity',
+    supportsActions: false,
+    actionSummary: 'Tap to view the list',
+    variables: [
+      { key: 'name', label: 'Organiser', sample: 'Mum' },
+      { key: 'itemName', label: 'Item Name', sample: 'Espresso machine' },
+      { key: 'amount', label: 'Your Share', sample: '$80' },
+    ],
+  },
+  {
+    type: 'group_gift_cancelled',
+    label: 'Group Gift Called Off',
+    description: 'When a group gift you chipped in to is called off.',
+    icon: 'times-circle',
+    categoryId: 'list_activity',
+    supportsActions: false,
+    actionSummary: 'Tap to view the list',
+    variables: [
+      { key: 'name', label: 'Organiser', sample: 'Mum' },
+      { key: 'itemName', label: 'Item Name', sample: 'Espresso machine' },
     ],
   },
 ];

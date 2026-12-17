@@ -131,6 +131,9 @@ export function resolveNavigationTarget(
     case 'gift_delivered':
     case 'claim_reminder':
     case 'occasion_reminder':
+    case 'group_gift_started':
+    case 'group_gift_bought':
+    case 'group_gift_cancelled':
       if (data.listId && data.ownerId) {
         return {
           tab: 'ListsTab',

@@ -66,6 +66,7 @@ import { formatMoney } from '../../utils/price';
 import { droppedPrice, ItemInsights } from '../../hooks/useItemInsights';
 import { FadeIn } from '../common/Motion';
 import { claimStatusText, stageOf } from '../../utils/claimStages';
+import { GroupGift, groupGiftLine } from '../../services/GroupGiftService';
 
 /** Lines of description shown before "Read more". */
 export const DESCRIPTION_LINES = 3;
@@ -124,6 +125,8 @@ interface GiftItemRowProps extends GiftItemUI {
     claimerName?: string | null;
     /** Moves the viewer's own claim on to a stage. */
     onSetStage?: (itemId: string, stage: ClaimStage) => void;
+    /** This item's group gift (the `group-gifts` flag): its line replaces the claim status and buttons. */
+    groupGift?: GroupGift | null;
 }
 
 /**
@@ -147,6 +150,7 @@ export const GiftItemRow = ({
     claimStages = false,
     claimerName,
     onSetStage,
+    groupGift = null,
 }: GiftItemRowProps) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
@@ -212,8 +216,10 @@ export const GiftItemRow = ({
   // when it was added. Never for the owner, who sees no claims.
   const stagesShown = claimStages && !isOwner;
   const stage = stageOf(claim);
-  const statusText = stagesShown && isClaimed ? claimStatusText(claim, currentUserId, claimerName) : null;
-  const statusColor = stage === 'delivered' ? colors.successText : isClaimedByMe ? colors.primary : colors.textDim;
+  const groupLine = !isOwner && groupGift ? groupGiftLine(groupGift) : null;
+  const statusText = groupLine ?? (stagesShown && isClaimed ? claimStatusText(claim, currentUserId, claimerName) : null);
+  const statusColor = groupLine ? colors.primary
+    : stage === 'delivered' ? colors.successText : isClaimedByMe ? colors.primary : colors.textDim;
 
   /** Shows the whole description, or cuts it short again. */
   const toggleExpanded = () => {
@@ -389,7 +395,7 @@ export const GiftItemRow = ({
               current viewer show "Unclaim" (and use the danger color to signal
               a destructive/undo action); items claimed by someone else show a
               disabled "Claimed" state. */}
-          {stagesShown ? (
+          {groupLine ? null : stagesShown ? (
             // Reserve an unclaimed gift, or mark your reservation bought.
             // Everything else (delivered, releasing) is in the item sheet.
             !isClaimed ? (

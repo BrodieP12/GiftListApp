@@ -79,7 +79,7 @@ export const ConversationsScreen = ({ navigation }: { navigation: NavProp }) => 
   // Renders one inbox row. Falls back to email, then "Unknown", if the other
   // participant has no display name set on their profile.
   const renderItem = ({ item }: { item: Conversation }) => {
-    const shared = item.kind === 'group' || item.kind === 'list';
+    const shared = item.kind === 'group' || item.kind === 'list' || item.kind === 'gift';
     const other = item.participants[0];
     const name = shared ? chatDisplayName(item) : other?.displayName || other?.email || 'Unknown';
     const last = item.lastMessage;
@@ -99,7 +99,7 @@ export const ConversationsScreen = ({ navigation }: { navigation: NavProp }) => 
       >
         {shared ? (
           <View style={styles.avatar}>
-            <FontAwesome5 name={item.kind === 'list' ? 'gift' : 'users'} size={18} color={colors.onPrimary} />
+            <FontAwesome5 name={item.kind === 'list' ? 'gift' : item.kind === 'gift' ? 'hand-holding-heart' : 'users'} size={18} color={colors.onPrimary} />
           </View>
         ) : (
           <RowAvatar photoURL={other?.photoURL} name={name} style={styles.avatar} textStyle={styles.avatarText} />

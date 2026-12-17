@@ -50,6 +50,8 @@ import { WhereToBuyRow } from './WhereToBuy';
 import { cheaperOffer } from '../../services/OffersService';
 import { FadeIn } from '../common/Motion';
 import { ClaimStageCard } from './ClaimStageCard';
+import { GoInTogether, GroupGiftCard } from './GroupGift';
+import { GroupGift } from '../../services/GroupGiftService';
 import { claimStatusText } from '../../utils/claimStages';
 
 /** How long the copy button shows "Copied!" before going back to "Copy Link". */
@@ -76,12 +78,23 @@ interface Props {
   onSetStage?: (itemId: string, stage: ClaimStage) => void;
   /** Opens "Send in a chat" for this item (the `chat-cards` flag). */
   onSendToChat?: (item: GiftItemUI) => void;
+  /** Group gifts (the `group-gifts` flag): "Go in on it together", or the item's group gift. */
+  groupGifts?: boolean;
+  /** This item's group gift, if one has started. */
+  groupGift?: GroupGift | null;
+  /** The list owner's first name, for "Sam won't see". */
+  ownerName?: string | null;
+  /** Reloads the list's group gifts after a change. */
+  onGroupGiftChanged?: () => void;
+  /** Opens a chat (a group gift's). */
+  onOpenChat?: (conversationId: string) => void;
 }
 
 /** Bottom sheet with an item's full details, link, photo and (for non-owners) claim button. */
 export const ItemDetailModal = ({
   item, isOwner, currentUserId, onClose, onToggleClaim, onEdit, onDelete, insights,
   claimStages = false, claimerName, onSetStage, onSendToChat,
+  groupGifts = false, groupGift = null, ownerName, onGroupGiftChanged, onOpenChat,
 }: Props) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
@@ -389,7 +402,16 @@ export const ItemDetailModal = ({
             </TouchableOpacity>
           )}
 
-          {!isOwner && claimStages && claim && isClaimedByMe && onSetStage && (
+          {!isOwner && groupGift && (
+            <GroupGiftCard
+              gift={groupGift}
+              currentUserId={currentUserId}
+              onChanged={() => onGroupGiftChanged?.()}
+              onOpenChat={onOpenChat ? (id) => { onClose(); onOpenChat(id); } : undefined}
+            />
+          )}
+
+          {!isOwner && !groupGift && claimStages && claim && isClaimedByMe && onSetStage && (
             <ClaimStageCard
               claim={claim}
               onSetStage={(stage) => onSetStage(item.id, stage)}
@@ -400,7 +422,7 @@ export const ItemDetailModal = ({
             />
           )}
 
-          {!isOwner && claimStages && !isClaimedByMe && (
+          {!isOwner && !groupGift && claimStages && !isClaimedByMe && (
             <TouchableOpacity
               style={[styles.claimBtn, { backgroundColor: isClaimed ? colors.border : colors.primary }]}
               onPress={() => {
@@ -417,7 +439,7 @@ export const ItemDetailModal = ({
             </TouchableOpacity>
           )}
 
-          {!isOwner && !claimStages && (
+          {!isOwner && !groupGift && !claimStages && (
             <TouchableOpacity
               style={[
                 styles.claimBtn,
@@ -433,6 +455,16 @@ export const ItemDetailModal = ({
                 {isClaimedByMe ? 'Unclaim' : isClaimed ? 'Already Claimed' : 'Claim This Item'}
               </Text>
             </TouchableOpacity>
+          )}
+
+          {!isOwner && groupGifts && !groupGift && (!isClaimed || (isClaimedByMe && (claim?.stage ?? 'reserved') === 'reserved')) && (
+            <GoInTogether
+              itemId={item.id}
+              itemName={item.name}
+              price={priceNow}
+              ownerName={ownerName}
+              onStarted={() => onGroupGiftChanged?.()}
+            />
           )}
         </ScrollView>
       </View>

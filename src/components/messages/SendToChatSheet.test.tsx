@@ -36,6 +36,10 @@ const { MessageService } = jest.requireMock('../../services/MessageService');
 
 const card = { kind: 'item' as const, id: 'i1', fallback: 'Shared an item: Bike' };
 
+// Unmounted after each test, so the list's render timers don't fire later.
+const mounted: renderer.ReactTestRenderer[] = [];
+afterEach(() => mounted.splice(0).forEach((tree) => act(() => tree.unmount())));
+
 function render(userId = 'me') {
   let tree!: renderer.ReactTestRenderer;
   act(() => {
@@ -43,6 +47,7 @@ function render(userId = 'me') {
       <SendToChatSheet visible userId={userId} card={card} ownerId="sam" ownerName="Sam" onClose={jest.fn()} />
     );
   });
+  mounted.push(tree);
   return tree;
 }
 const press = (tree: renderer.ReactTestRenderer, testID: string) =>

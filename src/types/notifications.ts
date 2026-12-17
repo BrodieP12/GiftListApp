@@ -15,7 +15,10 @@ export type NotificationEventType =
   | 'gift_delivered'
   | 'claim_reminder'
   | 'occasion_reminder'
-  | 'thank_you';
+  | 'thank_you'
+  | 'group_gift_started'
+  | 'group_gift_bought'
+  | 'group_gift_cancelled';
 
 /** How loudly a notification is shown. */
 export type NotificationKind = 'urgent' | 'standard' | 'silent' | 'in_app';

@@ -43,6 +43,8 @@ export const FeatureFlags = {
   occasions: 'occasions',
   /** After a list's day, "Who gave what" for its owner, with thank-yous (#18); see ThankYouService. */
   thankYous: 'thank-yous',
+  /** Group gifts, or chip in (#73): pledges towards an item, with its own chat; see GroupGiftService. */
+  groupGifts: 'group-gifts',
 } as const;
 
 /** The name of one feature flag. */

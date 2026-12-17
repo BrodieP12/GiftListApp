@@ -277,7 +277,7 @@ export interface Conversation {
 }
 
 /** What kind of chat a `Conversation` is; see `Conversation.kind`. */
-export type ConversationKind = 'direct' | 'group' | 'list';
+export type ConversationKind = 'direct' | 'group' | 'list' | 'gift';
 
 /**
  * Something shared into a chat. The database fills it in from the real item

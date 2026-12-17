@@ -46,21 +46,24 @@ export const NotificationSettingsScreen = () => {
   const occasionsOn = useFlag(FeatureFlags.occasions);
   // And thank-yous, with the thank-you tracker.
   const thankYousOn = useFlag(FeatureFlags.thankYous);
+  // And group gift alerts, with group gifts.
+  const groupGiftsOn = useFlag(FeatureFlags.groupGifts);
   const visibleEventMeta = useMemo(
     () => NOTIFICATION_EVENT_META.filter((meta) => {
       if (meta.type === 'price_drop') return priceTrackingOn;
       if (meta.type === 'gift_delivered' || meta.type === 'claim_reminder') return claimStagesOn;
       if (meta.type === 'occasion_reminder') return occasionsOn;
       if (meta.type === 'thank_you') return thankYousOn;
+      if (meta.type.startsWith('group_gift_')) return groupGiftsOn;
       return true;
     }),
-    [priceTrackingOn, claimStagesOn, occasionsOn, thankYousOn]
+    [priceTrackingOn, claimStagesOn, occasionsOn, thankYousOn, groupGiftsOn]
   );
 
   // One row per chat (a person, a group or a list's givers) and per active list.
   const muteRows = useMemo(() => {
     const chats = conversations.map((c) => {
-      if (c.kind === 'group' || c.kind === 'list') {
+      if (c.kind === 'group' || c.kind === 'list' || c.kind === 'gift') {
         return { key: 'mutedConversationIds' as const, id: c.id, label: chatDisplayName(c) };
       }
       const other = c.participants[0];

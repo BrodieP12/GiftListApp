@@ -123,7 +123,7 @@ Rebuild claim state so every later claim feature sits on it. Uses the server-enf
 > - `group-chats`: named group chats of friends (Messages → group icon), with rename, add friends and leave in Chat Details; and each shared list's **givers' chat**, opened from the list's header (comments icon) or offered right after joining a list. The list's owner can never be in or read it: the database refuses them (`guard_list_chat_participant`, `can_message`), leaving a list leaves its chat, and the chat opens with "Sam can't see this chat. It's only for the people giving."
 > - `chat-cards`: "Send in a chat" for an item (item sheet) or a list (paper-plane in the list header), and the + in any chat. The database fills the card in from the real item or list, only if the sender can see it, and never with claims. Older app versions see a plain line such as "Shared an item: Bike".
 > - Migration 025; tests `supabase/tests/group_chats/run.sh`, `MessageService.test.ts`, `ConversationScreen.test.tsx`, `SendToChatSheet.test.tsx`.
-> - Still to come: group chats for group gifts ("chip in") and Secret Santa, added when those features are built (each will get its own chat kind).
+> - Group gifts have their own chat kind, `gift` (migration 028): the organiser and everyone who chips in, and nobody can add anyone else. Secret Santa's chat is still to come.
 
 ### Sprint 3: List management and Dashboard polish
 All Small, mostly `DashboardScreen`, `ListDetailScreen`, and `GiftListRow`.
@@ -179,11 +179,14 @@ Reducing the effort of adding items and getting people onto a list.
 - #92 Share Card, #93 Premium List Themes, #202 Referral Programme, #203 Family Plan
 - #185 Interactive Onboarding
 
+### Group gifts (#73, without payments)
+> **Status (2026-12-17):** built, behind `group-gifts`. In an item's sheet, people giving from the list get "Go in on it together": it reserves the item for the group, opens a group gift chat and tells the list's other givers. The card shows the bar (`$220 of $349 · 2 people · $129 to go`), Chip in / change your share, the chat, and for the organiser I bought it, Change price and Call it off. List rows show "Group gift · $220 of $349" in place of the claim button. Once bought, people who chipped in are told what they owe and the organiser ticks them off as paid. No money moves through the app. The list's owner sees none of it; people who chipped in see who pledged what, other givers only the total. Leaving the list, or releasing the group's reservation, calls off what you organised. Migration 028; tests `supabase/tests/group_gifts/run.sh`, `GroupGiftService.test.ts`, `GroupGift.test.tsx`.
+
 ### Later themes (re-plan after Sprint 12; not scheduled)
 | Theme | Features | Why deferred |
 |---|---|---|
 | Retailer integrations | #74, #181–184, #186, #198, #199, #215, #227, #67, #70, #177 | Depend on partner APIs and scraping legality |
-| Group gifting and payments | #73, #83, #88, #276, #265, #295 | Payments, compliance and Stripe review |
+| Group gifting and payments | #83, #88, #276, #265, #295 (#73 without payments is built, below) | Payments, compliance and Stripe review |
 | AI features | #78–79, #82, #197, #208, #212, #237–241, #296, #300 | Need a cost and privacy decision first |
 | Big platform bets | #230 web app, #231 iPad, #232–233 wearables, #234–236 voice, #87 and #260 offline | Each is its own project |
 | Marketplace, business and enterprise | #242–258, #262, #273–274, #292 | Different product and audience |
