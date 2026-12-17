@@ -106,3 +106,44 @@ export function occasionTitle(list: Pick<GiftList, 'title' | 'occasionKind'>, ow
   if (list.occasionKind === 'birthday' && ownerName) return `${ownerName}’s birthday`;
   return list.title || 'Gift day';
 }
+
+/** How long after the day the owner is offered "Who gave what" on a yearly occasion. */
+export const THANKS_WINDOW_DAYS = 60;
+
+/**
+ * The last time the occasion fell, on or before `today` (the server's
+ * `last_occasion_date()`, migration 027): null if it hasn't come yet.
+ */
+export function lastOccasion(day: string | null | undefined, repeats: boolean, today = new Date()): Date | null {
+  const date = parseDay(day);
+  if (!date) return null;
+  const now = startOfDay(today);
+  if (!repeats) return date <= now ? date : null;
+  let last = inYear(date, now.getFullYear());
+  if (last > now) last = inYear(date, now.getFullYear() - 1);
+  return last >= date ? last : null;
+}
+
+/**
+ * The day whose gifts the owner can look back on (#18), or null. A one-off
+ * occasion stays open once it has come; a yearly one for
+ * `THANKS_WINDOW_DAYS` after each time, so it doesn't sit on the list all year.
+ */
+export function thanksOccasion(
+  list: Pick<GiftList, 'occasionDate' | 'occasionRepeats'>,
+  today = new Date()
+): Date | null {
+  const last = lastOccasion(list.occasionDate, Boolean(list.occasionRepeats), today);
+  if (!last) return null;
+  if (list.occasionRepeats && -daysUntil(last, today) > THANKS_WINDOW_DAYS) return null;
+  return last;
+}
+
+/** "today", "yesterday", "3 days ago" or "on Dec 25" for a day that has come. */
+export function sinceLabel(date: Date, today = new Date()): string {
+  const ago = -daysUntil(date, today);
+  if (ago <= 0) return 'today';
+  if (ago === 1) return 'yesterday';
+  if (ago < 14) return `${ago} days ago`;
+  return `on ${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+}

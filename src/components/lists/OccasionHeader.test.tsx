@@ -68,4 +68,15 @@ describe('OccasionHeader', () => {
     expect(has(tree, 'occasion-calendar')).toBe(false);
     expect(texts(tree)).not.toContain('Reminders on');
   });
+
+  it('offers the owner "See who gave what" after the day, when thank-yous are on', () => {
+    const open = jest.fn();
+    const past = { title: 'Christmas', occasionKind: 'christmas' as const, occasionDate: inDays(-2), occasionRepeats: false, occasionReminders: true };
+    const tree = render({ list: past, isOwner: true, onWhoGaveWhat: open });
+    act(() => tree.root.find((n) => n.props.testID === 'occasion-who-gave-what' && n.props.onPress).props.onPress());
+    expect(open).toHaveBeenCalled();
+    expect(has(render({ list: past, isOwner: false, onWhoGaveWhat: open }), 'occasion-who-gave-what')).toBe(false);
+    expect(has(render({ list: { ...past, occasionDate: inDays(5) }, isOwner: true, onWhoGaveWhat: open }), 'occasion-who-gave-what')).toBe(false);
+    expect(has(render({ list: past, isOwner: true }), 'occasion-who-gave-what')).toBe(false);
+  });
 });

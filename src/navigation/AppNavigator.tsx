@@ -42,6 +42,7 @@ import { DashboardScreen } from '../screens/DashboardScreen';
 import { ListDetailScreen } from '../screens/ListDetailScreen';
 import { ItemFormScreen } from '../screens/ItemFormScreen';
 import { ListEditScreen } from '../screens/ListEditScreen';
+import { WhoGaveWhatScreen } from '../screens/WhoGaveWhatScreen';
 import { UserProfileScreen } from '../screens/UserProfileScreen';
 import { AccountSettingsScreen } from '../screens/AccountSettingsScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
@@ -84,6 +85,8 @@ export type AppStackParamList = {
   AddItem: { listId: string; shared?: SharedItemDraft };
   EditItem: { listId: string; itemId: string };
   ListEdit: { listId: string };
+  /** After a list's occasion, who gave what (owner only). */
+  WhoGaveWhat: { listId: string };
   UserProfileScreen: undefined;
   AccountSettings: undefined;
   NotificationSettings: undefined;
@@ -164,6 +167,7 @@ const ListsStack = () => {
       <AppStack.Screen name="AddItem" component={ItemFormScreen} options={{ presentation: 'modal', title: 'Add Item' }} />
       <AppStack.Screen name="EditItem" component={ItemFormScreen} options={{ presentation: 'modal', title: 'Edit Item' }} />
       <AppStack.Screen name="ListEdit" component={ListEditScreen} options={{ title: 'Edit List' }} />
+      <AppStack.Screen name="WhoGaveWhat" component={WhoGaveWhatScreen} options={{ title: 'Who gave what' }} />
     </AppStack.Navigator>
   );
 };

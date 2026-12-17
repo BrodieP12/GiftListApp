@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 import { GiftList } from '../../types/models';
-import { countdownFor, formatDay, occasionTitle } from '../../utils/occasions';
+import { countdownFor, formatDay, occasionTitle, thanksOccasion } from '../../utils/occasions';
 import { CalendarService } from '../../services/CalendarService';
 import { CrashLogger } from '../../services/LoggingService';
 import { posthog } from '../../config/posthog';
@@ -12,7 +12,8 @@ import { posthog } from '../../config/posthog';
  * The top of a list with an occasion (#19, #34): the day, how long to go,
  * "Add to calendar", and for people it's shared with, whether reminders are
  * on. For the owner of a list with no date, a small "When's the day?" card
- * that opens list settings and can be closed for good.
+ * that opens list settings and can be closed for good. After the day, the
+ * owner gets "See who gave what" (#18) when `onWhoGaveWhat` is given.
  */
 interface OccasionHeaderProps {
   list: Pick<GiftList, 'title' | 'occasionKind' | 'occasionDate' | 'occasionRepeats' | 'occasionReminders'>;
@@ -24,11 +25,13 @@ interface OccasionHeaderProps {
   /** Whether the owner closed the "When's the day?" card. */
   promptClosed?: boolean;
   onClosePrompt?: () => void;
+  /** Opens "Who gave what" (owner only, with `thank-yous` on). */
+  onWhoGaveWhat?: () => void;
 }
 
 /** The occasion strip at the top of a list. */
 export const OccasionHeader = ({
-  list, isOwner, ownerName, onAddDate, promptClosed, onClosePrompt,
+  list, isOwner, ownerName, onAddDate, promptClosed, onClosePrompt, onWhoGaveWhat,
 }: OccasionHeaderProps) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
@@ -77,7 +80,10 @@ export const OccasionHeader = ({
     }
   };
 
+  const showThanks = isOwner && Boolean(onWhoGaveWhat) && thanksOccasion(list) !== null;
+
   return (
+    <>
     <View style={styles.card} testID="occasion-header">
       <View style={{ flex: 1 }}>
         <Text style={styles.sub}>{formatDay(countdown.date)}{list.occasionRepeats ? ' · every year' : ''}</Text>
@@ -98,6 +104,17 @@ export const OccasionHeader = ({
         </TouchableOpacity>
       )}
     </View>
+    {showThanks && (
+      <TouchableOpacity style={styles.card} onPress={onWhoGaveWhat} accessibilityRole="button" testID="occasion-who-gave-what">
+        <FontAwesome5 name="gift" size={16} color={colors.primary} style={{ marginRight: 12 }} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>See who gave what</Text>
+          <Text style={styles.sub}>Tick off your thank-yous, or send one. Only you see this.</Text>
+        </View>
+        <FontAwesome5 name="chevron-right" size={12} color={colors.textDim} />
+      </TouchableOpacity>
+    )}
+    </>
   );
 };
 

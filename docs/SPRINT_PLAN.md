@@ -150,6 +150,7 @@ Reducing the effort of adding items and getting people onto a list.
 - #15 Currency auto-detection, #145 App version and changelog, #146 Scheduled night mode, #30 Accessibility Mode (do it after the Bug Sprint 2 style and memoization cleanup, since it touches every hard-coded font size)
 
 ### Sprint 7: After the occasion
+> **Status (2026-12-17):** #18 is built, behind `thank-yous`. Once a list's occasion has come, its owner gets "See who gave what" at the top of the list (for a yearly occasion, for 60 days after each time). It shows each gift and who gave it, `n of m thanked`, Thank (quick phrases and a message; friends get it in their chat, anyone else as a "thank_you" notification) or "Just mark as thanked", and gifts that weren't on the list can be added. Before the day the server refuses, and gifts claimed after the day stay hidden for next time. Migration 027: `gift_thanks`, `last_occasion_date()`, `get_gift_givers()`, `set_gift_thanked()`, `send_thank_you()`. Tests: `supabase/tests/thank_yous/run.sh`, `ThankYouService.test.ts`, `WhoGaveWhatScreen.test.tsx`. Not started: #148, #44, #55.
 - #18 Thank You Tracker, #148 Batch Thank-You, #44 Gift Unwrapping Feed, #55 Thank-you photo or video
 - #35 Post-Occasion Recap, #53 Resale Suggestions, #14 "Charity Instead"
 - #156 Emoji reactions, #157 Wish counter, #155 Mark all claims as seen

@@ -130,6 +130,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   // The list itself, for its occasion (the occasions flag); reloaded when the
   // screen comes back from list settings.
   const occasionsOn = useFlag(FeatureFlags.occasions);
+  const thankYousOn = useFlag(FeatureFlags.thankYous);
   const [listInfo, setListInfo] = useState<GiftList | null>(null);
   const [occasionPromptClosed, setOccasionPromptClosed] = useState(true);
   useEffect(() => {
@@ -437,6 +438,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                 onAddDate={isOwner ? () => navigation.navigate('ListEdit', { listId }) : undefined}
                 promptClosed={occasionPromptClosed}
                 onClosePrompt={closeOccasionPrompt}
+                onWhoGaveWhat={isOwner && thankYousOn ? () => navigation.navigate('WhoGaveWhat', { listId }) : undefined}
               />
             )}
             {items.length > 0 ? (

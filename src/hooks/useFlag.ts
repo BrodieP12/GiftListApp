@@ -41,6 +41,8 @@ export const FeatureFlags = {
   chatCards: 'chat-cards',
   /** Occasion dates on lists, countdowns, reminders to givers and "Add to calendar" (#19/#20/#34). */
   occasions: 'occasions',
+  /** After a list's day, "Who gave what" for its owner, with thank-yous (#18); see ThankYouService. */
+  thankYous: 'thank-yous',
 } as const;
 
 /** The name of one feature flag. */

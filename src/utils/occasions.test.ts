@@ -42,3 +42,31 @@ describe('occasions', () => {
     expect(occasionTitle({ title: 'Christmas 2026', occasionKind: 'christmas' }, 'Sam')).toBe('Christmas 2026');
   });
 });
+
+describe('thank-you window (#18)', () => {
+  const { lastOccasion, thanksOccasion, sinceLabel } = jest.requireActual('./occasions');
+  const at = (y: number, m: number, d: number) => new Date(y, m - 1, d);
+
+  it('knows the last time an occasion fell', () => {
+    expect(lastOccasion('2026-12-25', false, at(2026, 12, 27))).toEqual(at(2026, 12, 25));
+    expect(lastOccasion('2026-12-25', false, at(2026, 12, 17))).toBeNull();
+    expect(lastOccasion('1990-03-02', true, at(2026, 12, 17))).toEqual(at(2026, 3, 2));
+    expect(lastOccasion('1990-12-25', true, at(2026, 12, 17))).toEqual(at(2025, 12, 25));
+    // A yearly day that starts later this year hasn't happened yet.
+    expect(lastOccasion('2026-12-25', true, at(2026, 12, 17))).toBeNull();
+  });
+
+  it('keeps a one-off day open, and a yearly one for 60 days', () => {
+    expect(thanksOccasion({ occasionDate: '2025-06-01', occasionRepeats: false }, at(2026, 12, 17))).toEqual(at(2025, 6, 1));
+    expect(thanksOccasion({ occasionDate: '1990-12-01', occasionRepeats: true }, at(2026, 12, 17))).toEqual(at(2026, 12, 1));
+    expect(thanksOccasion({ occasionDate: '1990-03-02', occasionRepeats: true }, at(2026, 12, 17))).toBeNull();
+    expect(thanksOccasion({ occasionDate: null, occasionRepeats: false }, at(2026, 12, 17))).toBeNull();
+  });
+
+  it('says how long ago it was', () => {
+    const today = at(2026, 12, 27);
+    expect(sinceLabel(at(2026, 12, 27), today)).toBe('today');
+    expect(sinceLabel(at(2026, 12, 26), today)).toBe('yesterday');
+    expect(sinceLabel(at(2026, 12, 25), today)).toBe('2 days ago');
+  });
+});

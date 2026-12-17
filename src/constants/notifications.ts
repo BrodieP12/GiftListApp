@@ -116,6 +116,13 @@ export const DEFAULT_EVENT_CONFIGS: Record<NotificationEventType, NotificationEv
     bodyTemplate: '{{count}} gifts on the list are still unclaimed. Take a look?',
     includeActions: false,
   },
+  thank_you: {
+    enabled: true,
+    kind: 'standard',
+    titleTemplate: '{{name}} says thank you',
+    bodyTemplate: '{{message}}',
+    includeActions: false,
+  },
 };
 
 /** A fresh copy of the default notification preferences. */
@@ -315,6 +322,19 @@ export const NOTIFICATION_EVENT_META: NotificationEventMeta[] = [
     variables: [
       { key: 'occasion', label: 'Occasion', sample: 'Sam’s birthday' },
       { key: 'count', label: 'Unclaimed Gifts', sample: '5' },
+    ],
+  },
+  {
+    type: 'thank_you',
+    label: 'Thank-yous',
+    description: 'When someone thanks you for a gift. Friends’ thank-yous come as chat messages instead.',
+    icon: 'heart',
+    categoryId: 'list_activity',
+    supportsActions: false,
+    actionSummary: 'Tap to open GiftList',
+    variables: [
+      { key: 'name', label: 'Their Name', sample: 'Sam' },
+      { key: 'message', label: 'Their Message', sample: 'Thank you so much for the bike!' },
     ],
   },
 ];

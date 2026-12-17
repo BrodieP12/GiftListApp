@@ -143,6 +143,9 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
   `supabase/tests/occasions/run.sh` covers occasion reminders (026): two
   weeks and three days before, only to people who haven't claimed anything,
   never the owner, once each, and again next year for yearly occasions.
+  `supabase/tests/thank_yous/run.sh` covers thank-yous (027): a friend's
+  goes into your chat, anyone else's is a "thank_you" push titled
+  "Sam says thank you" with the message as its text.
 
 ## Undo
 
