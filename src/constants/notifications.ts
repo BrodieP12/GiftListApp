@@ -151,6 +151,13 @@ export const DEFAULT_EVENT_CONFIGS: Record<NotificationEventType, NotificationEv
     bodyTemplate: 'Tap to see who you’re getting a gift for. Keep it secret!',
     includeActions: false,
   },
+  order_tracking: {
+    enabled: true,
+    kind: 'standard',
+    titleTemplate: '{{itemName}} marked bought',
+    bodyTemplate: 'From your {{shop}} order. Other givers now see it as bought.',
+    includeActions: false,
+  },
 };
 
 /** A fresh copy of the default notification preferences. */
@@ -416,6 +423,19 @@ export const NOTIFICATION_EVENT_META: NotificationEventMeta[] = [
     actionSummary: 'Tap to see who you got',
     variables: [
       { key: 'exchangeName', label: 'Exchange Name', sample: 'Office Secret Santa' },
+    ],
+  },
+  {
+    type: 'order_tracking',
+    label: 'Order Updates',
+    description: 'When a forwarded order email marks a gift bought, or may include one.',
+    icon: 'shipping-fast',
+    categoryId: 'list_activity',
+    supportsActions: false,
+    actionSummary: 'Tap to see your deliveries',
+    variables: [
+      { key: 'itemName', label: 'Gift', sample: 'Red road bike' },
+      { key: 'shop', label: 'Shop', sample: 'Walmart' },
     ],
   },
 ];

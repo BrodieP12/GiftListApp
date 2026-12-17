@@ -44,6 +44,8 @@ import { ItemFormScreen } from '../screens/ItemFormScreen';
 import { ListEditScreen } from '../screens/ListEditScreen';
 import { WhoGaveWhatScreen } from '../screens/WhoGaveWhatScreen';
 import { ExchangeScreen } from '../screens/ExchangeScreen';
+import { DeliveriesScreen } from '../screens/DeliveriesScreen';
+import { OrderEmailScreen } from '../screens/OrderEmailScreen';
 import { UserProfileScreen } from '../screens/UserProfileScreen';
 import { AccountSettingsScreen } from '../screens/AccountSettingsScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
@@ -98,6 +100,10 @@ export type AppStackParamList = {
   Settings: undefined;
   ArchivedLists: undefined;
   Account: undefined;
+  /** Gifts bought, from forwarded order emails (email-tracking). */
+  Deliveries: undefined;
+  /** Setting up the order-email forwarding address. */
+  OrderEmail: undefined;
   Friends: undefined;
   Conversations: undefined;
   Conversation: { conversationId: string };
@@ -238,6 +244,8 @@ const ProfileStack = () => {
         options={{ title: 'Archived Lists' }}
       />
       <AppStack.Screen name="Account" component={AccountScreen} options={{ title: 'Account' }} />
+      <AppStack.Screen name="Deliveries" component={DeliveriesScreen} options={{ title: 'Deliveries' }} />
+      <AppStack.Screen name="OrderEmail" component={OrderEmailScreen} options={{ title: 'Track orders from email' }} />
     </AppStack.Navigator>
   );
 };

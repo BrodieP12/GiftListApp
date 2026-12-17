@@ -50,6 +50,7 @@ import { WhereToBuyRow } from './WhereToBuy';
 import { cheaperOffer } from '../../services/OffersService';
 import { FadeIn } from '../common/Motion';
 import { ClaimStageCard } from './ClaimStageCard';
+import { GiftOrderLine } from '../orders/GiftOrderLine';
 import { GoInTogether, GroupGiftCard } from './GroupGift';
 import { GroupGift } from '../../services/GroupGiftService';
 import { claimStatusText } from '../../utils/claimStages';
@@ -72,6 +73,8 @@ interface Props {
   insights?: ItemInsights;
   /** Claim stages (the claim-stages flag): Reserve, then the "Your gift" stepper. */
   claimStages?: boolean;
+  /** Order tracking (email-tracking): the order behind a gift the viewer reserved. */
+  emailTracking?: boolean;
   /** First name of whoever claimed it, for "Reserved by Jordan". */
   claimerName?: string | null;
   /** Moves the viewer's own claim on to a stage. */
@@ -93,7 +96,7 @@ interface Props {
 /** Bottom sheet with an item's full details, link, photo and (for non-owners) claim button. */
 export const ItemDetailModal = ({
   item, isOwner, currentUserId, onClose, onToggleClaim, onEdit, onDelete, insights,
-  claimStages = false, claimerName, onSetStage, onSendToChat,
+  claimStages = false, emailTracking = false, claimerName, onSetStage, onSendToChat,
   groupGifts = false, groupGift = null, ownerName, onGroupGiftChanged, onOpenChat,
 }: Props) => {
   const { colors } = useAppTheme();
@@ -420,6 +423,9 @@ export const ItemDetailModal = ({
                 onClose();
               }}
             />
+          )}
+          {!isOwner && !groupGift && claimStages && emailTracking && claim && isClaimedByMe && (
+            <GiftOrderLine itemId={item.id} stage={claim.stage} />
           )}
 
           {!isOwner && !groupGift && claimStages && !isClaimedByMe && (

@@ -9,7 +9,15 @@
  * gate: with no CRON_SECRET set they refuse every request.
  */
 export function hasCronSecret(headers: Headers, secret: string | undefined): boolean {
-  const given = headers.get('x-cron-secret') ?? '';
+  return hasSecretHeader(headers, 'x-cron-secret', secret);
+}
+
+/**
+ * True when header `name` holds `secret` (compared in constant time). Refuses
+ * every request when the secret is missing or shorter than 16 characters.
+ */
+export function hasSecretHeader(headers: Headers, name: string, secret: string | undefined): boolean {
+  const given = headers.get(name) ?? '';
   if (!secret || secret.length < 16 || given.length !== secret.length) return false;
   let diff = 0;
   for (let i = 0; i < secret.length; i++) diff |= secret.charCodeAt(i) ^ given.charCodeAt(i);

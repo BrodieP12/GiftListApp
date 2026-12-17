@@ -50,6 +50,8 @@ export const NotificationSettingsScreen = () => {
   const groupGiftsOn = useFlag(FeatureFlags.groupGifts);
   // And "names drawn", with gift exchanges.
   const secretSantaOn = useFlag(FeatureFlags.secretSanta);
+  // And order updates, with order tracking.
+  const emailTrackingOn = useFlag(FeatureFlags.emailTracking);
   const visibleEventMeta = useMemo(
     () => NOTIFICATION_EVENT_META.filter((meta) => {
       if (meta.type === 'price_drop') return priceTrackingOn;
@@ -58,9 +60,10 @@ export const NotificationSettingsScreen = () => {
       if (meta.type === 'thank_you') return thankYousOn;
       if (meta.type.startsWith('group_gift_')) return groupGiftsOn;
       if (meta.type === 'exchange_drawn') return secretSantaOn;
+      if (meta.type === 'order_tracking') return emailTrackingOn;
       return true;
     }),
-    [priceTrackingOn, claimStagesOn, occasionsOn, thankYousOn, groupGiftsOn, secretSantaOn]
+    [priceTrackingOn, claimStagesOn, occasionsOn, thankYousOn, groupGiftsOn, secretSantaOn, emailTrackingOn]
   );
 
   // One row per chat (a person, a group or a list's givers) and per active list.

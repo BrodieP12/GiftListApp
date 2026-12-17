@@ -153,6 +153,11 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
   `supabase/tests/gift_exchanges/run.sh` covers gift exchanges (029):
   everyone in an exchange gets "Names drawn for <name>" when the
   organiser draws.
+  `supabase/tests/order_tracking/run.sh` covers order tracking (030): at
+  most one "order_tracking" push per forwarded email ("Red road bike marked
+  bought" or "Is this order a gift?"), only to the person who forwarded it;
+  a delivered order gives the list owner the usual "A gift for you has
+  arrived", once per gift and never saying what, where from or who from.
 
 ## Undo
 

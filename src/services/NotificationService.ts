@@ -123,6 +123,8 @@ export function resolveNavigationTarget(
         };
       }
       return undefined;
+    case 'order_tracking':
+      return { tab: 'ProfileTab', screen: 'Deliveries' };
     case 'exchange_drawn':
       if (data.exchangeId) {
         return { tab: 'ListsTab', screen: 'Exchange', params: { exchangeId: data.exchangeId } };

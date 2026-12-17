@@ -47,6 +47,8 @@ export const FeatureFlags = {
   groupGifts: 'group-gifts',
   /** Gift exchanges / Secret Santa (#66): join by code, the server draws names, with its own chat; see ExchangeService. */
   secretSanta: 'secret-santa',
+  /** Order tracking from forwarded emails (#204, #221, #46): Deliveries; see OrderTrackingService. */
+  emailTracking: 'email-tracking',
 } as const;
 
 /** The name of one feature flag. */

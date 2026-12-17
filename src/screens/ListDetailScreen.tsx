@@ -119,6 +119,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   // which is what actually keeps claims hidden from the list owner.
   // Reserved / Bought / Delivered in place of Claim (the claim-stages flag).
   const claimStages = useFlag(FeatureFlags.claimStages);
+  const emailTracking = useFlag(FeatureFlags.emailTracking);
   const { items, loading, handleToggleClaim, handleSetStage, claimerNames = {} } = useListDetail(
     ownerId, listId, isOwner, currentUserId, claimStages
   );
@@ -732,6 +733,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
         }}
         insights={insights}
         claimStages={claimStages}
+        emailTracking={emailTracking}
         claimerName={claimerNameOf(openItem)}
         onSetStage={handleStageChange}
         onSendToChat={chatCards
