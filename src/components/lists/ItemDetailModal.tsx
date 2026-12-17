@@ -48,6 +48,7 @@ import { PriceHistoryCard } from './PriceHistoryCard';
 import { WatchPriceRow } from './WatchPrice';
 import { WhereToBuyRow } from './WhereToBuy';
 import { cheaperOffer } from '../../services/OffersService';
+import { FadeIn } from '../common/Motion';
 
 /** How long the copy button shows "Copied!" before going back to "Copy Link". */
 export const COPIED_FEEDBACK_MS = 2000;
@@ -178,6 +179,7 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
           )}
 
           {cheaper && cheaper.price !== null && (
+            <FadeIn style={styles.cheaperWrap}>
             <TouchableOpacity
               style={styles.cheaper}
               onPress={() => {
@@ -198,6 +200,7 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
                 <Text style={{ color: colors.success, fontWeight: '700' }}>{formatMoney(cheaper.price)}</Text>
               </Text>
             </TouchableOpacity>
+            </FadeIn>
           )}
 
           {(item.priority || (item.tags?.length ?? 0) > 0) && (
@@ -278,6 +281,7 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
           )}
 
           {linkBroken && (
+            <FadeIn style={styles.noticeWrap}>
             <View
               style={[styles.notice, { backgroundColor: colors.dangerBg, borderColor: colors.dangerBorder }]}
               testID="item-link-broken"
@@ -294,6 +298,7 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
                 </TouchableOpacity>
               )}
             </View>
+            </FadeIn>
           )}
 
           {tracking && <PriceHistoryCard itemId={item.id} target={alertTarget} />}
@@ -517,6 +522,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontWeight: '600',
     fontSize: 15,
   },
+  noticeWrap: { width: '100%' },
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -549,11 +555,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 15,
     textDecorationLine: 'line-through',
   },
+  cheaperWrap: {
+    marginTop: -6,
+    marginBottom: 12,
+  },
   cheaper: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: -6,
-    marginBottom: 12,
     minHeight: 32,
   },
   cheaperText: {

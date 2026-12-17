@@ -64,6 +64,7 @@ import { PRIORITY_ICONS, PRIORITY_LABELS } from '../../constants/itemPriority';
 import { ItemPriority } from '../../types/models';
 import { formatMoney } from '../../utils/price';
 import { droppedPrice, ItemInsights } from '../../hooks/useItemInsights';
+import { FadeIn } from '../common/Motion';
 
 /** Lines of description shown before "Read more". */
 export const DESCRIPTION_LINES = 3;
@@ -346,10 +347,12 @@ export const GiftItemRow = ({
                 </View>
               )}
               {item.url && linkBroken && (
-                <View style={styles.linkContainer} testID="row-link-broken">
-                  <FontAwesome5 name="unlink" size={11} color={colors.dangerText} style={{ marginRight: 4 }} />
-                  <Text style={[styles.linkText, { color: colors.dangerText }]}>Link may not work</Text>
-                </View>
+                <FadeIn rise={0}>
+                  <View style={styles.linkContainer} testID="row-link-broken">
+                    <FontAwesome5 name="unlink" size={11} color={colors.dangerText} style={{ marginRight: 4 }} />
+                    <Text style={[styles.linkText, { color: colors.dangerText }]}>Link may not work</Text>
+                  </View>
+                </FadeIn>
               )}
             </View>
 

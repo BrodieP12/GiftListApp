@@ -27,6 +27,7 @@ import {
 import { parsePriceInput, formatPriceForInput } from '../utils/price';
 import { parseUrlInput, MAX_URL_LENGTH, linkDomain } from '../utils/url';
 import { SharedItemDraft } from '../services/SharedContent';
+import { Reveal } from '../components/common/Motion';
 
 /**
  * ItemFormScreen
@@ -1002,7 +1003,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         value={form.name}
         onChangeText={(text) => setField('name', text)}
       />
-      {showFindOnline && (
+      <Reveal visible={showFindOnline}>
         <TouchableOpacity
           style={[styles.autoFillBtn, { borderColor: colors.primary, backgroundColor: colors.card }]}
           onPress={handleFindOnline}
@@ -1017,7 +1018,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
             {findingOnline ? 'Searching online...' : 'Find Online & Auto-Fill Missing Details'}
           </Text>
         </TouchableOpacity>
-      )}
+      </Reveal>
 
       <Text style={styles.label}>Allow Substitutions?</Text>
       <Switch

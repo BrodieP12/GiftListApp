@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert, TextInput
 } from 'react-native';
@@ -23,6 +23,7 @@ import { MuteButton } from '../components/common/MuteButton';
 import { isPresetTag, tagsInUse } from '../constants/itemTags';
 import { applyItemView, itemCountLabel, ItemSort, PriceDirection } from '../utils/itemFilters';
 import { useItemInsights } from '../hooks/useItemInsights';
+import { FadeIn, Reveal, RotatingChevron } from '../components/common/Motion';
 
 /** What the "Show" chips limit the list to: everything, a tag, unclaimed items, or broken links. */
 type ItemFilter = { kind: 'all' } | { kind: 'tag'; tag: string } | { kind: 'unclaimed' } | { kind: 'broken' };
@@ -118,6 +119,10 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   const anyClaimed = !isOwner && items.some((item) => item.claimStatus?.claimedBy);
   const brokenIds = insights.deadLinks && isOwner ? insights.brokenIds : null;
   const brokenCount = brokenIds ? items.filter((item) => brokenIds.has(item.id)).length : 0;
+  // Keeps the banner's wording steady while it slides away after the last link is fixed.
+  const lastBrokenCount = useRef(0);
+  if (brokenCount > 0) lastBrokenCount.current = brokenCount;
+  const bannerCount = brokenCount || lastBrokenCount.current;
   const brokenSignature = brokenIds ? [...brokenIds].sort().join(',') : '';
 
   // The chosen filter while it still applies (a tag spelled as its chip is).
@@ -309,7 +314,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
           ListHeaderComponent={
             items.length > 0 ? (
               <View style={styles.controls}>
-                {showBrokenBanner && (
+                <Reveal visible={showBrokenBanner}>
                   <View
                     style={[styles.banner, { backgroundColor: colors.dangerBg, borderColor: colors.dangerBorder }]}
                     testID="broken-links-banner"
@@ -317,10 +322,10 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                     <FontAwesome5 name="unlink" size={14} color={colors.dangerText} style={{ marginRight: 10 }} />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.bannerTitle, { color: colors.dangerText }]}>
-                        {brokenCount === 1 ? '1 link may not work' : `${brokenCount} links may not work`}
+                        {bannerCount === 1 ? '1 link may not work' : `${bannerCount} links may not work`}
                       </Text>
                       <Text style={[styles.bannerText, { color: colors.dangerText }]}>
-                        The shop may have moved or removed {brokenCount === 1 ? 'this item' : 'these items'}.
+                        The shop may have moved or removed {bannerCount === 1 ? 'this item' : 'these items'}.
                       </Text>
                     </View>
                     <TouchableOpacity
@@ -346,7 +351,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                       <FontAwesome5 name="times" size={14} color={colors.dangerText} />
                     </TouchableOpacity>
                   </View>
-                )}
+                </Reveal>
 
                 {(items.length > 1 || showTools) && (
                   <View style={styles.toolsRow}>
@@ -365,9 +370,11 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                           testID="item-search"
                         />
                         {search !== '' && (
-                          <TouchableOpacity onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} testID="item-search-clear">
-                            <FontAwesome5 name="times-circle" solid size={14} color={colors.textDim} />
-                          </TouchableOpacity>
+                          <FadeIn rise={0}>
+                            <TouchableOpacity onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} testID="item-search-clear">
+                              <FontAwesome5 name="times-circle" solid size={14} color={colors.textDim} />
+                            </TouchableOpacity>
+                          </FadeIn>
                         )}
                       </View>
                     )}
@@ -398,13 +405,13 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                             <Text style={[styles.badgeText, { color: toolsOpen ? colors.primary : colors.onPrimary }]}>{activeChoices}</Text>
                           </View>
                         )}
-                        <FontAwesome5 name={toolsOpen ? 'chevron-up' : 'chevron-down'} size={10} color={toolsOpen ? colors.onPrimary : colors.primary} />
+                        <RotatingChevron open={toolsOpen} color={toolsOpen ? colors.onPrimary : colors.primary} />
                       </TouchableOpacity>
                     )}
                   </View>
                 )}
 
-                {toolsOpen && showTools && (
+                <Reveal visible={toolsOpen && showTools}>
                   <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]} testID="list-tools-panel">
                     {showSort && (
                       <>
@@ -474,16 +481,18 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                       </>
                     )}
                   </View>
-                )}
+                </Reveal>
 
                 <View style={styles.countRow}>
                   <Text style={[styles.count, { color: colors.textDim }]} testID="item-count">
                     {isOwner ? 'Your list · ' : ''}{itemCountLabel(visibleItems.length, items.length)}
                   </Text>
                   {isFiltered && (
-                    <TouchableOpacity onPress={clearFilters} accessibilityRole="button" accessibilityLabel="Clear search and filters" hitSlop={8} testID="clear-filters">
-                      <Text style={[styles.count, { color: colors.primary }]}>Clear</Text>
-                    </TouchableOpacity>
+                    <FadeIn rise={0}>
+                      <TouchableOpacity onPress={clearFilters} accessibilityRole="button" accessibilityLabel="Clear search and filters" hitSlop={8} testID="clear-filters">
+                        <Text style={[styles.count, { color: colors.primary }]}>Clear</Text>
+                      </TouchableOpacity>
+                    </FadeIn>
                   )}
                 </View>
               </View>

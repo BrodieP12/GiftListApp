@@ -31,6 +31,7 @@ import { isUnder13 } from '../utils/age';
 import { useAuth } from '../hooks/useAuth';
 import { UpdateService } from '../services/UpdateService';
 import { WhatsNewService, latestKeyFor } from '../services/WhatsNewService';
+import { Reveal } from '../components/common/Motion';
 
 /**
  * CreateProfile
@@ -394,7 +395,7 @@ export const CreateProfile = ({ navigation }: any) => {
                 </TouchableOpacity>
               )}
 
-              {isMinor && (
+              <Reveal visible={isMinor}>
                 <View style={[styles.warningBox, { backgroundColor: themeColors.dangerBg }]}>
                   <View style={styles.warningHeader}>
                     <FontAwesome5 name="exclamation-triangle" size={14} color={themeColors.dangerText} />
@@ -416,7 +417,7 @@ export const CreateProfile = ({ navigation }: any) => {
                     keyboardType="email-address"
                   />
                 </View>
-              )}
+              </Reveal>
 
               <TouchableOpacity 
                 style={[styles.mainButton, { backgroundColor: themeColors.primary }]} 
@@ -500,7 +501,7 @@ export const CreateProfile = ({ navigation }: any) => {
                         label="I live in the EU or EEA"
                         themeColors={themeColors}
                       />
-                      {isEUUser && (
+                      <Reveal visible={isEUUser}>
                         <View style={{ marginTop: 12, borderTopWidth: 1, borderTopColor: themeColors.border, paddingTop: 12 }}>
                           <Checkbox
                             value={acceptedDataProcessing}
@@ -509,7 +510,7 @@ export const CreateProfile = ({ navigation }: any) => {
                             themeColors={themeColors}
                           />
                         </View>
-                      )}
+                      </Reveal>
                     </View>
 
                     <View style={[styles.card, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}>
