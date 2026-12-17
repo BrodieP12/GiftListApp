@@ -21,6 +21,18 @@ export const FeatureFlags = {
   under13ProfilePhotos: 'under-13-profile-photos',
   under13ItemPhotos: 'under-13-item-photos',
   under13ListCovers: 'under-13-list-covers',
+  /** "Continue with Google" on the login screen (#178); see GoogleSignInService. */
+  googleSignIn: 'google-sign-in',
+  /** Tappable invite links (https://gifttrack.app/list/CODE) in share messages, and opening them; see InviteLinks. */
+  inviteLinks: 'invite-links',
+  /** "Link may be broken" warnings from the server's link checks (#142/#165); see LinkHealthService. */
+  deadLinkDetection: 'dead-link-detection',
+  /** Price alerts, price history and the "Price drops" notification setting (#67/#227); see PriceTrackingService. */
+  priceTracking: 'price-tracking',
+  /** Shop icons and names on item links ("View on Amazon"); see RetailerIconService. */
+  shopIcons: 'shop-icons',
+  /** "Other shops" for an item and "Cheaper at…" hints; see OffersService. Each search spends Tavily credit. */
+  comparePrices: 'compare-prices',
 } as const;
 
 /** The name of one feature flag. */

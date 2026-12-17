@@ -5,6 +5,7 @@
  * the list is shared with, so only ordinary web links are accepted or opened.
  */
 import { Linking } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 
 /** The longest link the database accepts (items.url, migration 013). */
 export const MAX_URL_LENGTH = 2048;
@@ -48,13 +49,37 @@ export function linkDomain(url: string | null | undefined): string | null {
   return host ? host.toLowerCase().replace(/^www\./, '') : null;
 }
 
+/** How the in-app browser should look. */
+export interface InAppBrowserStyle {
+  /** The browser's toolbar color, to match the app's theme. */
+  toolbarColor?: string;
+}
+
 /**
- * Opens an item's store link in the browser. Anything that isn't an http(s)
- * link is ignored, so a list can't make someone's phone open another app.
+ * Opens an item's store link in an in-app browser (#166): a Chrome Custom
+ * Tab on Android, Safari View Controller on iOS. The person stays in
+ * GiftList and closes the page to come straight back to the list. If no
+ * in-app browser is available, it opens in the phone's browser instead.
+ *
+ * Anything that isn't an http(s) link is ignored, so a list can't make
+ * someone's phone open another app.
  */
-export async function openItemLink(url: string | null | undefined): Promise<void> {
+export async function openItemLink(
+  url: string | null | undefined,
+  style: InAppBrowserStyle = {},
+): Promise<void> {
   if (!url || !isWebUrl(url)) return;
-  if (await Linking.canOpenURL(url)) {
-    await Linking.openURL(url);
+  try {
+    await WebBrowser.openBrowserAsync(url, {
+      toolbarColor: style.toolbarColor,
+      showTitle: true,
+      enableBarCollapsing: true,
+      // Keep it part of GiftList in Android's recent apps, not a separate task.
+      createTask: false,
+    });
+  } catch {
+    if (await Linking.canOpenURL(url)) {
+      await Linking.openURL(url);
+    }
   }
 }

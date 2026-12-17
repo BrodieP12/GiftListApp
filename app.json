@@ -3,7 +3,7 @@
     "name": "GiftListApp",
     "slug": "giftlistapp",
     "scheme": "giftlistapp",
-    "version": "1.0.20",
+    "version": "1.1.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -20,7 +20,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "versionCode": 21,
+      "versionCode": 22,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -33,6 +33,25 @@
       "@react-native-community/datetimepicker",
       "expo-localization",
       "expo-notifications",
+      [
+        "expo-share-intent",
+        {
+          "androidIntentFilters": [
+            "text/*",
+            "image/*"
+          ],
+          "androidMultiIntentFilters": [
+            "image/*"
+          ],
+          "disableIOS": true
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "GiftList adds your gift occasions to your calendar so you don't miss them."
+        }
+      ],
       [
         "@sentry/react-native/expo",
         {
@@ -51,7 +70,7 @@
     "ios": {},
     "updates": {
       "url": "https://u.expo.dev/0e5d0093-91ec-45c8-b877-a96d82464ff4",
-      "checkAutomatically": "ON_LOAD",
+      "checkAutomatically": "ON_ERROR_RECOVERY",
       "fallbackToCacheTimeout": 0
     }
   }

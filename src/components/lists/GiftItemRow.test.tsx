@@ -3,6 +3,12 @@ import { Text } from 'react-native';
 import { act, create, ReactTestRenderer } from 'react-test-renderer';
 import { GiftItemRow, DESCRIPTION_LINES } from './GiftItemRow';
 import { GiftItem } from '../../types/models';
+import type { ItemInsights } from '../../hooks/useItemInsights';
+
+const noInsights: ItemInsights = {
+  deadLinks: false, priceTracking: false, shopIcons: false, comparePrices: false,
+  brokenIds: new Set(), latestPrices: new Map(), offers: new Map(), setItemOffers: jest.fn(),
+};
 
 jest.mock('@expo/vector-icons', () => ({ FontAwesome5: () => null }));
 jest.mock('react-native-gesture-handler', () => {
@@ -10,6 +16,7 @@ jest.mock('react-native-gesture-handler', () => {
   return { Swipeable: View };
 });
 jest.mock('../../config/posthog', () => ({ posthog: { capture: jest.fn() } }));
+jest.mock('../common/RetailerIcon', () => ({ RetailerIcon: () => null }));
 const { posthog } = jest.requireMock('../../config/posthog');
 
 const baseItem: GiftItem = {
@@ -22,7 +29,7 @@ const baseItem: GiftItem = {
   createdAt: null,
 };
 
-function render(item: Partial<GiftItem> = {}, isOwner = false) {
+function render(item: Partial<GiftItem> = {}, isOwner = false, insights?: Partial<ItemInsights>, claimedBy = '') {
   const full = { ...baseItem, ...item };
   let tree!: ReactTestRenderer;
   act(() => {
@@ -30,12 +37,13 @@ function render(item: Partial<GiftItem> = {}, isOwner = false) {
       <GiftItemRow
         {...full}
         item={full}
-        claim={{ itemId: full.id, claimedBy: '', listOwnerId: 'owner-1', claimedAt: null }}
+        claim={{ itemId: full.id, claimedBy, listOwnerId: 'owner-1', claimedAt: null }}
         onPress={jest.fn()}
         onDelete={jest.fn()}
         currentUserId="giver-1"
         isOwner={isOwner}
         onToggleClaim={jest.fn()}
+        insights={insights ? { ...noInsights, ...insights } : undefined}
       />
     );
   });
@@ -131,5 +139,41 @@ describe('GiftItemRow', () => {
     const shown = texts(tree);
     expect(shown).toEqual(expect.arrayContaining(['Tech', 'Music', '+2']));
     expect(shown).not.toContain('Gaming');
+  });
+});
+
+describe('GiftItemRow insights', () => {
+  const url = 'https://www.walmart.com/ip/1';
+
+  it('leaves the store link to the item sheet, keeping priority and tags', () => {
+    const tree = render({ url, priority: 'high', tags: ['Outdoors'] }, false, { shopIcons: true });
+    const shown = texts(tree);
+    expect(shown).toEqual(expect.arrayContaining(['Must Have', 'Outdoors']));
+    expect(shown.some((t) => t.includes('View'))).toBe(false);
+  });
+
+  it('says when the link may not work', () => {
+    const tree = render({ url }, true, { deadLinks: true, brokenIds: new Set(['item-1']) });
+    expect(texts(tree)).toContain('Link may not work');
+    expect(texts(render({ url }, true, { deadLinks: true }))).not.toContain('Link may not work');
+  });
+
+  it('shows a lower tracked price with the old one struck through', () => {
+    const latestPrices = new Map([['item-1', { price: 79.5, currency: 'USD', checkedAt: '2026-12-01' }]]);
+    const tree = render({ url }, false, { priceTracking: true, latestPrices });
+    expect(texts(tree)).toEqual(expect.arrayContaining(['$79.50', '$99.00']));
+    expect(byTestID(tree, 'row-price-drop').length).toBeGreaterThan(0);
+
+    const higher = new Map([['item-1', { price: 120, currency: 'USD', checkedAt: '2026-12-01' }]]);
+    expect(byTestID(render({ url }, false, { priceTracking: true, latestPrices: higher }), 'row-price-drop')).toHaveLength(0);
+  });
+
+  it('leaves other shops’ prices to the item sheet', () => {
+    const offers = new Map([[
+      'item-1',
+      { searchedAt: '2026-12-01', offers: [{ domain: 'target.com', url: 'https://target.com/p', title: 'x', price: 89, currency: 'USD' }] },
+    ]]);
+    const tree = render({ url }, false, { comparePrices: true, offers });
+    expect(texts(tree).some((t) => t.includes('Cheaper'))).toBe(false);
   });
 });

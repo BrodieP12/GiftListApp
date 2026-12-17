@@ -20,6 +20,7 @@ import { CrashLogger } from './src/services/LoggingService';
 import { posthog } from './src/config/posthog';
 import { initSentry } from './src/services/sentry';
 import * as SplashScreen from 'expo-splash-screen';
+import { ShareIntentProvider } from 'expo-share-intent';
 
 initSentry();
 
@@ -49,34 +50,38 @@ function App() {
   }, []);
 
   return (
-    <PostHogProvider
-      client={posthog}
-      autocapture={{ captureScreens: false, captureTouches: true }}
-      debug={__DEV__}
-    >
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        {/* Everything outside the navigators (e.g. NotificationBanner) reads safe-area insets. */}
-        <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-          <ErrorBoundary>
-            <ThemeProvider>
-              <AuthProvider>
-                <UpdateProvider>
-                  <FeedbackProvider>
-                    <FeedbackTrigger>
-                      <RootNavigator />
-                      <SeasonalEffect />
-                      <ThemedStatusBar />
-                      <WhatsNewPrompt onDone={handleWhatsNewDone} />
-                      <NotificationPrompt ready={whatsNewDone} />
-                    </FeedbackTrigger>
-                  </FeedbackProvider>
-                </UpdateProvider>
-              </AuthProvider>
-            </ThemeProvider>
-          </ErrorBoundary>
-        </SafeAreaProvider>
-      </GestureHandlerRootView>
-    </PostHogProvider>
+    // Outermost, as expo-share-intent asks: catches links and photos shared
+    // to GiftList from other apps; ShareIntentHandler (in RootNavigator) uses them.
+    <ShareIntentProvider>
+      <PostHogProvider
+        client={posthog}
+        autocapture={{ captureScreens: false, captureTouches: true }}
+        debug={__DEV__}
+      >
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          {/* Everything outside the navigators (e.g. NotificationBanner) reads safe-area insets. */}
+          <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+            <ErrorBoundary>
+              <ThemeProvider>
+                <AuthProvider>
+                  <UpdateProvider>
+                    <FeedbackProvider>
+                      <FeedbackTrigger>
+                        <RootNavigator />
+                        <SeasonalEffect />
+                        <ThemedStatusBar />
+                        <WhatsNewPrompt onDone={handleWhatsNewDone} />
+                        <NotificationPrompt ready={whatsNewDone} />
+                      </FeedbackTrigger>
+                    </FeedbackProvider>
+                  </UpdateProvider>
+                </AuthProvider>
+              </ThemeProvider>
+            </ErrorBoundary>
+          </SafeAreaProvider>
+        </GestureHandlerRootView>
+      </PostHogProvider>
+    </ShareIntentProvider>
   );
 }
 

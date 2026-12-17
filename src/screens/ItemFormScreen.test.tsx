@@ -14,6 +14,7 @@ jest.mock('../services/ListService', () => ({
     getList: jest.fn().mockResolvedValue(null),
     updateItem: jest.fn().mockResolvedValue(undefined),
     addItem: jest.fn().mockResolvedValue(undefined),
+    getMyTags: jest.fn().mockResolvedValue([]),
   },
 }));
 let mockAccountAutoRefine: boolean | null = null;
@@ -71,7 +72,7 @@ const mockUploadFromUrl = ImageUploadService.uploadItemImageFromUrl as jest.Mock
 const mockPicker = ImagePicker.launchImageLibraryAsync as jest.Mock;
 
 /** Renders the form for the given route and returns the tree and navigation mock. */
-async function renderForm(routeName: 'AddItem' | 'EditItem', params: Record<string, string>) {
+async function renderForm(routeName: 'AddItem' | 'EditItem', params: Record<string, unknown>) {
   const navigation = { goBack: jest.fn(), addListener: jest.fn(() => jest.fn()), dispatch: jest.fn() };
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
@@ -222,6 +223,17 @@ describe('priority and tags', () => {
     act(() => input(tree, 'Add your own tag').props.onSubmitEditing());
     expect(Alert.alert).toHaveBeenCalledWith('Tag Limit', expect.stringContaining('10'));
     expect(tree.root.findAll(n => n.props.testID === 'tag-Socks')).toHaveLength(0);
+  });
+
+  it('offers tags the user made on other items, so they needn\'t type them again', async () => {
+    (ListService.getMyTags as jest.Mock).mockResolvedValueOnce(['Beach Days', 'Books']);
+    const { tree } = await renderForm('AddItem', { listId: 'list-1' });
+    expect(ListService.getMyTags).toHaveBeenCalledWith('owner-1');
+    // Shown once each: "Books" is already a preset.
+    const chips = (id: string) => tree.root.findAll(n => n.props.testID === id && n.props.onPress).length;
+    expect(chips('tag-Books')).toBe(chips('tag-Tech'));
+    pressChip(tree, 'tag-Beach Days');
+    expect(chipChecked(tree, 'tag-Beach Days')).toBe(true);
   });
 
   it('shows an item\'s priority and tags when editing, and saves only what changed', async () => {
@@ -668,5 +680,70 @@ describe('item photos', () => {
     expect(mockAddItem).toHaveBeenCalledWith('list-1', 'owner-1', expect.objectContaining({
       imageUris: [stored('front')],
     }));
+  });
+});
+
+describe('shared from another app', () => {
+  const NAME = 'e.g. Lego Star Wars Set';
+  const carouselPhotos = (tree: renderer.ReactTestRenderer) =>
+    tree.root.find(n => Array.isArray(n.props.uris) && n.props.renderOverlay).props.uris as string[];
+  const pagePhotos = ['https://cdn.shop.example/mug-front.jpg', 'https://cdn.shop.example/mug-side.png'];
+
+  it('reads the shared link at once, bringing in its name, price and photos', async () => {
+    mockFetchMetadata.mockResolvedValueOnce({ title: 'Mug', price: 12, images: pagePhotos });
+    const { tree } = await renderForm('AddItem', {
+      listId: 'list-1',
+      shared: { url: 'https://shop.example/mug', title: 'Mug | Shop', imageUris: [] },
+    });
+    expect(mockFetchMetadata).toHaveBeenCalledWith('https://shop.example/mug');
+    expect(input(tree, 'https://...').props.value).toBe('https://shop.example/mug');
+    expect(input(tree, NAME).props.value).toBe('Mug');
+    expect(input(tree, '0.00').props.value).toBe('12.00');
+    expect(carouselPhotos(tree)).toEqual(pagePhotos);
+  });
+
+  it('puts shared photos first and adds the page’s after them, then saves them all', async () => {
+    mockFetchMetadata.mockResolvedValueOnce({ title: 'Mug', images: pagePhotos });
+    mockUploadLocal.mockResolvedValue(stored('shared'));
+    mockUploadFromUrl.mockImplementation(async (url: string) => stored(url.endsWith('.png') ? 'side' : 'front'));
+    const { tree } = await renderForm('AddItem', {
+      listId: 'list-1',
+      shared: { url: 'https://shop.example/mug', title: null, imageUris: ['file:///cache/shared.jpg'] },
+    });
+    expect(carouselPhotos(tree)).toEqual(['file:///cache/shared.jpg', ...pagePhotos]);
+
+    await press(tree, 'Save Item');
+    expect(mockUploadLocal).toHaveBeenCalledWith('file:///cache/shared.jpg', 'AddItem');
+    expect(mockAddItem).toHaveBeenCalledWith('list-1', 'owner-1', expect.objectContaining({
+      name: 'Mug', imageUris: [stored('shared'), stored('front'), stored('side')],
+    }));
+  });
+
+  it('uses the shared text as the name when the page gives none', async () => {
+    mockFetchMetadata.mockResolvedValueOnce({});
+    const { tree } = await renderForm('AddItem', {
+      listId: 'list-1',
+      shared: { url: 'https://shop.example/mug', title: 'Blue mug', imageUris: [] },
+    });
+    expect(input(tree, NAME).props.value).toBe('Blue mug');
+  });
+
+  it('takes just photos and a name when nothing links', async () => {
+    const { tree } = await renderForm('AddItem', {
+      listId: 'list-1',
+      shared: { url: null, title: 'Slippers', imageUris: ['file:///cache/a.jpg'] },
+    });
+    expect(mockFetchMetadata).not.toHaveBeenCalled();
+    expect(input(tree, NAME).props.value).toBe('Slippers');
+    expect(carouselPhotos(tree)).toEqual(['file:///cache/a.jpg']);
+  });
+
+  it('leaves shared photos out for an under-13 account without photo uploads', async () => {
+    mockPhotoUploads.itemPhotos = false;
+    const { tree } = await renderForm('AddItem', {
+      listId: 'list-1',
+      shared: { url: null, title: 'Slippers', imageUris: ['file:///cache/a.jpg'] },
+    });
+    expect(tree.root.findAll(n => Array.isArray(n.props.uris) && n.props.renderOverlay)).toHaveLength(0);
   });
 });

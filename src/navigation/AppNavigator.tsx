@@ -31,6 +31,9 @@ import { NotificationProvider } from '../hooks/useNotifications';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useThemedHeaderOptions } from '../theme/decor/useThemedHeaderOptions';
 import { navigationIntegration } from '../services/sentry';
+import { ShareIntentHandler } from '../components/common/ShareIntentHandler';
+import { useInviteLinks } from '../services/InviteLinks';
+import { FeatureFlags, useFlag } from '../hooks/useFlag';
 import { LoginScreen } from '../screens/LoginScreen';
 import { CreateProfile } from '../screens/CreateProfile';
 import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
@@ -51,6 +54,7 @@ import { FriendsScreen } from '../screens/FriendsScreen';
 import { ConversationsScreen } from '../screens/ConversationsScreen';
 import { ConversationScreen } from '../screens/ConversationScreen';
 import { posthog } from '../config/posthog';
+import type { SharedItemDraft } from '../services/SharedContent';
 
 /** Screens available before the user is signed in. */
 export type AuthStackParamList = {
@@ -71,9 +75,11 @@ export type RecoveryStackParamList = {
  * screen can determine claim-visibility (owner vs. non-owner) without an
  * extra fetch. */
 export type AppStackParamList = {
-  Dashboard: undefined;
+  /** `joinCode`: from an invite link; opens the Join modal with it filled in. */
+  Dashboard: { joinCode?: string } | undefined;
   ListDetail: { listId: string; ownerId: string };
-  AddItem: { listId: string };
+  /** `shared`: something another app shared to GiftList (see `SharedContent`). */
+  AddItem: { listId: string; shared?: SharedItemDraft };
   EditItem: { listId: string; itemId: string };
   ListEdit: { listId: string };
   UserProfileScreen: undefined;
@@ -306,6 +312,21 @@ export const RootNavigator = () => {
   const { isDark, colors } = useAppTheme();
   const navigationRef = React.useRef<any>(null);
 
+  // Invite links (see InviteLinks): show the list's code on the Join modal.
+  // A link that arrives before navigation is ready waits for onReady.
+  const pendingInvite = React.useRef<string | null>(null);
+  const openInvite = React.useCallback((code: string) => {
+    const nav = navigationRef.current;
+    if (!nav?.isReady?.()) {
+      pendingInvite.current = code;
+      return;
+    }
+    pendingInvite.current = null;
+    nav.navigate('ListsTab', { screen: 'Dashboard', params: { joinCode: code } });
+  }, []);
+  const inviteLinksOn = useFlag(FeatureFlags.inviteLinks);
+  useInviteLinks(openInvite, inviteLinksOn && !loading && Boolean(user) && !isRecoveringPassword);
+
   if (loading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
@@ -335,6 +356,8 @@ export const RootNavigator = () => {
       {/* During password recovery Supabase holds a session, but the user
           isn't signed in until the new password is saved. */}
       {isRecoveringPassword ? <RecoveryNavigator /> : user ? <AppTabs /> : <AuthNavigator />}
+      {/* Links and photos shared from other apps; waits until signed in. */}
+      {user && !isRecoveringPassword && <ShareIntentHandler navigationRef={navigationRef} />}
     </NotificationProvider>
   );
 
@@ -344,6 +367,7 @@ export const RootNavigator = () => {
       ref={navigationRef}
       onReady={() => {
         navigationIntegration.registerNavigationContainer(navigationRef);
+        if (pendingInvite.current) openInvite(pendingInvite.current);
         posthog?.screen(navigationRef.current?.getCurrentRoute()?.name);
       }}
       onStateChange={() => {

@@ -13,15 +13,40 @@ const googleServicesFile =
   process.env.GOOGLE_SERVICES_JSON ||
   (fs.existsSync(localGoogleServices) ? './google-services.json' : undefined);
 
+// Tappable invite links (https://gifttrack.app/list/<code>, see
+// src/services/InviteLinks.ts) need the host baked into the build as a
+// verified Android App Link; a new host needs a new store build. The site in
+// web/ serves /.well-known/assetlinks.json there, which Android checks when
+// the app is installed or updated. Whether the app makes and reads invite
+// links is the `invite-links` PostHog flag. EXPO_PUBLIC_INVITE_LINK_HOST
+// overrides the host (e.g. for a staging domain).
+const inviteLinkHost =
+  process.env.EXPO_PUBLIC_INVITE_LINK_HOST?.trim().toLowerCase() || 'gifttrack.app';
+const inviteLinkFilters = inviteLinkHost
+  ? [
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        data: [
+          { scheme: 'https', host: inviteLinkHost, pathPrefix: '/list/' },
+          { scheme: 'https', host: inviteLinkHost, pathPrefix: '/join/' },
+        ],
+        category: ['BROWSABLE', 'DEFAULT'],
+      },
+    ]
+  : [];
+
 module.exports = {
   ...app.expo,
   android: {
     ...app.expo.android,
     ...(googleServicesFile ? { googleServicesFile } : {}),
+    intentFilters: [...(app.expo.android.intentFilters ?? []), ...inviteLinkFilters],
   },
   extra: {
     ...app.expo.extra,
     posthogProjectToken: process.env.EXPO_PUBLIC_POSTHOG_KEY,
     posthogHost: process.env.EXPO_PUBLIC_POSTHOG_HOST,
+    inviteLinkHost,
   },
 };

@@ -81,6 +81,16 @@ export const DEFAULT_EVENT_CONFIGS: Record<NotificationEventType, NotificationEv
     bodyTemplate: 'Tap to get the latest version.',
     includeActions: false,
   },
+  // Only sent as a push, by the server (migration 022): a watched item's
+  // price fell to the person's target. Listed in settings only while the
+  // price-tracking flag is on.
+  price_drop: {
+    enabled: true,
+    kind: 'standard',
+    titleTemplate: 'Price drop',
+    bodyTemplate: '"{{itemName}}" is now {{price}}.',
+    includeActions: false,
+  },
 };
 
 /** A fresh copy of the default notification preferences. */
@@ -232,5 +242,18 @@ export const NOTIFICATION_EVENT_META: NotificationEventMeta[] = [
     supportsActions: false,
     actionSummary: 'Tap to update',
     variables: [],
+  },
+  {
+    type: 'price_drop',
+    label: 'Price Drops',
+    description: 'When an item you watch drops to your target price.',
+    icon: 'tag',
+    categoryId: 'list_activity',
+    supportsActions: false,
+    actionSummary: 'Tap to view the list',
+    variables: [
+      { key: 'itemName', label: 'Item Name', sample: 'Red Bike' },
+      { key: 'price', label: 'Price', sample: '$199.50' },
+    ],
   },
 ];

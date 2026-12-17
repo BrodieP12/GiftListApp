@@ -30,6 +30,8 @@ interface JoinListModalProps {
   onClose: () => void;
   onJoin: (code: string) => Promise<void> | void;
   loading?: boolean;
+  /** A code to start with, e.g. from an invite link. */
+  initialCode?: string;
 }
 
 export const JoinListModal = ({
@@ -37,6 +39,7 @@ export const JoinListModal = ({
   onClose,
   onJoin,
   loading = false,
+  initialCode,
 }: JoinListModalProps) => {
   const [code, setCode] = useState('');
   const [isFocused, setIsFocused] = useState(false);
@@ -45,10 +48,10 @@ export const JoinListModal = ({
 
   useEffect(() => {
     if (visible) {
-      setCode('');
+      setCode(initialCode ?? '');
       setIsFocused(false);
     }
-  }, [visible]);
+  }, [visible, initialCode]);
 
   const sanitizedCode = code.trim().toUpperCase();
   const isValidLength = sanitizedCode.length === 7;

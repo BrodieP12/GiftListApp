@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
 import { useAuth } from '../hooks/useAuth';
@@ -7,6 +7,7 @@ import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { ThemePattern } from '../theme/decor/ThemePattern';
 import { GiftList } from '../types/models';
 import { StackNavigationProp } from '@react-navigation/stack';
+import { RouteProp } from '@react-navigation/native';
 import { AppStackParamList } from '../navigation/AppNavigator';
 import { Button } from '../components/common/Button';
 import { CreateListModal } from '../components/modals/CreateList';
@@ -46,9 +47,14 @@ import { PostHogLogger } from '../services/PostHogLogger';
  *   membership check/insert server-side.
  */
 type DashboardNavProp = StackNavigationProp<AppStackParamList, 'Dashboard'>;
+type DashboardRouteProp = RouteProp<AppStackParamList, 'Dashboard'>;
 
-/** My Lists: the user's own lists and lists shared with them, with create/join/archive/delete. */
-export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }) => {
+/**
+ * My Lists: the user's own lists and lists shared with them, with
+ * create/join/archive/delete. `joinCode` (from an invite link, see
+ * `InviteLinks`) opens the Join modal with that code filled in.
+ */
+export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNavProp; route?: DashboardRouteProp }) => {
   const { user } = useAuth();
   const { ownedLists, sharedLists, loading, createList, archiveList, deleteList, joinList } = useLists(user?.uid);
   const { colors } = useAppTheme();
@@ -62,6 +68,16 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
 
   const [joinModalVisible, setJoinModalVisible] = useState(false);
   const [joinLoading, setJoinLoading] = useState(false);
+  const [inviteCode, setInviteCode] = useState<string | undefined>(undefined);
+
+  // An invite link was opened: offer to join that list (joining is still a tap).
+  const joinCodeParam = route?.params?.joinCode;
+  useEffect(() => {
+    if (!joinCodeParam) return;
+    setInviteCode(joinCodeParam);
+    setJoinModalVisible(true);
+    navigation.setParams({ joinCode: undefined });
+  }, [joinCodeParam, navigation]);
 
   const [archiveDeleteTargetId, setArchiveDeleteTargetId] = useState<string | null>(null);
   const [confirmDeleteVisible1, setConfirmDeleteVisible1] = useState(false);
@@ -111,6 +127,7 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
       await joinList(code.trim().toUpperCase());
       posthog?.capture('list_joined');
       setJoinModalVisible(false);
+      setInviteCode(undefined);
       Alert.alert('Joined!', 'You now have access to that list.');
     } catch (error) {
       Alert.alert('Error', (error as Error).message || 'Invalid share code.');
@@ -250,9 +267,10 @@ export const DashboardScreen = ({ navigation }: { navigation: DashboardNavProp }
       {/* Join by Share Code Modal */}
       <JoinListModal
         visible={joinModalVisible}
-        onClose={() => setJoinModalVisible(false)}
+        onClose={() => { setJoinModalVisible(false); setInviteCode(undefined); }}
         onJoin={handleJoinList}
         loading={joinLoading}
+        initialCode={inviteCode}
       />
 
       <ConfirmationModal

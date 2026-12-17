@@ -3,8 +3,10 @@
  *
  * Renders a single gift item as a swipeable row (used inside a list's item
  * FlatList on the list detail screen). Shows the item's image/placeholder,
- * name, price, description, and optional "substitutions OK" badge and
- * external link, plus a claim button.
+ * name, price, description, and optional "substitutions OK" badge, plus a
+ * claim button. The store link isn't on the row: it's in the item sheet
+ * ("Open on <Shop>", "See where it's sold"), which keeps rows short and
+ * leaves room for the priority and tags.
  *
  * Also shows, for everyone looking at the list:
  * - the item's priority (#1): a coloured stripe down the left edge and a
@@ -15,6 +17,12 @@
  *   "Read more" / "Show less" toggle (#150). To know whether it runs over,
  *   an invisible full copy is laid out once (again only if the description
  *   changes) and then removed, so screen readers never read it twice.
+ *
+ * With `insights` (each part behind its own flag, see useItemInsights), it
+ * changes what's already there rather than adding badges: "Link may not
+ * work" when the server found the link broken, and a lower tracked price
+ * with the owner's price struck under it. Shops and their prices are left
+ * to the item sheet.
  *
  * Key business rule: the list **owner** must never see who has claimed
  * their own gift items (to preserve the surprise), so the entire claim
@@ -49,12 +57,13 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import {GiftItem, GiftItemUI, ItemClaim} from '../../types/models';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { ThemeColors } from '../../theme/ThemeContext';
-import { linkDomain, openItemLink } from '../../utils/url';
 import { posthog } from '../../config/posthog';
 import { isChangedSinceClaimed } from '../../utils/claims';
 import { addedAgo } from '../../utils/time';
 import { PRIORITY_ICONS, PRIORITY_LABELS } from '../../constants/itemPriority';
 import { ItemPriority } from '../../types/models';
+import { formatMoney } from '../../utils/price';
+import { droppedPrice, ItemInsights } from '../../hooks/useItemInsights';
 
 /** Lines of description shown before "Read more". */
 export const DESCRIPTION_LINES = 3;
@@ -102,6 +111,8 @@ interface GiftItemRowProps extends GiftItemUI {
     currentUserId: string;
     isOwner: boolean;
     onToggleClaim: (itemId: string, currentClaimer: string | null) => void;
+    /** What the server knows about the list's items (broken links, prices, other shops). */
+    insights?: ItemInsights;
 }
 
 /**
@@ -121,6 +132,7 @@ export const GiftItemRow = ({
     currentUserId,
     isOwner,
     onToggleClaim,
+    insights,
 }: GiftItemRowProps) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
@@ -180,6 +192,8 @@ export const GiftItemRow = ({
   const priorityStyle = priority ? priorityColors(priority, colors) : null;
   const tags = item.tags ?? [];
   const addedLabel = addedAgo(item.createdAt);
+  const linkBroken = Boolean(insights?.deadLinks && insights.brokenIds.has(item.id));
+  const lowerPrice = insights?.priceTracking && item.url ? droppedPrice(item, insights.latestPrices.get(item.id)) : null;
 
   /** Shows the whole description, or cuts it short again. */
   const toggleExpanded = () => {
@@ -234,7 +248,16 @@ export const GiftItemRow = ({
           <View style={styles.contentContainer}>
             <View style={styles.headerRow}>
               <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>{item.name}</Text>
-              <Text style={styles.price}>{displayPrice}</Text>
+              {lowerPrice !== null ? (
+                <View style={styles.priceStack} testID="row-price-drop">
+                  <Text style={styles.price}>{formatMoney(lowerPrice)}</Text>
+                  <Text style={[styles.priceWas, { color: colors.textDim }]} accessibilityLabel={`was ${displayPrice}`}>
+                    {displayPrice}
+                  </Text>
+                </View>
+              ) : (
+                <Text style={styles.price}>{displayPrice}</Text>
+              )}
             </View>
 
             {addedLabel && (
@@ -322,19 +345,14 @@ export const GiftItemRow = ({
                   <Text style={[styles.changedBadgeText, { color: colors.primary }]}>Changed since you claimed</Text>
                 </View>
               )}
-              {item.url && (
-                <TouchableOpacity
-                  onPress={() => {
-                    posthog?.capture('item_link_opened', { source: 'list_row', is_owner: isOwner, domain: linkDomain(item.url) });
-                    openItemLink(item.url);
-                  }}
-                  style={styles.linkContainer}
-                >
-                  <FontAwesome5 name="link" size={12} color={colors.primary} style={{ marginRight: 4 }} />
-                  <Text style={[styles.linkText, { color: colors.primary }]}>View Link</Text>
-                </TouchableOpacity>
+              {item.url && linkBroken && (
+                <View style={styles.linkContainer} testID="row-link-broken">
+                  <FontAwesome5 name="unlink" size={11} color={colors.dangerText} style={{ marginRight: 4 }} />
+                  <Text style={[styles.linkText, { color: colors.dangerText }]}>Link may not work</Text>
+                </View>
               )}
             </View>
+
           </View>
 
           {/* Claim Action — hidden entirely for the list owner so they can never
@@ -444,6 +462,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 11,
     marginBottom: 4,
   },
+  priceStack: {
+    alignItems: 'flex-end',
+  },
+  priceWas: {
+    fontSize: 12,
+    textDecorationLine: 'line-through',
+  },
+
   descriptionBlock: {
     marginBottom: 8,
   },

@@ -28,6 +28,19 @@ export function noteKey(note: ReleaseNote): string {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '1.1.0',
+    date: '2026-12-17',
+    title: 'GiftList 1.1: share, search and filter',
+    highlights: [
+      'Found something you want? In Chrome, Amazon or almost any app, tap Share, then GiftList. Pick a list and the name, price and photos fill in for you.',
+      'Share photos from your gallery or a screenshot too. They go on the new item, ahead of any photos from its link.',
+      'Store links now open inside GiftList. Close the page to jump straight back to your list.',
+      'Feel a little buzz when you claim a gift. Don’t want it? Turn off Vibration in Settings › Appearance.',
+      'Search any list, and tap Filter to sort by price (tap Price again for highest first) or show just the gifts nobody has claimed yet.',
+      'Tags you make are saved for next time: they show up as choices on every item you add.',
+    ],
+  },
+  {
     version: '1.0.20',
     update: 3,
     date: '2026-12-16',

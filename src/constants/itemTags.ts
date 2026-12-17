@@ -69,6 +69,25 @@ export function removeTag(tags: string[], tag: string): string[] {
   return tags.filter((t) => t.toLowerCase() !== unwanted);
 }
 
+/** Most of someone's own tags offered on the item form, besides the presets. */
+export const MAX_SAVED_TAGS = 20;
+
+/**
+ * The tags to offer on the item form: the owner's own tags from their other
+ * items (most used first, at most MAX_SAVED_TAGS), then the presets, then
+ * any other tag this item already has. No repeats, ignoring case.
+ */
+export function tagChoices(savedTags: string[], itemTags: string[]): string[] {
+  const choices: string[] = [];
+  const add = (tag: string) => {
+    if (!hasTag(choices, tag)) choices.push(tag);
+  };
+  savedTags.filter((tag) => !isPresetTag(tag)).slice(0, MAX_SAVED_TAGS).forEach(add);
+  PRESET_TAGS.forEach(add);
+  itemTags.forEach(add);
+  return choices;
+}
+
 /**
  * The tags used on `items`, for the list's filter bar: the most used first,
  * then A to Z. Tags that differ only in case count as one, spelled as first

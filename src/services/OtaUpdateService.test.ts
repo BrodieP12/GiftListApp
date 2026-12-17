@@ -8,6 +8,8 @@ import {
 
 jest.mock('expo-updates', () => ({
   isEnabled: true,
+  checkAutomatically: 'ON_ERROR_RECOVERY',
+  UpdatesCheckAutomaticallyValue: { ON_LOAD: 'ON_LOAD', ON_ERROR_RECOVERY: 'ON_ERROR_RECOVERY' },
   checkForUpdateAsync: jest.fn(),
   fetchUpdateAsync: jest.fn(),
   reloadAsync: jest.fn(),
@@ -132,5 +134,38 @@ describe('OtaUpdateService.updateNow', () => {
     await expect(OtaUpdateService.updateNow()).resolves.toBe(false);
     expect(mocked.checkForUpdateAsync).not.toHaveBeenCalled();
     expect(OtaUpdateService.takeApplyRequest()).toBe(false);
+  });
+});
+
+describe('OtaUpdateService.checkOnLaunch', () => {
+  const g = globalThis as { __DEV__?: boolean };
+  const originalDev = g.__DEV__;
+  const updates = Updates as { checkAutomatically: string | null };
+  beforeEach(() => {
+    g.__DEV__ = false;
+    updates.checkAutomatically = 'ON_ERROR_RECOVERY';
+    jest.clearAllMocks();
+  });
+  afterAll(() => {
+    g.__DEV__ = originalDev;
+  });
+
+  it('checks and downloads at launch when the build leaves that to the app', async () => {
+    mocked.checkForUpdateAsync.mockResolvedValue({ isAvailable: true } as any);
+    mocked.fetchUpdateAsync.mockResolvedValue({ isNew: true } as any);
+    await expect(OtaUpdateService.checkOnLaunch()).resolves.toBe(true);
+    expect(mocked.fetchUpdateAsync).toHaveBeenCalled();
+  });
+
+  it('leaves it to expo-updates on builds that still check natively (before 1.1.0)', async () => {
+    updates.checkAutomatically = 'ON_LOAD';
+    await expect(OtaUpdateService.checkOnLaunch()).resolves.toBe(false);
+    expect(mocked.checkForUpdateAsync).not.toHaveBeenCalled();
+  });
+
+  it('does nothing in development', async () => {
+    g.__DEV__ = true;
+    await expect(OtaUpdateService.checkOnLaunch()).resolves.toBe(false);
+    expect(mocked.checkForUpdateAsync).not.toHaveBeenCalled();
   });
 });

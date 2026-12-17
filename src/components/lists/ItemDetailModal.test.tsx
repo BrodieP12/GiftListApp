@@ -9,6 +9,10 @@ jest.mock('@expo/vector-icons', () => ({ FontAwesome5: () => null }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn().mockResolvedValue(true) }));
 jest.mock('../../config/posthog', () => ({ posthog: { capture: jest.fn() } }));
 jest.mock('../common/PhotoCarousel', () => ({ PhotoCarousel: () => null }));
+jest.mock('../common/RetailerIcon', () => ({ RetailerIcon: () => null }));
+jest.mock('./PriceHistoryCard', () => ({ PriceHistoryCard: () => null }));
+jest.mock('./WatchPrice', () => ({ WatchPriceRow: () => null }));
+jest.mock('./WhereToBuy', () => ({ WhereToBuyRow: () => null }));
 const { posthog } = jest.requireMock('../../config/posthog');
 
 const item = {
@@ -103,5 +107,63 @@ describe('ItemDetailModal priority, tags and added date', () => {
     const tree = render(<ItemDetailModal item={{ ...item, priority: null, tags: [] }} {...props} />);
     expect(tree.root.findAll((n) => n.props.testID === 'item-priority-tags')).toHaveLength(0);
     act(() => tree.unmount());
+  });
+});
+
+describe('ItemDetailModal insights', () => {
+  const insights = (extra: object = {}) => ({
+    deadLinks: false, priceTracking: false, shopIcons: false, comparePrices: false,
+    brokenIds: new Set<string>(), latestPrices: new Map(), offers: new Map(), setItemOffers: jest.fn(), ...extra,
+  });
+  const has = (tree: ReactTestRenderer, id: string) => tree.root.findAll((n) => n.props.testID === id).length > 0;
+  const hasType = (tree: ReactTestRenderer, name: string) =>
+    tree.root.findAll((n) => typeof n.type === 'function' && (n.type as { name?: string }).name === name).length > 0;
+
+  it('shows nothing new with every flag off', () => {
+    const tree = render(<ItemDetailModal item={item} {...props} insights={insights()} />);
+    expect(allText(tree)).toContain('Open Link');
+    expect(has(tree, 'item-link-broken')).toBe(false);
+    expect(hasType(tree, 'WatchPriceRow')).toBe(false);
+    expect(hasType(tree, 'WhereToBuyRow')).toBe(false);
+  });
+
+  it('offers the owner "Update link" for a broken link', () => {
+    const onEdit = jest.fn();
+    const tree = render(
+      <ItemDetailModal item={item} {...props} isOwner onEdit={onEdit} insights={insights({ deadLinks: true, brokenIds: new Set(['item-1']) })} />
+    );
+    expect(allText(tree)).toContain("The shop's page wasn't found on our last two checks.");
+    act(() => tree.root.find((n) => n.props.testID === 'update-link' && n.props.onPress).props.onPress());
+    expect(onEdit).toHaveBeenCalledWith(item);
+  });
+
+  it('lets only people buying watch the price', () => {
+    const on = insights({ priceTracking: true });
+    expect(hasType(render(<ItemDetailModal item={item} {...props} insights={on} />), 'WatchPriceRow')).toBe(true);
+    expect(hasType(render(<ItemDetailModal item={item} {...props} isOwner insights={on} />), 'WatchPriceRow')).toBe(false);
+  });
+
+  const cheaperOffers = new Map([[
+    'item-1',
+    { searchedAt: '2026-12-01', offers: [{ domain: 'target.com', url: 'https://target.com/p', title: 'x', price: 89, currency: 'USD' }] },
+  ]]);
+
+  it('tells people buying about a cheaper shop under the price', () => {
+    const tree = render(<ItemDetailModal item={item} {...props} insights={insights({ comparePrices: true, offers: cheaperOffers })} />);
+    expect(has(tree, 'item-cheaper')).toBe(true);
+    expect(allText(tree).some((t) => t.startsWith('Cheaper at Target'))).toBe(true);
+  });
+
+  it('keeps the cheaper shop from the owner and from items someone else claimed', () => {
+    const on = insights({ comparePrices: true, offers: cheaperOffers });
+    expect(has(render(<ItemDetailModal item={item} {...props} isOwner insights={on} />), 'item-cheaper')).toBe(false);
+    const taken = { ...item, claimStatus: { claimedBy: 'someone-else' } } as unknown as GiftItemUI;
+    expect(has(render(<ItemDetailModal item={taken} {...props} insights={on} />), 'item-cheaper')).toBe(false);
+  });
+
+  it('names the shop and offers "See where it\'s sold" when those flags are on', () => {
+    const tree = render(<ItemDetailModal item={item} {...props} insights={insights({ shopIcons: true, comparePrices: true })} />);
+    expect(allText(tree)).toContain('Open on Example');
+    expect(hasType(tree, 'WhereToBuyRow')).toBe(true);
   });
 });

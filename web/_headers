@@ -1,0 +1,4 @@
+# Android fetches this to verify the app; it must be plain JSON, no redirect.
+/.well-known/assetlinks.json
+  Content-Type: application/json
+  Access-Control-Allow-Origin: *

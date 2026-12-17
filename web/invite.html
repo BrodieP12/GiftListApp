@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>You're invited to a gift list – GiftList</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <!--
+    Shown for https://gifttrack.app/list/<CODE> when the link opens in a
+    browser: GiftList isn't installed, or this isn't an Android phone. With
+    the app installed (1.0.21+, invite-links flag on), Android opens the app
+    instead and this page is never seen.
+  -->
+  <main>
+    <div class="icon" aria-hidden="true">🎁</div>
+    <h1>You’re invited to a gift list</h1>
+    <p id="intro">Someone shared their GiftList with you.</p>
+
+    <div id="code-box" class="code-box" hidden>
+      <div class="label">List code</div>
+      <div id="code" class="code"></div>
+    </div>
+
+    <a id="open" class="button" hidden>Open in GiftList</a>
+    <a id="install" class="button secondary" href="https://play.google.com/apps/testing/com.brodiepasker.giftlistapp">Get GiftList for Android</a>
+
+    <ol class="steps">
+      <li>Install GiftList from the link above. It’s in testing, so tap “Become a tester” first.</li>
+      <li>Open it, tap <strong>Join List</strong> and enter the code.</li>
+    </ol>
+  </main>
+  <script>
+    (function () {
+      var TESTER_URL = 'https://play.google.com/apps/testing/com.brodiepasker.giftlistapp';
+      var PACKAGE = 'com.brodiepasker.giftlistapp';
+      var match = /^\/(?:list|join)\/([A-Za-z0-9]{7})\/?$/.exec(location.pathname);
+      if (!match) return;
+      var code = match[1].toUpperCase();
+      document.getElementById('code').textContent = code;
+      document.getElementById('code-box').hidden = false;
+      if (/android/i.test(navigator.userAgent)) {
+        // Opens the app if it's installed, else falls back to the tester page.
+        var open = document.getElementById('open');
+        open.href = 'intent://list/' + code + '#Intent;scheme=giftlistapp;package=' + PACKAGE +
+          ';S.browser_fallback_url=' + encodeURIComponent(TESTER_URL) + ';end';
+        open.hidden = false;
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -2,6 +2,7 @@ import { supabase } from '../api/supabase';
 import { GiftList, GiftItem } from '../types/models';
 import { mapRowToItem, mapRowToList } from './mappers';
 import { subscribeWithRefetch } from './realtime';
+import { tagsInUse } from '../constants/itemTags';
 
 /**
  * ListService
@@ -411,6 +412,21 @@ export const ListService = {
     if (!data || data.length === 0) {
       throw new Error('This item could not be updated. It may have been deleted.');
     }
+  },
+
+  /**
+   * The tags someone has put on their own items, across all their lists,
+   * most used first, so a tag they made once can be picked again. Empty on
+   * any error.
+   */
+  async getMyTags(ownerId: string): Promise<string[]> {
+    const { data, error } = await supabase
+      .from('items')
+      .select('tags')
+      .eq('owner_id', ownerId)
+      .limit(1000);
+    if (error) return [];
+    return tagsInUse((data ?? []).map((row: any) => ({ tags: Array.isArray(row.tags) ? row.tags : [] })));
   },
 
   /**

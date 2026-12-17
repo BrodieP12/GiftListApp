@@ -127,6 +127,7 @@ export function resolveNavigationTarget(
     case 'list_member_joined':
     case 'item_claimed':
     case 'item_unclaimed':
+    case 'price_drop':
       if (data.listId && data.ownerId) {
         return {
           tab: 'ListsTab',

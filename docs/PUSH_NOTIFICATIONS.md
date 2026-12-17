@@ -58,7 +58,7 @@ default) and the all-notifications switch, and only go to Android phones.
   now sends its version (`push_tokens.app_version`). Builds from before this
   change don't send it, so those phones get no update pushes until they run
   a build or OTA update that does.
-- **Play release** ("GiftList 1.0.21 is out"). Sent when `latest_version` in
+- **Play release** ("GiftList 1.1.0 is out"). Sent when `latest_version` in
   `app_config` goes up, to phones on an older version. That's the step that
   says the release is live, so nobody hears about it before they can
   install it. Tapping opens GiftList's Play listing. Lowering the version or
@@ -76,7 +76,7 @@ title, body)`. To send one by hand from the SQL editor, e.g. after a Play
 release without changing `app_config`:
 
 ```sql
-select public.send_app_update_push('store', '1.0.21', 'GiftList 1.0.21 is out', 'Tap to update and see what''s new.');
+select public.send_app_update_push('store', '1.1.0', 'GiftList 1.1.0 is out', 'Tap to update and see what''s new.');
 ```
 
 It returns how many phones it sent to.

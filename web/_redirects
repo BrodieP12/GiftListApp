@@ -1,0 +1,4 @@
+# Cloudflare Pages: every invite link shows the invite page (status 200, so
+# the address bar keeps /list/<CODE> for the page's script to read).
+/list/*  /invite  200
+/join/*  /invite  200
