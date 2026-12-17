@@ -9,6 +9,7 @@ import Svg, { Line, Polyline } from 'react-native-svg';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { PricePoint, PriceTrackingService, summarizePriceHistory } from '../../services/PriceTrackingService';
 import { formatMoney } from '../../utils/price';
+import { FadeIn } from '../common/Motion';
 
 const WIDTH = 280;
 const HEIGHT = 56;
@@ -48,6 +49,7 @@ export function PriceHistoryCard({ itemId, target }: { itemId: string; target: n
   const { line, targetY } = chartPoints(same, target);
 
   return (
+    <FadeIn style={styles.wrap}>
     <View style={[styles.card, { backgroundColor: colors.background }]} testID="price-history">
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Last 30 days</Text>
@@ -62,10 +64,12 @@ export function PriceHistoryCard({ itemId, target }: { itemId: string; target: n
         <Polyline points={line} fill="none" stroke={colors.success} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
       </Svg>
     </View>
+    </FadeIn>
   );
 }
 
 const styles = StyleSheet.create({
+  wrap: { width: '100%' },
   card: { width: '100%', borderRadius: 12, padding: 12, marginBottom: 12 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8, gap: 8 },
   title: { fontSize: 13, fontWeight: '700' },
