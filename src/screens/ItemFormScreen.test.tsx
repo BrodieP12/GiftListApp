@@ -75,6 +75,18 @@ const mockUploadLocal = ImageUploadService.uploadItemImage as jest.Mock;
 const mockUploadFromUrl = ImageUploadService.uploadItemImageFromUrl as jest.Mock;
 const mockPicker = ImagePicker.launchImageLibraryAsync as jest.Mock;
 
+const mounted: renderer.ReactTestRenderer[] = [];
+afterEach(() => {
+  // Unmount, so nothing on the form updates after the test has finished.
+  mounted.splice(0).forEach((tree) => {
+    try {
+      act(() => tree.unmount());
+    } catch {
+      // Already unmounted by the test.
+    }
+  });
+});
+
 /** Renders the form for the given route and returns the tree and navigation mock. */
 async function renderForm(routeName: 'AddItem' | 'EditItem', params: Record<string, unknown>) {
   const navigation = { goBack: jest.fn(), addListener: jest.fn(() => jest.fn()), dispatch: jest.fn() };
@@ -84,6 +96,7 @@ async function renderForm(routeName: 'AddItem' | 'EditItem', params: Record<stri
       <ItemFormScreen route={{ key: 'k', name: routeName, params } as any} navigation={navigation as any} />
     );
   });
+  mounted.push(tree);
   return { tree, navigation };
 }
 

@@ -1012,9 +1012,9 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         value={form.name}
         onChangeText={(text) => setField('name', text)}
       />
-      <Reveal visible={showFindOnline}>
+      <Reveal visible={showFindOnline} style={styles.findOnlineBlock}>
         <TouchableOpacity
-          style={[styles.autoFillBtn, { borderColor: colors.primary, backgroundColor: colors.card }]}
+          style={[styles.autoFillBtn, styles.findOnlineBtn, { borderColor: colors.primary, backgroundColor: colors.card }]}
           onPress={handleFindOnline}
           disabled={busy}
         >
@@ -1027,7 +1027,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
             {findingOnline ? 'Searching online...' : 'Find Online & Auto-Fill Missing Details'}
           </Text>
         </TouchableOpacity>
-        <SearchAllowanceNote refreshKey={searchesChanged} style={{ textAlign: 'center' }} />
+        <SearchAllowanceNote refreshKey={searchesChanged} style={styles.findOnlineNote} />
       </Reveal>
 
       <Text style={styles.label}>Allow Substitutions?</Text>
@@ -1401,7 +1401,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   photoChip: {
     flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6,
-    borderRadius: 14, backgroundColor: colors.mediaControl,
+    // A dark scrim, not the faint white one, so the white text stays readable
+    // on light photos.
+    borderRadius: 14, backgroundColor: colors.overlay,
   },
   photoChipText: { color: colors.onPrimary, fontSize: 12, fontWeight: '700' },
   photoFooter: {
@@ -1425,6 +1427,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   autoFillText: { fontSize: 13, fontWeight: '600' },
   linkFillBtn: { marginTop: 0 },
+  // Reveal clips its content, so the button can't use autoFillBtn's negative
+  // top margin (its top edge was cut off); the space below goes after the
+  // searches-left line instead of between it and the button.
+  findOnlineBlock: { paddingBottom: 20 },
+  findOnlineBtn: { marginTop: 0, marginBottom: 0 },
+  findOnlineNote: { textAlign: 'center' },
   linkFillBtnWithRefine: { marginBottom: 10 },
   refineLink: {
     flexDirection: 'row',
