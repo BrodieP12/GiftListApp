@@ -49,12 +49,13 @@ for round in $(seq 1 "$ROUNDS"); do
 
   adb logcat -c
   # Mostly taps and swipes; a few back/home presses (syskeys) and app
-  # switches, so it gets out of dead ends and back into the app.
+  # switches, so it gets out of dead ends and back into the app. The
+  # percentages must add up to exactly 100, or the monkey refuses to start.
   adb shell monkey -p "$PACKAGE" -s "$round_seed" \
     --throttle 200 \
-    --pct-touch 55 --pct-motion 20 --pct-nav 5 --pct-majornav 5 \
+    --pct-touch 60 --pct-motion 25 --pct-nav 5 --pct-majornav 5 \
     --pct-syskeys 3 --pct-appswitch 2 --pct-anyevent 0 --pct-trackball 0 \
-    --pct-flip 0 --pct-pinchzoom 0 --pct-rotation 0 \
+    --pct-flip 0 --pct-pinchzoom 0 --pct-rotation 0 --pct-permission 0 \
     --ignore-security-exceptions --monitor-native-crashes \
     -v -v "$EVENTS" >"$OUT/round-$round-monkey.log" 2>&1
   adb logcat -d -v time >"$OUT/round-$round-logcat.txt" 2>&1

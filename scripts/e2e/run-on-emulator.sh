@@ -40,7 +40,7 @@ fi
 if [ "${MONKEY_ROUNDS:-5}" != 0 ]; then
   echo "Running the monkey"
   "$ROOT/scripts/e2e/monkey.sh" "${MONKEY_EVENTS:-2000}" "${MONKEY_ROUNDS:-5}" "${MONKEY_SEED:-$RANDOM}" \
-    || { echo "::error::The app crashed or froze during random testing. See e2e-results/monkey/summary.txt."; status=1; }
+    || { echo "::error::Random testing found a crash or freeze, or the monkey stopped early. See the summary below."; status=1; }
 fi
 
 # Shown in the job log, so a look there is enough to see what happened.
