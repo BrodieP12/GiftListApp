@@ -1,0 +1,201 @@
+# Friends and chats between the two test accounts:
+#   B finds A by email and sends a friend request; A accepts.
+#   A messages B, B replies. A makes a group chat with B, sends a list into
+#   it, renames it and leaves it. A sends an item into the chat with B.
+#   A and B stop being friends at the end, so the next run starts fresh.
+appId: com.brodiepasker.giftlistapp
+name: friends-and-messages
+tags:
+  - signed-in
+  - two-accounts
+---
+# --- B: send A a friend request (unless they're already friends)
+- runFlow: ../subflows/as-account-b.yaml
+- tapOn: "Friends"
+- tapOn: "Find by @username or email..."
+- inputText: ${E2E_EMAIL}
+- pressKey: Enter
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "Add .* as a friend|Message .*|Added|.*[Rr]equest.*"
+    timeout: 20000
+- takeScreenshot: friends-01-search
+- runFlow:
+    when:
+      visible: "Add .* as a friend"
+    commands:
+      - tapOn: "Add .* as a friend"
+      - waitForAnimationToEnd
+      - takeScreenshot: friends-02-request-sent
+
+# --- A: accept
+- runFlow: ../subflows/as-account-a.yaml
+- tapOn: "Friends"
+- extendedWaitUntil:
+    visible: "Accept friend request from .*|Message .*"
+    timeout: 20000
+- takeScreenshot: friends-03-request
+- runFlow:
+    when:
+      visible: "Accept friend request from .*"
+    commands:
+      - tapOn: "Accept friend request from .*"
+- extendedWaitUntil:
+    visible: "Message .*"
+    timeout: 15000
+- takeScreenshot: friends-04-friends
+
+# A messages B
+- tapOn:
+    text: "Message .*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Message..."
+    timeout: 15000
+- tapOn: "Message..."
+- inputText: "Hi from Maestro A"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: "Hi from Maestro A"
+    timeout: 15000
+- takeScreenshot: messages-01-direct
+
+# A sends a list into the chat (with the chat-cards feature)
+- runFlow:
+    when:
+      visible:
+        id: "chat-attach"
+    commands:
+      - tapOn:
+          id: "chat-attach"
+      - extendedWaitUntil:
+          visible:
+            id: "share-card-picker"
+          timeout: 10000
+      - runFlow:
+          when:
+            visible:
+              id: "pick-list-.*"
+          commands:
+            - tapOn:
+                id: "share-list"
+                optional: true
+            - tapOn:
+                id: "pick-list-.*"
+                index: 0
+            - runFlow:
+                when:
+                  visible:
+                    id: "send-to-chat|send-card"
+                commands:
+                  - tapOn:
+                      id: "send-to-chat|send-card"
+            - waitForAnimationToEnd
+            - takeScreenshot: messages-02-list-card
+      - runFlow:
+          when:
+            visible:
+              id: "share-card-picker"
+          commands:
+            - back
+- back
+
+# --- B: reply
+- runFlow: ../subflows/as-account-b.yaml
+- tapOn: "Messages"
+- extendedWaitUntil:
+    visible: "Hi from Maestro A|.*Maestro.*"
+    timeout: 20000
+- tapOn:
+    text: "Hi from Maestro A|.*Maestro.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Message..."
+    timeout: 15000
+- tapOn: "Message..."
+- inputText: "Hi back from Maestro B"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: "Hi back from Maestro B"
+    timeout: 15000
+- takeScreenshot: messages-03-reply
+- back
+
+# --- A: a group chat with B (with the group-chats feature)
+- runFlow: ../subflows/as-account-a.yaml
+- tapOn: "Messages"
+- extendedWaitUntil:
+    visible: "Hi back from Maestro B|.*Maestro.*"
+    timeout: 20000
+- takeScreenshot: messages-04-inbox
+- runFlow:
+    when:
+      visible:
+        id: "new-group"
+    commands:
+      - tapOn:
+          id: "new-group"
+      - extendedWaitUntil:
+          visible:
+            id: "group-name"
+          timeout: 10000
+      - tapOn:
+          id: "group-name"
+      - inputText: "Maestro group"
+      - hideKeyboard
+      - tapOn:
+          id: "pick-.*"
+          index: 0
+      - takeScreenshot: messages-05-new-group
+      - tapOn:
+          id: "group-save"
+      - extendedWaitUntil:
+          visible: "Message..."
+          timeout: 15000
+      - tapOn: "Message..."
+      - inputText: "Hello group"
+      - tapOn: "Send message"
+      - extendedWaitUntil:
+          visible: "Hello group"
+          timeout: 15000
+      - takeScreenshot: messages-06-group
+      - tapOn:
+          id: "chat-info"
+      - extendedWaitUntil:
+          visible:
+            id: "leave-chat"
+          timeout: 10000
+      - runFlow:
+          when:
+            visible:
+              id: "rename-input"
+          commands:
+            - tapOn:
+                id: "rename-input"
+            - eraseText: 30
+            - inputText: "Maestro group renamed"
+            - tapOn:
+                id: "rename-save"
+      - takeScreenshot: messages-07-chat-details
+      - scrollUntilVisible:
+          element:
+            id: "leave-chat"
+          direction: DOWN
+      - tapOn:
+          id: "leave-chat"
+      - tapOn: "Leave"
+      - waitForAnimationToEnd
+
+# --- A: unfriend B, so the next run starts fresh
+- tapOn: "Friends"
+- extendedWaitUntil:
+    visible: "Remove .* as a friend|Message .*"
+    timeout: 15000
+- tapOn:
+    text: "Remove .* as a friend"
+    index: 0
+- tapOn: "Remove"
+- extendedWaitUntil:
+    notVisible: "Message .*"
+    timeout: 15000
+- takeScreenshot: friends-05-removed

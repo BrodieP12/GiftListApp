@@ -1,0 +1,69 @@
+# Adds photos to an item through the phone's photo picker, makes one the
+# cover and removes one. The runner puts a test picture on the emulator first
+# (scripts/e2e/run-on-emulator.sh). Uses "Maestro renamed list".
+appId: com.brodiepasker.giftlistapp
+name: item-photos
+tags:
+  - signed-in
+---
+- runFlow: ../subflows/as-account-a.yaml
+- runFlow:
+    file: ../subflows/open-list.yaml
+    env:
+      LIST: "Maestro renamed list"
+- runFlow:
+    file: ../subflows/add-item.yaml
+    env:
+      NAME: "Maestro Camera"
+      PRICE: "250"
+- tapOn: "Maestro Camera"
+- tapOn: "Edit Item"
+- extendedWaitUntil:
+    visible: "Add Photo"
+    timeout: 15000
+
+# Pick the test picture twice (two photos), cropping each time.
+- repeat:
+    times: 2
+    commands:
+      - runFlow:
+          when:
+            visible: "Add Photo|Add photo"
+          commands:
+            - tapOn: "Add Photo|Add photo"
+      - extendedWaitUntil:
+          visible: "(?i)photo taken.*|(?i)photos|(?i)recent.*|(?i)maestro-test.*"
+          timeout: 15000
+      - tapOn:
+          text: "(?i)photo taken.*|(?i)maestro-test.*|(?i)image.*"
+          index: 0
+      # The crop screen that follows the picker
+      - extendedWaitUntil:
+          visible: "(?i)crop|(?i)done|(?i)save"
+          timeout: 15000
+      - tapOn: "(?i)crop|(?i)done|(?i)save"
+      - extendedWaitUntil:
+          visible: ".* of 6 photos"
+          timeout: 20000
+- assertVisible: "2 of 6 photos"
+- takeScreenshot: photos-01-two-photos
+# Second photo: make it the cover, then remove the first.
+- swipe:
+    from: "Item photo"
+    direction: LEFT
+- runFlow:
+    when:
+      visible: "Make cover"
+    commands:
+      - tapOn: "Make cover"
+- tapOn: "Remove photo"
+- assertVisible: "1 of 6 photos"
+- takeScreenshot: photos-02-one-photo
+- scrollUntilVisible:
+    element: "Save Changes"
+    direction: DOWN
+- tapOn: "Save Changes"
+- extendedWaitUntil:
+    visible: "Maestro Camera"
+    timeout: 20000
+- takeScreenshot: photos-03-list-with-photo

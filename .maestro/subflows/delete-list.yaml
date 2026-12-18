@@ -1,0 +1,16 @@
+# Deletes the list called LIST from My Lists, if it is there. Start on My
+# Lists. Call with env: LIST.
+appId: com.brodiepasker.giftlistapp
+---
+- runFlow:
+    when:
+      visible: ${LIST}
+    commands:
+      - swipe:
+          from: ${LIST}
+          direction: LEFT
+      - tapOn: "Archive or delete ${LIST}"
+      - tapOn: "Delete for Good"
+      - extendedWaitUntil:
+          notVisible: ${LIST}
+          timeout: 15000

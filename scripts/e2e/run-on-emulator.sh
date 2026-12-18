@@ -6,9 +6,14 @@
 #
 #   scripts/e2e/run-on-emulator.sh path/to/app.apk
 #
-# Optional environment: E2E_EMAIL, E2E_PASSWORD (test account; without them
-# only the signed-out checks run), MONKEY_EVENTS, MONKEY_ROUNDS, MONKEY_SEED
-# (MONKEY_ROUNDS=0 skips the monkey), SKIP_MAESTRO=1.
+# Optional environment:
+#   E2E_EMAIL, E2E_PASSWORD      test account; without them only the
+#                                signed-out checks run
+#   E2E_EMAIL_2, E2E_PASSWORD_2  second test account, for the flows between
+#                                two people (sharing, friends, exchanges)
+#   INCLUDE_PAID=1               also run the paid-features flow
+#   MONKEY_EVENTS, MONKEY_ROUNDS, MONKEY_SEED (MONKEY_ROUNDS=0 skips it)
+#   SKIP_MAESTRO=1
 set -uo pipefail
 
 APK=${1:?Usage: run-on-emulator.sh path/to/app.apk}
@@ -23,14 +28,29 @@ adb install -r -g "$APK" || exit 1
 
 status=0
 
+# A picture in the gallery for the item-photos flow to pick.
+adb push "$ROOT/assets/icon.png" /sdcard/Pictures/maestro-test.png >/dev/null 2>&1 \
+  && adb shell content call --method scan_volume --uri content://media --arg external_primary >/dev/null 2>&1
+
 if [ "${SKIP_MAESTRO:-0}" != 1 ]; then
   args=(test "$ROOT/.maestro" --format JUNIT --output "$E2E_OUT/maestro/report.xml"
         --test-output-dir "$E2E_OUT/maestro" --debug-output "$E2E_OUT/maestro/debug")
+  exclude=()
   if [ -n "${E2E_EMAIL:-}" ] && [ -n "${E2E_PASSWORD:-}" ]; then
     args+=(-e "E2E_EMAIL=$E2E_EMAIL" -e "E2E_PASSWORD=$E2E_PASSWORD")
+    if [ -n "${E2E_EMAIL_2:-}" ] && [ -n "${E2E_PASSWORD_2:-}" ]; then
+      args+=(-e "E2E_EMAIL_2=$E2E_EMAIL_2" -e "E2E_PASSWORD_2=$E2E_PASSWORD_2")
+    else
+      echo "::warning::No second test account (E2E_EMAIL_2/E2E_PASSWORD_2): skipping sharing, friends and exchanges."
+      exclude+=(two-accounts)
+    fi
   else
     echo "::warning::No test account (E2E_EMAIL/E2E_PASSWORD): running only the signed-out checks."
-    args+=(--include-tags signed-out)
+    exclude+=(signed-in)
+  fi
+  [ "${INCLUDE_PAID:-0}" = 1 ] || exclude+=(paid)
+  if [ ${#exclude[@]} -gt 0 ]; then
+    args+=(--exclude-tags "$(IFS=,; echo "${exclude[*]}")")
   fi
   echo "Running Maestro flows"
   # From the results folder, so screenshots land there whatever the version.

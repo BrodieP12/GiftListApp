@@ -1,0 +1,18 @@
+# Signs in as EMAIL / PASSWORD if the login screen is showing, then waits for
+# the lists and closes any pop-ups. Call with env: EMAIL, PASSWORD.
+appId: com.brodiepasker.giftlistapp
+---
+- runFlow:
+    when:
+      visible: "Welcome Back"
+    commands:
+      - tapOn: "Email Address"
+      - inputText: ${EMAIL}
+      - tapOn: "Password"
+      - inputText: ${PASSWORD}
+      - hideKeyboard
+      - tapOn: "Login"
+- extendedWaitUntil:
+    visible: "My Lists"
+    timeout: 45000
+- runFlow: dismiss-popups.yaml

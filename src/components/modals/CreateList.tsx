@@ -111,6 +111,8 @@ export const CreateListModal = ({
               trackColor={{ false: colors.border, true: colors.primary }}
               thumbColor={colors.switchThumb}
               disabled={loading}
+              accessibilityLabel="Make this list shareable"
+              testID="create-list-shareable"
             />
           </View>
 

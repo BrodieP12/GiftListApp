@@ -1038,6 +1038,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         onValueChange={(value) => setField('substitutions', value)}
         value={form.substitutions}
         style={styles.switch}
+        accessibilityLabel="Allow substitutions"
+        testID="substitutions-switch"
       />
 
       <Text style={styles.label}>Price (Optional)</Text>

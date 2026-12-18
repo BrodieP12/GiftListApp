@@ -1,0 +1,16 @@
+# Logs out if signed in (the Profile tab is showing). Ends on the login screen.
+appId: com.brodiepasker.giftlistapp
+---
+- runFlow: dismiss-popups.yaml
+- runFlow:
+    when:
+      visible: "Profile"
+    commands:
+      - tapOn: "Profile"
+      - scrollUntilVisible:
+          element: "Logout"
+          direction: DOWN
+      - tapOn: "Logout"
+- extendedWaitUntil:
+    visible: "Welcome Back"
+    timeout: 20000

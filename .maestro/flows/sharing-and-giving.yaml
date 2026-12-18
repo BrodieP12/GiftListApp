@@ -1,0 +1,243 @@
+# Both sides of a shared list, with two test accounts:
+#   A makes a shareable list with two items and copies its share code.
+#   B joins with the code, reserves one item and moves it through Bought and
+#     Delivered, starts and calls off a group gift on the other, and posts
+#     in the givers' chat.
+#   A gives the list today's date and opens Who gave what.
+# The list is deleted at the end (and by cleanup.yaml if this stops early).
+appId: com.brodiepasker.giftlistapp
+name: sharing-and-giving
+tags:
+  - signed-in
+  - two-accounts
+---
+# --- A: a shareable list
+- runFlow: ../subflows/as-account-a.yaml
+- runFlow: ../subflows/delete-test-list.yaml
+- tapOn:
+    id: "dashboard-plus"
+- tapOn: "New gift list"
+- tapOn: "e.g. Birthday Wishlist"
+- inputText: "Maestro shared list"
+- hideKeyboard
+- tapOn:
+    id: "create-list-shareable"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "List Created!"
+    timeout: 15000
+- takeScreenshot: share-01-list-created
+- tapOn: "Copy Code"
+- runFlow:
+    when:
+      visible: "OK"
+    commands:
+      - tapOn: "OK"
+- tapOn: "Done"
+- runFlow:
+    file: ../subflows/open-list.yaml
+    env:
+      LIST: "Maestro shared list"
+- runFlow:
+    file: ../subflows/add-item.yaml
+    env:
+      NAME: "Maestro Lamp"
+      PRICE: "40"
+- runFlow:
+    file: ../subflows/add-item.yaml
+    env:
+      NAME: "Maestro Kettle"
+      PRICE: "60"
+
+# --- B: join with the code (still on the clipboard)
+- runFlow: ../subflows/as-account-b.yaml
+- tapOn:
+    id: "dashboard-plus"
+- tapOn:
+    id: "plus-join"
+- extendedWaitUntil:
+    visible: "ABC1234"
+    timeout: 10000
+- tapOn: "Paste"
+- takeScreenshot: share-02-join-with-code
+- tapOn: "Join List"
+- runFlow:
+    when:
+      visible: "OK"
+    commands:
+      - tapOn: "OK"
+- runFlow:
+    file: ../subflows/open-list.yaml
+    env:
+      LIST: "Maestro shared list"
+- assertVisible: "Maestro Lamp"
+- assertVisible: "Maestro Kettle"
+- takeScreenshot: share-03-giver-view
+
+# Reserve the lamp, then Bought and Delivered (with the claim-stages feature)
+- tapOn: "Maestro Lamp"
+- extendedWaitUntil:
+    visible: "Close"
+    timeout: 10000
+- tapOn:
+    id: "sheet-reserve"
+- runFlow:
+    when:
+      visible:
+        id: "claim-stage-next"
+    commands:
+      - takeScreenshot: give-01-reserved
+      - tapOn:
+          id: "claim-stage-next"
+      - waitForAnimationToEnd
+      - takeScreenshot: give-02-bought
+      - runFlow:
+          when:
+            visible:
+              id: "claim-stage-next"
+          commands:
+            - tapOn:
+                id: "claim-stage-next"
+            - waitForAnimationToEnd
+            - takeScreenshot: give-03-delivered
+- tapOn: "Close"
+- assertVisible:
+    id: "row-claim-status"
+
+# Group gift on the kettle (with the group-gifts feature)
+- tapOn: "Maestro Kettle"
+- extendedWaitUntil:
+    visible: "Close"
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: "group-gift-start"
+    commands:
+      - tapOn:
+          id: "group-gift-start"
+      - extendedWaitUntil:
+          visible:
+            id: "group-gift-target"
+          timeout: 10000
+      - tapOn:
+          id: "group-gift-target"
+      - eraseText: 10
+      - inputText: "60"
+      - tapOn:
+          id: "group-gift-mine"
+      - inputText: "20"
+      - hideKeyboard
+      - takeScreenshot: give-04-group-gift-form
+      - tapOn:
+          id: "group-gift-start-save"
+      - extendedWaitUntil:
+          visible:
+            id: "group-gift-card"
+          timeout: 15000
+      - takeScreenshot: give-05-group-gift
+      - scrollUntilVisible:
+          element:
+            id: "group-gift-call-off"
+          direction: DOWN
+      - tapOn:
+          id: "group-gift-call-off"
+      - tapOn: "Call it off"
+      - extendedWaitUntil:
+          notVisible:
+            id: "group-gift-card"
+          timeout: 15000
+- tapOn: "Close"
+
+# The givers' chat (the list's owner can't see it)
+- runFlow:
+    when:
+      visible: "Givers.*chat"
+    commands:
+      - tapOn: "Givers.*chat"
+      - extendedWaitUntil:
+          visible: "Message..."
+          timeout: 15000
+      - tapOn: "Message..."
+      - inputText: "Hello from Maestro"
+      - tapOn: "Send message"
+      - extendedWaitUntil:
+          visible: "Hello from Maestro"
+          timeout: 15000
+      - takeScreenshot: give-06-givers-chat
+      - back
+
+# --- A: today is the day; see who gave what
+- runFlow: ../subflows/as-account-a.yaml
+- runFlow:
+    file: ../subflows/open-list.yaml
+    env:
+      LIST: "Maestro shared list"
+- takeScreenshot: share-04-owner-view
+- runFlow:
+    # With the occasions feature
+    when:
+      notVisible: "See who gave what"
+    commands:
+      - tapOn: "Edit list"
+      - extendedWaitUntil:
+          visible: "Save Changes"
+          timeout: 15000
+      - runFlow:
+          when:
+            visible:
+              id: "occasion-other"
+          commands:
+            - tapOn:
+                id: "occasion-other"
+            # The date picker opens on today
+            - runFlow:
+                when:
+                  visible: "OK"
+                commands:
+                  - tapOn: "OK"
+            - takeScreenshot: share-05-occasion-today
+      - scrollUntilVisible:
+          element: "Save Changes"
+          direction: DOWN
+      - tapOn: "Save Changes"
+      - waitForAnimationToEnd
+- runFlow:
+    file: ../subflows/open-list.yaml
+    env:
+      LIST: "Maestro shared list"
+- runFlow:
+    when:
+      visible:
+        id: "occasion-who-gave-what"
+    commands:
+      - tapOn:
+          id: "occasion-who-gave-what"
+      - extendedWaitUntil:
+          visible:
+            id: "who-gave-what"
+          timeout: 15000
+      - takeScreenshot: share-06-who-gave-what
+      - runFlow:
+          when:
+            visible:
+              id: "thanks-thank-.*"
+          commands:
+            - tapOn:
+                id: "thanks-thank-.*"
+                index: 0
+            - waitForAnimationToEnd
+            - takeScreenshot: share-07-thank-you
+            - runFlow:
+                when:
+                  visible: "Close"
+                commands:
+                  - tapOn: "Close"
+      - back
+
+# --- Clean up
+- runFlow: ../subflows/go-to-lists.yaml
+- runFlow:
+    file: ../subflows/delete-list.yaml
+    env:
+      LIST: "Maestro shared list"

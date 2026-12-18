@@ -1,19 +1,28 @@
 # Maestro workspace: the scripted UI tests. See docs/E2E_TESTING.md.
 #
 # `maestro test .maestro` runs every flow in flows/, in the order below.
-# Flows tagged `signed-in` need a test account:
-#   maestro test .maestro -e E2E_EMAIL=you+e2e@example.com -e E2E_PASSWORD=...
-# Without one, run only the signed-out checks:
-#   maestro test .maestro --include-tags signed-out
+# Tags pick what runs:
+#   signed-out    needs no account
+#   signed-in     needs a test account (-e E2E_EMAIL=... -e E2E_PASSWORD=...)
+#   two-accounts  also needs a second one (-e E2E_EMAIL_2=... -e E2E_PASSWORD_2=...)
+#   paid          spends paid searches / AI calls; left out unless asked for
+# For example, everything but the paid features:
+#   maestro test .maestro --exclude-tags paid -e E2E_EMAIL=... (and the rest)
 flows:
   - "flows/*"
 
 executionOrder:
-  # Keep going after a failure, so `cleanup` still removes the test list.
+  # Keep going after a failure, so later flows and `cleanup` still run.
   continueOnFailure: true
   flowsOrder:
     - signed-out
     - sign-in
     - lists-and-items
+    - item-photos
+    - profile
     - tabs-and-settings
+    - sharing-and-giving
+    - friends-and-messages
+    - exchange
+    - paid-features
     - cleanup

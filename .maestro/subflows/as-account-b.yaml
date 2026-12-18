@@ -1,0 +1,11 @@
+# Opens the app signed in as the second test account (E2E_EMAIL_2), whoever
+# was signed in before. Ends on My Lists.
+appId: com.brodiepasker.giftlistapp
+---
+- runFlow: open-app.yaml
+- runFlow: log-out.yaml
+- runFlow:
+    file: sign-in-as.yaml
+    env:
+      EMAIL: ${E2E_EMAIL_2}
+      PASSWORD: ${E2E_PASSWORD_2}

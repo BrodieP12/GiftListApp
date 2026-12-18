@@ -7,9 +7,11 @@
 # most of it building the app.
 #
 # Secrets (in the "production" environment, like EXPO_TOKEN):
-#   E2E_EMAIL, E2E_PASSWORD  a TEST account's sign-in. Without them, only the
-#                            signed-out screens are tested. Never use a real
-#                            account: the monkey taps anything.
+#   E2E_EMAIL, E2E_PASSWORD      a TEST account's sign-in. Without them, only
+#                                the signed-out screens are tested. Never use
+#                                a real account: the monkey taps anything.
+#   E2E_EMAIL_2, E2E_PASSWORD_2  a second test account, for sharing, claiming,
+#                                friends, messages and exchanges.
 # The app's settings (Supabase address and so on) come from the project's
 # "production" environment variables on expo.dev, the same as store builds.
 
@@ -30,6 +32,11 @@ on:
         description: 'Monkey seed, to repeat an earlier run (blank: random)'
         required: false
         default: ''
+      include_paid:
+        description: 'Also test the paid features (Find Online, link fill, Refine, compare prices)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -120,6 +127,9 @@ jobs:
         env:
           E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
           E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_EMAIL_2: ${{ secrets.E2E_EMAIL_2 }}
+          E2E_PASSWORD_2: ${{ secrets.E2E_PASSWORD_2 }}
+          INCLUDE_PAID: ${{ inputs.include_paid && '1' || '0' }}
           MONKEY_EVENTS: ${{ inputs.monkey_events || '2000' }}
           MONKEY_ROUNDS: ${{ inputs.monkey_rounds || '5' }}
           MONKEY_SEED: ${{ inputs.monkey_seed }}

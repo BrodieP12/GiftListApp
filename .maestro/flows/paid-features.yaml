@@ -1,0 +1,125 @@
+# The features that cost money on every use (paid web searches and AI
+# calls), so this flow only runs when asked for: the workflow's "Include
+# paid features" box, or `--include-tags paid` locally. Uses about 3 of the
+# account's 20 online searches a day.
+#   Fill in details from a store link, Refine, Find Online, and comparing
+#   prices ("See where it's sold").
+appId: com.brodiepasker.giftlistapp
+name: paid-features
+tags:
+  - signed-in
+  - paid
+---
+- runFlow: ../subflows/as-account-a.yaml
+- runFlow:
+    file: ../subflows/delete-list.yaml
+    env:
+      LIST: "Maestro paid list"
+- tapOn:
+    id: "dashboard-plus"
+- tapOn: "New gift list"
+- tapOn: "e.g. Birthday Wishlist"
+- inputText: "Maestro paid list"
+- hideKeyboard
+- tapOn: "Create"
+- runFlow:
+    file: ../subflows/open-list.yaml
+    env:
+      LIST: "Maestro paid list"
+
+# Fill in details from a store link
+- tapOn: "Add Item"
+- extendedWaitUntil:
+    visible: "https://..."
+    timeout: 15000
+- tapOn: "https://..."
+- inputText: "https://www.lego.com/en-us/product/millennium-falcon-75192"
+- hideKeyboard
+- tapOn: "Fill in details from link"
+- extendedWaitUntil:
+    visible: "(?i).*falcon.*"
+    timeout: 45000
+- takeScreenshot: paid-01-filled-from-link
+
+# Refine the name and description
+- runFlow:
+    when:
+      visible: "Refine name and description"
+    commands:
+      - tapOn: "Refine name and description"
+      - extendedWaitUntil:
+          visible: "Undo refine|Undo|(?i)use.*|(?i)suggest.*"
+          timeout: 45000
+      - takeScreenshot: paid-02-refined
+- scrollUntilVisible:
+    element: "Save Item"
+    direction: DOWN
+- tapOn: "Save Item"
+- extendedWaitUntil:
+    visible: "(?i).*falcon.*"
+    timeout: 20000
+
+# Find Online from just a name
+- tapOn: "Add Item"
+- extendedWaitUntil:
+    visible: "e.g. Lego Star Wars Set"
+    timeout: 15000
+- tapOn: "e.g. Lego Star Wars Set"
+- inputText: "Funko Pop Tony Stark 1617"
+- hideKeyboard
+- tapOn: "Find Online & Auto-Fill Missing Details"
+- extendedWaitUntil:
+    visible: "Select Matching Listing|https://.+|No Listing Found"
+    timeout: 60000
+- takeScreenshot: paid-03-find-online
+- runFlow:
+    when:
+      visible: "Select Matching Listing"
+    commands:
+      # The first listing in the picker
+      - tapOn:
+          text: "\\$[0-9.,]+"
+          index: 0
+- runFlow:
+    when:
+      visible: "OK"
+    commands:
+      - tapOn: "OK"
+- takeScreenshot: paid-04-found
+- scrollUntilVisible:
+    element: "Save Item"
+    direction: DOWN
+- tapOn: "Save Item"
+- extendedWaitUntil:
+    visible: "Funko Pop Tony Stark 1617"
+    timeout: 20000
+
+# Compare prices on the linked item (with the compare-prices feature)
+- tapOn: "(?i).*falcon.*"
+- extendedWaitUntil:
+    visible: "Close"
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: "where-to-buy"
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "where-to-buy"
+          direction: DOWN
+      - tapOn:
+          id: "where-to-buy"
+      - extendedWaitUntil:
+          visible: "Where it's sold|We didn't find this item at other shops."
+          timeout: 60000
+      - takeScreenshot: paid-05-where-to-buy
+      - tapOn: "Close"
+- tapOn: "Close"
+
+# Clean up
+- runFlow: ../subflows/go-to-lists.yaml
+- runFlow:
+    file: ../subflows/delete-list.yaml
+    env:
+      LIST: "Maestro paid list"

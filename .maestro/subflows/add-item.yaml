@@ -1,0 +1,24 @@
+# Adds an item called NAME costing PRICE to the open list. Start on the list.
+# Call with env: NAME, PRICE.
+appId: com.brodiepasker.giftlistapp
+---
+- tapOn: "Add Item"
+- extendedWaitUntil:
+    visible: "e.g. Lego Star Wars Set"
+    timeout: 15000
+- tapOn: "e.g. Lego Star Wars Set"
+- inputText: ${NAME}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "0.00"
+    direction: DOWN
+- tapOn: "0.00"
+- inputText: ${PRICE}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Save Item"
+    direction: DOWN
+- tapOn: "Save Item"
+- extendedWaitUntil:
+    visible: ${NAME}
+    timeout: 20000

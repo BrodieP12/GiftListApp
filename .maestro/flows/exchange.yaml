@@ -1,0 +1,163 @@
+# A gift exchange (Secret Santa) with the two test accounts:
+#   A starts one, edits it, writes a note and copies its code.
+#   B joins with the code, opens its chat, writes a note and leaves.
+#   A deletes it.
+# Drawing names needs 3 people, so the draw itself isn't tested here.
+# Needs the secret-santa feature on for both accounts.
+appId: com.brodiepasker.giftlistapp
+name: exchange
+tags:
+  - signed-in
+  - two-accounts
+---
+# --- A: start an exchange (deleting any left from an earlier run)
+- runFlow: ../subflows/as-account-a.yaml
+- repeat:
+    while:
+      visible: "Maestro exchange"
+    commands:
+      - tapOn: "Maestro exchange"
+      - extendedWaitUntil:
+          visible:
+            id: "exchange-screen"
+          timeout: 15000
+      - scrollUntilVisible:
+          element:
+            id: "exchange-delete"
+          direction: DOWN
+      - tapOn:
+          id: "exchange-delete"
+      - tapOn: "Delete"
+      - runFlow: ../subflows/go-to-lists.yaml
+- tapOn:
+    id: "dashboard-plus"
+- runFlow:
+    when:
+      visible:
+        id: "plus-exchange"
+    commands:
+      - tapOn:
+          id: "plus-exchange"
+      - extendedWaitUntil:
+          visible:
+            id: "exchange-form"
+          timeout: 10000
+      - tapOn:
+          id: "exchange-name"
+      - inputText: "Maestro exchange"
+      - tapOn:
+          id: "exchange-budget"
+      - inputText: "20"
+      - hideKeyboard
+      - takeScreenshot: exchange-01-form
+      - tapOn:
+          id: "exchange-save"
+      - extendedWaitUntil:
+          visible:
+            id: "exchange-screen"
+          timeout: 15000
+      - takeScreenshot: exchange-02-created
+
+      # A note for whoever draws A
+      - scrollUntilVisible:
+          element:
+            id: "exchange-wish"
+          direction: DOWN
+      - tapOn:
+          id: "exchange-wish"
+      - inputText: "Likes tea. Size M."
+      - hideKeyboard
+      - tapOn:
+          id: "exchange-wish-save"
+
+      # Edit it: change the budget
+      - scrollUntilVisible:
+          element:
+            id: "exchange-edit"
+          direction: DOWN
+      - tapOn:
+          id: "exchange-edit"
+      - extendedWaitUntil:
+          visible:
+            id: "exchange-budget"
+          timeout: 10000
+      - tapOn:
+          id: "exchange-budget"
+      - eraseText: 10
+      - inputText: "25"
+      - hideKeyboard
+      - tapOn:
+          id: "exchange-save"
+      - waitForAnimationToEnd
+
+      # Copy the code for B
+      - scrollUntilVisible:
+          element: "Copy code"
+          direction: UP
+      - tapOn: "Copy code"
+      - tapOn: "OK"
+      - takeScreenshot: exchange-03-code
+
+      # --- B: join, chat, note, leave
+      - runFlow: ../subflows/as-account-b.yaml
+      - tapOn:
+          id: "dashboard-plus"
+      - tapOn:
+          id: "plus-join"
+      - tapOn: "Paste"
+      - tapOn: "Join List"
+      - extendedWaitUntil:
+          visible:
+            id: "exchange-screen"
+          timeout: 20000
+      - takeScreenshot: exchange-04-joined
+      - runFlow:
+          when:
+            visible:
+              id: "exchange-chat"
+          commands:
+            - tapOn:
+                id: "exchange-chat"
+            - extendedWaitUntil:
+                visible: "Message..."
+                timeout: 15000
+            - tapOn: "Message..."
+            - inputText: "Excited for the exchange!"
+            - tapOn: "Send message"
+            - extendedWaitUntil:
+                visible: "Excited for the exchange!"
+                timeout: 15000
+            - takeScreenshot: exchange-05-chat
+            - back
+      - scrollUntilVisible:
+          element:
+            id: "exchange-leave"
+          direction: DOWN
+      - tapOn:
+          id: "exchange-leave"
+      - tapOn: "Leave"
+      - waitForAnimationToEnd
+
+      # --- A: delete it
+      - runFlow: ../subflows/as-account-a.yaml
+      - tapOn: "Maestro exchange"
+      - extendedWaitUntil:
+          visible:
+            id: "exchange-screen"
+          timeout: 15000
+      - scrollUntilVisible:
+          element:
+            id: "exchange-delete"
+          direction: DOWN
+      - tapOn:
+          id: "exchange-delete"
+      - tapOn: "Delete"
+      - runFlow: ../subflows/go-to-lists.yaml
+      - assertNotVisible: "Maestro exchange"
+- runFlow:
+    # Without the feature the menu stays open
+    when:
+      visible:
+        id: "plus-menu"
+    commands:
+      - back

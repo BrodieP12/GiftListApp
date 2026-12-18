@@ -1,0 +1,36 @@
+# The Profile tab: username, What's new, and back out.
+appId: com.brodiepasker.giftlistapp
+name: profile
+tags:
+  - signed-in
+---
+- runFlow: ../subflows/as-account-a.yaml
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "Logout"
+    timeout: 15000
+- takeScreenshot: profile-01
+
+# A new random username, saved
+- tapOn: "Username"
+- eraseText: 40
+- inputText: ${'maestro' + Math.floor(Math.random() * 1000000)}
+- hideKeyboard
+- tapOn: "Save Username"
+- runFlow:
+    when:
+      visible: "OK"
+    commands:
+      - tapOn: "OK"
+- takeScreenshot: profile-02-username
+
+# What's new
+- scrollUntilVisible:
+    element: "What's new"
+    direction: DOWN
+- tapOn: "What's new"
+- extendedWaitUntil:
+    visible: "Got it"
+    timeout: 10000
+- takeScreenshot: profile-03-whats-new
+- tapOn: "Got it"

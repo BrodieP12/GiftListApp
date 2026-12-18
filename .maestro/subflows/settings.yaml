@@ -1,0 +1,13 @@
+# Opens Settings (Profile tab, then Settings) from anywhere signed in.
+appId: com.brodiepasker.giftlistapp
+---
+- runFlow: dismiss-popups.yaml
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "Logout"
+    timeout: 15000
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible:
+      id: "settings-tile-AccountSettings"
+    timeout: 15000

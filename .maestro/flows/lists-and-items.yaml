@@ -1,12 +1,12 @@
-# Makes a list, adds, searches, filters, sorts, edits and deletes items.
-# Leaves "Maestro test list" behind for cleanup.yaml.
+# Makes a list; adds, searches, filters, sorts, edits and deletes items;
+# renames, archives and restores the list. Leaves "Maestro renamed list"
+# behind for cleanup.yaml.
 appId: com.brodiepasker.giftlistapp
 name: lists-and-items
 tags:
   - signed-in
 ---
-- runFlow: ../subflows/open-app.yaml
-- runFlow: ../subflows/sign-in-if-needed.yaml
+- runFlow: ../subflows/as-account-a.yaml
 - runFlow: ../subflows/delete-test-list.yaml
 
 # New list
@@ -88,6 +88,12 @@ tags:
     direction: DOWN
 - tapOn:
     id: "tag-Books"
+- scrollUntilVisible:
+    element:
+      id: "substitutions-switch"
+    direction: DOWN
+- tapOn:
+    id: "substitutions-switch"
 - scrollUntilVisible:
     element: "Save Item"
     direction: DOWN
@@ -172,3 +178,54 @@ tags:
     notVisible: "Maestro Book"
     timeout: 15000
 - takeScreenshot: lists-10-after-delete
+
+# Rename the list
+- tapOn: "Edit list"
+- extendedWaitUntil:
+    visible: "Save Changes"
+    timeout: 15000
+- tapOn: "Maestro test list"
+- eraseText: 30
+- inputText: "Maestro renamed list"
+- hideKeyboard
+- takeScreenshot: lists-11-edit-list
+- scrollUntilVisible:
+    element: "Save Changes"
+    direction: DOWN
+- tapOn: "Save Changes"
+- runFlow: ../subflows/go-to-lists.yaml
+- extendedWaitUntil:
+    visible: "Maestro renamed list"
+    timeout: 15000
+
+# Archive it, find it in Settings > Archived Lists, restore it
+- swipe:
+    from: "Maestro renamed list"
+    direction: LEFT
+- tapOn: "Archive or delete Maestro renamed list"
+- tapOn: "Archive"
+- extendedWaitUntil:
+    notVisible: "Maestro renamed list"
+    timeout: 15000
+- runFlow: ../subflows/settings.yaml
+- scrollUntilVisible:
+    element:
+      id: "settings-tile-ArchivedLists"
+    direction: DOWN
+- tapOn:
+    id: "settings-tile-ArchivedLists"
+- extendedWaitUntil:
+    visible: "Maestro renamed list"
+    timeout: 15000
+- takeScreenshot: lists-12-archived
+- tapOn: "Restore Maestro renamed list"
+- runFlow:
+    when:
+      visible: "OK"
+    commands:
+      - tapOn: "OK"
+- runFlow: ../subflows/go-to-lists.yaml
+- extendedWaitUntil:
+    visible: "Maestro renamed list"
+    timeout: 15000
+- takeScreenshot: lists-13-restored

@@ -1,0 +1,11 @@
+# Opens the list called LIST from anywhere signed in. Call with env: LIST.
+appId: com.brodiepasker.giftlistapp
+---
+- runFlow: go-to-lists.yaml
+- extendedWaitUntil:
+    visible: ${LIST}
+    timeout: 15000
+- tapOn: ${LIST}
+- extendedWaitUntil:
+    visible: "List Details"
+    timeout: 15000

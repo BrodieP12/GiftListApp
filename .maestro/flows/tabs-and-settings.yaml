@@ -1,11 +1,11 @@
-# Opens every tab and every Settings page, taking a screenshot of each.
+# Every tab, and every Settings page with its switches and choices. Each
+# setting is put back the way it was.
 appId: com.brodiepasker.giftlistapp
 name: tabs-and-settings
 tags:
   - signed-in
 ---
-- runFlow: ../subflows/open-app.yaml
-- runFlow: ../subflows/sign-in-if-needed.yaml
+- runFlow: ../subflows/as-account-a.yaml
 
 - tapOn: "Friends"
 - extendedWaitUntil:
@@ -20,43 +20,104 @@ tags:
     timeout: 15000
 - takeScreenshot: tabs-02-messages
 
-- tapOn: "Profile"
-- extendedWaitUntil:
-    visible: "Logout"
-    timeout: 15000
-- takeScreenshot: tabs-03-profile
+- runFlow: ../subflows/settings.yaml
+- takeScreenshot: tabs-03-settings
 
-- tapOn: "Settings"
-- extendedWaitUntil:
-    visible:
-      id: "settings-tile-AccountSettings"
-    timeout: 15000
-- takeScreenshot: tabs-04-settings
-
+# List Preferences: stores
 - tapOn:
     id: "settings-tile-AccountSettings"
-- assertVisible: "List Preferences"
+- extendedWaitUntil:
+    visible: "Add Custom Store"
+    timeout: 15000
 - takeScreenshot: settings-01-list-preferences
-- back
+- tapOn: "Clear All"
+- takeScreenshot: settings-02-stores-cleared
+- tapOn: "Select All"
+- tapOn: "Recommended"
+- tapOn: "e.g. bhphotovideo.com"
+- inputText: "maestro-shop.example"
+- hideKeyboard
+- tapOn: "Add"
+- scrollUntilVisible:
+    element: "Remove maestro-shop.example"
+    direction: DOWN
+- takeScreenshot: settings-03-custom-store
+- tapOn: "Remove maestro-shop.example"
+- runFlow:
+    when:
+      visible: "Remove"
+    commands:
+      - tapOn: "Remove"
+- tapOn: "Back and save"
+- extendedWaitUntil:
+    visible:
+      id: "settings-tile-AppearanceSettings"
+    timeout: 15000
 
+# Appearance
 - tapOn:
     id: "settings-tile-AppearanceSettings"
-- assertVisible: "Appearance"
-- takeScreenshot: settings-02-appearance
+- extendedWaitUntil:
+    visible:
+      id: "color-mode-dark"
+    timeout: 15000
+- tapOn:
+    id: "color-mode-light"
+- takeScreenshot: settings-04-light-mode
+- tapOn:
+    id: "color-mode-dark"
+- takeScreenshot: settings-05-dark-mode
+- tapOn:
+    id: "color-mode-system"
+- tapOn:
+    id: "seasonal-themes-switch"
+- takeScreenshot: settings-06-seasonal-toggled
+- tapOn:
+    id: "seasonal-themes-switch"
+- runFlow:
+    when:
+      visible:
+        id: "themed-animations-switch"
+    commands:
+      - tapOn:
+          id: "themed-animations-switch"
+      - tapOn:
+          id: "themed-animations-switch"
+- scrollUntilVisible:
+    element:
+      id: "haptics-switch"
+    direction: DOWN
+- tapOn:
+    id: "haptics-switch"
+- tapOn:
+    id: "haptics-switch"
 - back
 
+# Notifications (only with the notifications feature on)
 - runFlow:
-    # Only when the notifications feature is on for this account.
     when:
       visible:
         id: "settings-tile-NotificationSettings"
     commands:
       - tapOn:
           id: "settings-tile-NotificationSettings"
-      - assertVisible: "Notification Preferences"
-      - takeScreenshot: settings-03-notifications
-      - back
+      - extendedWaitUntil:
+          visible: "Notification Preferences"
+          timeout: 15000
+      - takeScreenshot: settings-07-notifications
+      - runFlow:
+          when:
+            visible: "Notifications for .*"
+          commands:
+            - tapOn:
+                text: "Notifications for .*"
+                index: 0
+            - tapOn:
+                text: "Notifications for .*"
+                index: 0
+      - tapOn: "Back and save"
 
+# Deliveries and order emails (look only: turning it on emails a real inbox)
 - scrollUntilVisible:
     element:
       id: "settings-tile-Account"
@@ -68,37 +129,65 @@ tags:
     commands:
       - tapOn:
           id: "settings-tile-Deliveries"
-      - assertVisible: "Deliveries"
-      - takeScreenshot: settings-04-deliveries
+      - extendedWaitUntil:
+          visible:
+            id: "deliveries.*"
+          timeout: 15000
+      - takeScreenshot: settings-08-deliveries
+      - runFlow:
+          when:
+            visible:
+              id: "deliveries-set-up|deliveries-settings"
+          commands:
+            - tapOn:
+                id: "deliveries-set-up|deliveries-settings"
+            - extendedWaitUntil:
+                visible: "Track orders from email"
+                timeout: 15000
+            - takeScreenshot: settings-09-order-email
+            - back
       - back
 
+# Privacy
 - scrollUntilVisible:
     element:
       id: "settings-tile-PrivacySettings"
     direction: DOWN
 - tapOn:
     id: "settings-tile-PrivacySettings"
-- assertVisible: "Privacy"
-- takeScreenshot: settings-05-privacy
+- extendedWaitUntil:
+    visible:
+      id: "share-usage-data-switch"
+    timeout: 15000
+- tapOn:
+    id: "share-usage-data-switch"
+- takeScreenshot: settings-10-privacy
+- tapOn:
+    id: "share-usage-data-switch"
 - back
 
+# Archived lists
 - scrollUntilVisible:
     element:
       id: "settings-tile-ArchivedLists"
     direction: DOWN
 - tapOn:
     id: "settings-tile-ArchivedLists"
-- assertVisible: "Archived Lists"
-- takeScreenshot: settings-06-archived-lists
+- extendedWaitUntil:
+    visible: "Archived Lists"
+    timeout: 15000
+- takeScreenshot: settings-11-archived-lists
 - back
 
-# Opens Account but never touches Delete My Account.
+# Account: look only, never Delete My Account
 - scrollUntilVisible:
     element:
       id: "settings-tile-Account"
     direction: DOWN
 - tapOn:
     id: "settings-tile-Account"
-- assertVisible: "Delete My Account"
-- takeScreenshot: settings-07-account
+- extendedWaitUntil:
+    visible: "Delete My Account"
+    timeout: 15000
+- takeScreenshot: settings-12-account
 - back

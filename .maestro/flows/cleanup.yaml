@@ -1,12 +1,11 @@
-# Deletes "Maestro test list", so each run starts clean.
+# Deletes every list the flows made, so each run starts clean.
 appId: com.brodiepasker.giftlistapp
 name: cleanup
 tags:
   - signed-in
 ---
-- runFlow: ../subflows/open-app.yaml
-- runFlow: ../subflows/sign-in-if-needed.yaml
+- runFlow: ../subflows/as-account-a.yaml
 - runFlow: ../subflows/go-to-lists.yaml
 - runFlow: ../subflows/delete-test-list.yaml
-- assertNotVisible: "Maestro test list"
+- assertNotVisible: "Maestro test list|Maestro renamed list|Maestro shared list"
 - takeScreenshot: cleanup-01-my-lists
