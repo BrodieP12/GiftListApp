@@ -131,27 +131,54 @@ Return ONLY valid JSON with keys:
   return { searchQuery, descriptionHint };
 }
 
-/** Step 2: Search for product listings (Linkup, then the backup services; see _shared/webSearch.ts). */
+/**
+ * Step 2: Search for product listings (Linkup, then the backup services; see
+ * _shared/webSearch.ts).
+ *
+ * When the person chose stores, the search looks only at those stores first,
+ * so their choice decides where results come from rather than just their
+ * order. Only if none of their stores has it does it search the whole web.
+ */
 async function searchListings(
   searchQuery: string,
   preferredRetailers?: string[]
 ): Promise<Array<{ title: string; url: string; content: string }>> {
-  const found = await webSearch({
-    query: `${searchQuery} buy price`,
-    maxResults: 6,
-    excludeDomains: EXCLUDED_DOMAINS,
-    fast: true,
-    timeoutMs: 7000,
-    budgetMs: 18_000,
-    label: 'find-product-listing',
-  });
-  if (!found.provider) throw new Error('No search service answered');
-  const results = found.results;
+  const chosen = (preferredRetailers ?? [])
+    .filter((d): d is string => typeof d === 'string')
+    .map((d) => d.trim().replace(/^www\./, '').toLowerCase())
+    .filter(Boolean);
+  const query = `${searchQuery} buy price`;
 
-  const targetPreferred =
-    preferredRetailers && preferredRetailers.length > 0
-      ? preferredRetailers.map((d) => d.replace(/^www\./, '').toLowerCase())
-      : PREFERRED_RETAILERS;
+  let results: Array<{ title: string; url: string; content: string }> = [];
+  if (chosen.length > 0) {
+    const fromChosen = await webSearch({
+      query,
+      maxResults: 6,
+      includeDomains: chosen,
+      excludeDomains: EXCLUDED_DOMAINS,
+      fast: true,
+      timeoutMs: 7000,
+      // Leaves time for the open search below if the chosen stores have nothing.
+      budgetMs: 9_000,
+      label: 'find-product-listing (chosen stores)',
+    });
+    results = fromChosen.results;
+  }
+  if (results.length === 0) {
+    const found = await webSearch({
+      query,
+      maxResults: 6,
+      excludeDomains: EXCLUDED_DOMAINS,
+      fast: true,
+      timeoutMs: 7000,
+      budgetMs: chosen.length > 0 ? 12_000 : 18_000,
+      label: 'find-product-listing',
+    });
+    if (!found.provider) throw new Error('No search service answered');
+    results = found.results;
+  }
+
+  const targetPreferred = chosen.length > 0 ? chosen : PREFERRED_RETAILERS;
 
   return results
     .filter((r: { url?: string }) => typeof r?.url === 'string' && r.url.startsWith('http'))

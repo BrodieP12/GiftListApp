@@ -77,7 +77,7 @@ async function tryProvider(
       return null;
     }
     const answer = readAnswer(provider, await res.json());
-    const results = tidyResults(answer.results, options.excludeDomains, options.maxResults);
+    const results = tidyResults(answer.results, options.excludeDomains, options.maxResults, options.includeDomains);
     if (results.length === 0) {
       console.warn(`${options.label}: ${provider} found nothing, trying the next service`);
       return null;

@@ -39,6 +39,8 @@ export type SearchOptions = {
   maxResults: number;
   /** Sites to leave out (subdomains too). */
   excludeDomains?: string[];
+  /** Only these sites (subdomains too), e.g. the stores the person chose. */
+  includeDomains?: string[];
   /** Ask for product images where the service can return them. */
   wantImages?: boolean;
   /** The quickest, cheapest mode each service has. */
@@ -64,8 +66,29 @@ function withSpare(options: SearchOptions): number {
   return Math.min(options.maxResults + (options.excludeDomains?.length ? 5 : 0), 20);
 }
 
+/** At most this many sites go into a `site:` query, to keep it a sane length. */
+export const MAX_SITE_FILTERS = 10;
+
+/** Plain lower-case hostnames without "www.". */
+const cleanDomains = (domains: string[] | undefined): string[] =>
+  (domains ?? []).map((d) => d.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')).filter(Boolean);
+
+/**
+ * The query for services with no site list of their own (the Google-based
+ * ones and Jina): "red bike (site:amazon.com OR site:target.com)".
+ */
+export function withSiteFilter(query: string, includeDomains?: string[]): string {
+  const sites = cleanDomains(includeDomains).slice(0, MAX_SITE_FILTERS);
+  if (sites.length === 0) return query;
+  return `${query} (${sites.map((d) => `site:${d}`).join(' OR ')})`;
+}
+
 export function buildRequest(provider: SearchProvider, config: ProviderConfig, options: SearchOptions): ProviderRequest {
+  const include = cleanDomains(options.includeDomains);
+  const only = include.length ? include : undefined;
+  // Linkup, Exa and Tavily take a site list; the rest get `site:` in the query.
   const q = options.query;
+  const gq = withSiteFilter(q, only);
   const exclude = options.excludeDomains?.length ? options.excludeDomains : undefined;
   switch (provider) {
     case 'linkup':
@@ -78,6 +101,7 @@ export function buildRequest(provider: SearchProvider, config: ProviderConfig, o
           maxResults: options.maxResults,
           ...(options.wantImages ? { includeImages: true } : {}),
           ...(exclude ? { excludeDomains: exclude } : {}),
+          ...(only ? { includeDomains: only } : {}),
         }),
       };
     case 'exa':
@@ -88,6 +112,7 @@ export function buildRequest(provider: SearchProvider, config: ProviderConfig, o
           numResults: options.maxResults,
           type: options.fast ? 'fast' : 'auto',
           ...(exclude ? { excludeDomains: exclude } : {}),
+          ...(only ? { includeDomains: only } : {}),
           contents: { text: { maxCharacters: 1000 } },
         }),
       };
@@ -104,6 +129,7 @@ export function buildRequest(provider: SearchProvider, config: ProviderConfig, o
             include_answer: false,
             include_raw_content: false,
             ...(exclude ? { exclude_domains: exclude } : {}),
+            ...(only ? { include_domains: only } : {}),
           }
         ),
       };
@@ -112,7 +138,7 @@ export function buildRequest(provider: SearchProvider, config: ProviderConfig, o
         url: 'https://api.brightdata.com/request',
         init: json({ Authorization: `Bearer ${config.key}` }, {
           zone: config.zone || 'serp_api1',
-          url: `https://www.google.com/search?q=${encodeURIComponent(q)}&num=${withSpare(options)}&hl=en&brd_json=1`,
+          url: `https://www.google.com/search?q=${encodeURIComponent(gq)}&num=${withSpare(options)}&hl=en&brd_json=1`,
           format: 'raw',
           method: 'GET',
         }),
@@ -120,19 +146,19 @@ export function buildRequest(provider: SearchProvider, config: ProviderConfig, o
     case 'serper':
       return {
         url: 'https://google.serper.dev/search',
-        init: json({ 'X-API-KEY': config.key }, { q, num: withSpare(options) }),
+        init: json({ 'X-API-KEY': config.key }, { q: gq, num: withSpare(options) }),
       };
     case 'serpapi': {
-      const params = new URLSearchParams({ engine: 'google', q, num: String(withSpare(options)), api_key: config.key });
+      const params = new URLSearchParams({ engine: 'google', q: gq, num: String(withSpare(options)), api_key: config.key });
       return { url: `https://serpapi.com/search.json?${params}`, init: { method: 'GET' } };
     }
     case 'scraperapi': {
-      const params = new URLSearchParams({ api_key: config.key, query: q, num: String(withSpare(options)) });
+      const params = new URLSearchParams({ api_key: config.key, query: gq, num: String(withSpare(options)) });
       return { url: `https://api.scraperapi.com/structured/google/search?${params}`, init: { method: 'GET' } };
     }
     case 'jina':
       return {
-        url: `https://s.jina.ai/?q=${encodeURIComponent(q)}`,
+        url: `https://s.jina.ai/?q=${encodeURIComponent(gq)}`,
         init: {
           method: 'GET',
           headers: { Authorization: `Bearer ${config.key}`, Accept: 'application/json', 'X-Respond-With': 'no-content' },
@@ -209,14 +235,25 @@ function hostOf(url: string): string {
   }
 }
 
-/** Drops excluded sites and repeats, and keeps at most `max`. */
-export function tidyResults(results: WebResult[], excludeDomains: string[] = [], max = results.length): WebResult[] {
-  const excluded = excludeDomains.map((d) => d.toLowerCase().replace(/^www\./, ''));
+/**
+ * Drops excluded sites and repeats, keeps only `includeDomains` when given
+ * (services don't always honour a site list), and keeps at most `max`.
+ */
+export function tidyResults(
+  results: WebResult[],
+  excludeDomains: string[] = [],
+  max = results.length,
+  includeDomains: string[] = []
+): WebResult[] {
+  const excluded = cleanDomains(excludeDomains);
+  const included = cleanDomains(includeDomains);
+  const onSite = (host: string, d: string) => host === d || host.endsWith(`.${d}`);
   const seen = new Set<string>();
   const kept: WebResult[] = [];
   for (const result of results) {
     const host = hostOf(result.url);
-    if (!host || excluded.some((d) => host === d || host.endsWith(`.${d}`))) continue;
+    if (!host || excluded.some((d) => onSite(host, d))) continue;
+    if (included.length && !included.some((d) => onSite(host, d))) continue;
     if (seen.has(result.url)) continue;
     seen.add(result.url);
     kept.push(result);
