@@ -26,7 +26,7 @@ list called "Maestro test list".
 2. **Actions → UI tests (Android emulator) → Run workflow**. You can change
    how much random testing it does; the defaults are 5 rounds of 2,000
    events.
-3. It takes about 40-60 minutes (most of it building the app). When it
+3. It takes about 25-45 minutes (building the app is most of it; faster once the build cache is warm). When it
    finishes, download **e2e-results** at the bottom of the run's page:
    - `maestro/`: a screenshot of every step, and `report.xml`
    - `monkey/summary.txt`: crashes, freezes and JavaScript errors per
