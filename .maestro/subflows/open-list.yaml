@@ -5,7 +5,8 @@ appId: com.brodiepasker.giftlistapp
 - extendedWaitUntil:
     visible: ${LIST}
     timeout: 15000
-- tapOn: ${LIST}
+# The row's View button opens it (the name itself isn't a button).
+- tapOn: "Open ${LIST}"
 - extendedWaitUntil:
     visible: "List Details"
     timeout: 15000

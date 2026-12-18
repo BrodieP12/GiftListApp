@@ -12,7 +12,13 @@ appId: com.brodiepasker.giftlistapp
       - inputText: ${PASSWORD}
       - hideKeyboard
       - tapOn: "Login"
+# A one-off pop-up (What's new, notifications, update) can cover My Lists
+# on a fresh install, so close those first.
+- extendedWaitUntil:
+    visible: "My Lists|Got it|Not now|Later"
+    timeout: 45000
+- runFlow: dismiss-popups.yaml
 - extendedWaitUntil:
     visible: "My Lists"
-    timeout: 45000
+    timeout: 20000
 - runFlow: dismiss-popups.yaml

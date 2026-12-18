@@ -14,8 +14,9 @@ tags:
 - tapOn: "Friends"
 - tapOn: "Find by @username or email..."
 - inputText: ${E2E_EMAIL}
+# Enter searches (and closes the keyboard; hideKeyboard here would press
+# Back and leave the screen).
 - pressKey: Enter
-- hideKeyboard
 - extendedWaitUntil:
     visible: "Add .* as a friend|Message .*|Added|.*[Rr]equest.*"
     timeout: 20000

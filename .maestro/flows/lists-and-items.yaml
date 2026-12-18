@@ -27,7 +27,7 @@ tags:
 - extendedWaitUntil:
     visible: "Maestro test list"
     timeout: 15000
-- tapOn: "Maestro test list"
+- tapOn: "Open Maestro test list"
 - extendedWaitUntil:
     visible: "Add Item"
     timeout: 15000
