@@ -6,7 +6,7 @@
  * Results are kept for a day per item (item_offers) and shared by everyone
  * on the list, so a popular item costs one search a day. Each person also
  * gets a daily search allowance shared with the app's other searches
- * (use_search, migration 032), as each one spends Tavily credit.
+ * (use_search, migration 032), as each one spends web search credit.
  *
  * A listing only counts when its page title matches the item's name (see
  * _shared/offers.ts), and its price only when the page states it as
@@ -21,6 +21,7 @@ import { json, preflight } from '../_shared/cors.ts';
 import { BROWSER_HEADERS } from '../_shared/product.ts';
 import { fetchPublicUrl } from '../_shared/net.ts';
 import { useSearch } from '../_shared/searchAllowance.ts';
+import { webSearch } from '../_shared/webSearch.ts';
 import { readStart } from '../_shared/readStart.ts';
 import { readPriceFromHtml } from '../_shared/priceCheck.ts';
 import { cleanProductQuery, rankOffers, readPageTitle, shopDomain, type Offer } from '../_shared/offers.ts';
@@ -46,29 +47,17 @@ interface SearchResult {
 }
 
 async function search(query: string, excludeDomain: string | null): Promise<SearchResult[]> {
-  const key = Deno.env.get('TAVILY_API_KEY') ?? '';
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (key) headers.Authorization = `Bearer ${key}`;
-  else headers['X-Tavily-Access-Mode'] = 'keyless';
-
-  const res = await fetch('https://api.tavily.com/search', {
-    method: 'POST',
-    headers,
-    signal: AbortSignal.timeout(8_000),
-    body: JSON.stringify({
-      query: `${query} buy`,
-      search_depth: 'fast',
-      max_results: 10,
-      exclude_domains: excludeDomain ? [...NOT_SHOPS, excludeDomain] : NOT_SHOPS,
-      include_answer: false,
-      include_raw_content: false,
-    }),
+  const found = await webSearch({
+    query: `${query} buy`,
+    maxResults: 10,
+    excludeDomains: excludeDomain ? [...NOT_SHOPS, excludeDomain] : NOT_SHOPS,
+    fast: true,
+    timeoutMs: 8_000,
+    budgetMs: 20_000,
+    label: 'item-offers',
   });
-  if (!res.ok) throw new Error(`search failed (${res.status})`);
-  const data = await res.json();
-  return (Array.isArray(data?.results) ? data.results : [])
-    .filter((r: { url?: unknown }) => typeof r?.url === 'string' && /^https?:\/\//.test(r.url as string))
-    .map((r: { url: string; title?: unknown }) => ({ url: r.url, title: typeof r.title === 'string' ? r.title : '' }));
+  if (!found.provider) throw new Error('no search service answered');
+  return found.results.map((r) => ({ url: r.url, title: r.title }));
 }
 
 /** The listing as its own page describes it; falls back to the search title with no price. */

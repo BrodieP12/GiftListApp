@@ -3,7 +3,7 @@
  *
  * Groq is used when Gemini fails, is rate limited, times out, or gives an
  * answer that isn't a JSON object, and only if there's a Groq key: the
- * GROQ_API_KEY Edge Function secret, or 'groq_api_key' in Vault. Image
+ * GROQ_API_KEY Edge Function secret, or 'groq_api_key' in Vault (migration 033). Image
  * questions go to Groq only if it offers a vision model; otherwise they just
  * fail as before, and callers already handle that.
  *
@@ -13,8 +13,7 @@
  * retired model doesn't break the backup.
  */
 import { captureGeneration } from './aiObservability.ts';
-import { secretFromEnvOrVault } from './scheduledJob.ts';
-import { adminClient } from './supabase.ts';
+import { serviceSecret } from './serviceSecrets.ts';
 import {
   GeminiSchema,
   geminiBody,
@@ -88,14 +87,10 @@ async function askGemini(request: JsonRequest, traceId: string): Promise<JsonAns
   }
 }
 
-/** GROQ_API_KEY, else the copy in Vault ('groq_api_key', migration 033). */
+/** GROQ_API_KEY, else 'groq_api_key' in Vault (migration 033). */
 export async function groqApiKey(): Promise<string | undefined> {
   try {
-    return await secretFromEnvOrVault('groq_api_key', Deno.env.get('GROQ_API_KEY'), async () => {
-      const { data, error } = await adminClient().rpc('groq_api_key');
-      if (error) throw error;
-      return data;
-    });
+    return await serviceSecret('groq_api_key');
   } catch (err) {
     console.warn('Groq key lookup failed', err instanceof Error ? err.message : err);
     return undefined;

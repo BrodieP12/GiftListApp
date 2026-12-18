@@ -1,6 +1,7 @@
 import * as cheerio from 'npm:cheerio@1.0.0';
 import { getUser } from '../_shared/supabase.ts';
 import { LIMITED_MESSAGE, useSearch } from '../_shared/searchAllowance.ts';
+import { webSearch } from '../_shared/webSearch.ts';
 import { json, preflight } from '../_shared/cors.ts';
 import { BROWSER_HEADERS, parsePriceFromText } from '../_shared/product.ts';
 import { fetchPublicUrl, isPublicHttpUrl } from '../_shared/net.ts';
@@ -130,40 +131,22 @@ Return ONLY valid JSON with keys:
   return { searchQuery, descriptionHint };
 }
 
-/** Step 2: Search for product listings via Tavily (1 credit per call using search_depth: "fast"). */
-async function searchListingsWithTavily(
+/** Step 2: Search for product listings (Linkup, then the backup services; see _shared/webSearch.ts). */
+async function searchListings(
   searchQuery: string,
-  tavilyApiKey: string,
   preferredRetailers?: string[]
 ): Promise<Array<{ title: string; url: string; content: string }>> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (tavilyApiKey) {
-    headers.Authorization = `Bearer ${tavilyApiKey}`;
-  } else {
-    headers['X-Tavily-Access-Mode'] = 'keyless';
-  }
-
-  const res = await fetch('https://api.tavily.com/search', {
-    method: 'POST',
-    headers,
-    signal: AbortSignal.timeout(7000),
-    body: JSON.stringify({
-      query: `${searchQuery} buy price`,
-      search_depth: 'fast',
-      max_results: 6,
-      exclude_domains: EXCLUDED_DOMAINS,
-      include_answer: false,
-      include_raw_content: false,
-    }),
+  const found = await webSearch({
+    query: `${searchQuery} buy price`,
+    maxResults: 6,
+    excludeDomains: EXCLUDED_DOMAINS,
+    fast: true,
+    timeoutMs: 7000,
+    budgetMs: 18_000,
+    label: 'find-product-listing',
   });
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Tavily search failed (${res.status}): ${errText.slice(0, 200)}`);
-  }
-
-  const data = await res.json();
-  const results = Array.isArray(data?.results) ? data.results : [];
+  if (!found.provider) throw new Error('No search service answered');
+  const results = found.results;
 
   const targetPreferred =
     preferredRetailers && preferredRetailers.length > 0
@@ -302,14 +285,13 @@ Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
 
-  // Signed-in app users only: this spends Gemini/Tavily credit.
+  // Signed-in app users only: this spends AI and web search credit.
   const user = await getUser(req);
   if (!user) {
     return json({ error: 'unauthorized' }, 401);
   }
 
   try {
-    const tavilyApiKey = Deno.env.get('TAVILY_API_KEY') ?? '';
 
     const body = (await req.json()) as FindListingRequest;
     const productName = body?.productName?.trim();
@@ -339,12 +321,8 @@ Deno.serve(async (req) => {
     // 1. Refine the query from the photo (Gemini, else Groq)
     const { searchQuery, descriptionHint } = await buildSearchQuery(productName, imagePayload);
 
-    // 2. Find matching retail URLs with Tavily (1 free credit)
-    const rawResults = await searchListingsWithTavily(
-      searchQuery,
-      tavilyApiKey,
-      body.preferredRetailers
-    );
+    // 2. Find matching retail URLs (counted against the person's daily searches above)
+    const rawResults = await searchListings(searchQuery, body.preferredRetailers);
     if (rawResults.length === 0) {
       return json({
         searchQuery,

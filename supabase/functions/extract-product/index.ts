@@ -1,6 +1,7 @@
 import * as cheerio from 'npm:cheerio@1.0.0';
 import { getUser } from '../_shared/supabase.ts';
 import { useSearch } from '../_shared/searchAllowance.ts';
+import { webSearch } from '../_shared/webSearch.ts';
 import { json, preflight } from '../_shared/cors.ts';
 import { BROWSER_HEADERS, parsePriceFromText } from '../_shared/product.ts';
 import { fetchPublicUrl, isPublicHttpUrl } from '../_shared/net.ts';
@@ -77,58 +78,29 @@ async function fetchShopifyProduct(url: string): Promise<ShopifyProductDetails |
   }
 }
 
-/** Looks the page up through Tavily search when the store blocks direct fetches. */
-async function fetchViaTavilySearch(
+/** Looks the page up through web search when the store blocks direct fetches (see _shared/webSearch.ts). */
+async function fetchViaSearch(
   url: string,
-  slugName: string,
-  tavilyKey: string
+  slugName: string
 ): Promise<{ text: string; image: string; price: number | null; description: string }> {
   const empty = { text: '', image: '', price: null, description: '' };
   try {
     const hostname = new URL(url).hostname.replace(/^www\./, '');
     const query = slugName ? `${slugName} ${hostname} price` : url;
-
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (tavilyKey) {
-      headers.Authorization = `Bearer ${tavilyKey}`;
-    } else {
-      // Free rate-limited fallback if TAVILY_API_KEY isn't set yet
-      headers['X-Tavily-Access-Mode'] = 'keyless';
-    }
-
-    const res = await fetch('https://api.tavily.com/search', {
-      method: 'POST',
-      headers,
-      signal: AbortSignal.timeout(12000),
-      body: JSON.stringify({
-        query,
-        search_depth: 'basic',
-        max_results: 4,
-        include_images: true,
-        include_answer: false,
-      }),
+    const found = await webSearch({
+      query,
+      maxResults: 4,
+      wantImages: true,
+      timeoutMs: 12_000,
+      budgetMs: 20_000,
+      label: 'extract-product',
     });
-
-    if (!res.ok) return empty;
-    const data = await res.json();
-    const results = Array.isArray(data?.results) ? data.results : [];
-    const combinedText = results
-      .map((r: { title?: string; content?: string; url?: string }) =>
-        `${r.title || ''}\n${r.url || ''}\n${r.content || ''}`
-      )
-      .join('\n\n');
-
-    const firstDesc = results[0]?.content?.slice(0, 300) || '';
-    const firstImage =
-      Array.isArray(data?.images) && typeof data.images[0] === 'string'
-        ? data.images[0]
-        : '';
-
+    const combinedText = found.results.map((r) => `${r.title}\n${r.url}\n${r.content}`).join('\n\n');
     return {
       text: combinedText.slice(0, 4000),
-      image: firstImage,
+      image: found.images[0] ?? '',
       price: parsePriceFromText(combinedText),
-      description: firstDesc,
+      description: found.results[0]?.content.slice(0, 300) ?? '',
     };
   } catch {
     return empty;
@@ -139,7 +111,7 @@ Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
 
-  // Signed-in app users only: this spends Gemini/Tavily credit.
+  // Signed-in app users only: this spends AI and web search credit.
   const user = await getUser(req);
   if (!user) {
     return json({ error: 'unauthorized' }, 401);
@@ -264,8 +236,7 @@ Deno.serve(async (req) => {
     }
     const haveShopifyBasics = Boolean(shopify && shopify.price !== null);
 
-    // 2. If direct fetch was blocked (403/503) or missed the price, pull from Tavily Search snippets
-    const tavilyKey = Deno.env.get('TAVILY_API_KEY') ?? '';
+    // 2. If direct fetch was blocked (403/503) or missed the price, pull from web search snippets
     // The search counts against the person's daily allowance; when it's used
     // up, the item is still filled from the page and Gemini, just without it.
     if (
@@ -273,7 +244,7 @@ Deno.serve(async (req) => {
       (await useSearch(user.id)) === 'allowed'
     ) {
       const slugName = name || parseNameFromUrl(url);
-      const searchFallback = await fetchViaTavilySearch(url, slugName, tavilyKey);
+      const searchFallback = await fetchViaSearch(url, slugName);
       if (searchFallback.text) {
         pageText = pageText ? `${pageText}\n\n${searchFallback.text}` : searchFallback.text;
       }

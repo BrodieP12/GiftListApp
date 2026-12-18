@@ -1,6 +1,6 @@
--- Undoes 033_groq_key_from_vault.sql. The Groq backup then needs a
--- GROQ_API_KEY Edge Function secret.
+-- Undoes 033_service_secrets_from_vault.sql. The Groq backup and the search
+-- services then need their keys as Edge Function secrets.
 
 begin;
-drop function if exists public.groq_api_key();
+drop function if exists public.service_secret(text);
 commit;
