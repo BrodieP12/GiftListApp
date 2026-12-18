@@ -4,6 +4,7 @@ import {
   forwardingAddress,
   forwardingToken,
   gmailForwardingCode,
+  gmailForwardingConfirmation,
   htmlToText,
   isoDate,
   matchOrderItems,
@@ -48,6 +49,27 @@ describe('forwarding addresses', () => {
     expect(gmailForwardingCode('Gmail Team <forwarding-noreply@google.com>', 'Confirm', 'Confirmation code: 987654321')).toBe('987654321');
     expect(gmailForwardingCode('someone@else.com', subject, '')).toBeNull();
     expect(gmailForwardingCode('forwarding-noreply@google.com', 'Hello', 'no code')).toBeNull();
+  });
+
+  it("finds Gmail's confirmation link, also when there's no code", () => {
+    const from = 'Gmail Team <forwarding-noreply@google.com>';
+    const subject = '(Gmail Forwarding Confirmation - Receive Mail from me@gmail.com';
+    const link = 'https://mail-settings.google.com/mail/vf-%5BANGjdJ_abc%5D-XyZ12';
+    const text = `me@gmail.com has requested to automatically forward mail to your email address.\n\nTo allow this, please click the link below to confirm the request:\n\n${link}\n\nIf you click the link and it appears to be broken...`;
+    expect(gmailForwardingConfirmation(from, subject, text)).toEqual({ code: null, link });
+    // Only in the HTML (a button), with &amp; in it.
+    const html = `<a href="https://mail-settings.google.com/mail/vf-abc?x=1&amp;y=2">Confirm</a>`;
+    expect(gmailForwardingConfirmation(from, subject, 'Confirm', html)).toEqual({
+      code: null,
+      link: 'https://mail-settings.google.com/mail/vf-abc?x=1&y=2',
+    });
+    expect(gmailForwardingConfirmation(from, '(#123456789) Gmail Forwarding Confirmation', `Click ${link}.`)).toEqual({
+      code: '123456789',
+      link,
+    });
+    expect(gmailForwardingConfirmation(from, subject, 'nothing here')).toBeNull();
+    expect(gmailForwardingConfirmation('someone@else.com', subject, text)).toBeNull();
+    expect(gmailForwardingConfirmation(from, subject, 'https://evil.example.com/mail/vf-abc')).toBeNull();
   });
 });
 

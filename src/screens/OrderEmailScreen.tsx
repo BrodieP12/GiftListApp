@@ -4,7 +4,7 @@
  * shows how to forward order emails to it from Gmail or anywhere else.
  */
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -167,21 +167,44 @@ export function OrderEmailScreen() {
         <Text style={[styles.dim, styles.top8]}>Only emails sent to this address are read. Nobody else can use it.</Text>
       </View>
 
-      {status.gmailCode && (
+      {(status.gmailCode || status.gmailLink) && (
         <View style={[styles.card, styles.codeCard]} testID="order-email-gmail-code">
-          <Text style={styles.section}>Gmail’s confirmation code</Text>
-          <Text style={styles.code} selectable>{status.gmailCode}</Text>
-          <Text style={styles.dim}>Enter this in Gmail to finish adding the forwarding address.</Text>
-          <TouchableOpacity onPress={() => copy('code', status.gmailCode!)} accessibilityRole="button">
-            <Text style={[styles.link, styles.top8]}>{copied === 'code' ? 'Copied' : 'Copy code'}</Text>
-          </TouchableOpacity>
+          <Text style={styles.section}>Confirm forwarding in Gmail</Text>
+          {status.gmailLink && (
+            <>
+              <TouchableOpacity
+                style={[styles.confirm, { backgroundColor: colors.primary }]}
+                onPress={() => {
+                  posthog?.capture('order_tracking_gmail_link_opened');
+                  // The phone's browser, where the person is likely signed in to Google.
+                  Linking.openURL(status.gmailLink!).catch(err => CrashLogger.error(err, 'OrderEmailScreen.gmailLink'));
+                }}
+                accessibilityRole="button"
+                testID="order-email-gmail-link"
+              >
+                <Text style={[styles.confirmText, { color: colors.onPrimary }]}>Confirm in Gmail</Text>
+              </TouchableOpacity>
+              <Text style={styles.dim}>Opens Gmail’s confirmation page. Confirm there to finish adding the forwarding address.</Text>
+            </>
+          )}
+          {status.gmailCode && (
+            <>
+              <Text style={[styles.code, status.gmailLink ? styles.top8 : null]} selectable>{status.gmailCode}</Text>
+              <Text style={styles.dim}>
+                {status.gmailLink ? 'Or enter this code in Gmail.' : 'Enter this in Gmail to finish adding the forwarding address.'}
+              </Text>
+              <TouchableOpacity onPress={() => copy('code', status.gmailCode!)} accessibilityRole="button">
+                <Text style={[styles.link, styles.top8]}>{copied === 'code' ? 'Copied' : 'Copy code'}</Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
       )}
 
       <Text style={styles.heading}>Forward automatically from Gmail</Text>
       <View style={styles.card}>
         {[
-          'In Gmail’s settings, add the address above as a forwarding address. Gmail sends a confirmation code, and it shows up here.',
+          'In Gmail’s settings, add the address above as a forwarding address. Gmail sends a confirmation, and it shows up here.',
           'Make a filter for order emails: tap “Copy filter” and paste it into Gmail’s search box.',
           'Choose “Forward it to” this address. New orders then arrive by themselves.',
         ].map((text, i) => (
@@ -248,6 +271,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   address: { fontSize: 17, fontWeight: '700', color: colors.text },
   copy: { alignSelf: 'flex-start', borderWidth: 1.5, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 18, marginTop: 10 },
   copyText: { fontWeight: '700', fontSize: 14 },
+  confirm: { alignSelf: 'flex-start', borderRadius: 10, paddingVertical: 10, paddingHorizontal: 18, marginBottom: 8 },
+  confirmText: { fontWeight: '700', fontSize: 15 },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 12 },
   stepNumber: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   stepNumberText: { fontSize: 13, fontWeight: '800' },

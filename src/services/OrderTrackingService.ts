@@ -29,6 +29,8 @@ export interface TrackingStatus {
   address: string;
   /** Gmail's code to confirm the forwarding address, for 3 days after it came. */
   gmailCode: string | null;
+  /** Gmail's link to confirm the forwarding address (newer emails may have only this), for 3 days. */
+  gmailLink: string | null;
   lastEmailAt: string | null;
   ordersLast30Days: number;
 }
@@ -108,6 +110,7 @@ export function mapStatus(row: any): TrackingStatus | null {
     token: row.token,
     address: forwardingAddress(row.token),
     gmailCode: row.gmail_code ?? null,
+    gmailLink: row.gmail_link ?? null,
     lastEmailAt: row.last_email_at ?? null,
     ordersLast30Days: Number(row.orders_30_days ?? 0),
   };

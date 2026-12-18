@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the order-tracking database tests (migration 030) against a throwaway
+# Runs the order-tracking database tests (migrations 030 and 034) against a throwaway
 # local Postgres (16+), on top of the push-notification and claim-stage
 # migrations it builds on. Reuses push_notifications/stubs.sql for Supabase's auth
 # schema, pg_net and the tables.
@@ -26,7 +26,10 @@ run -f "$root/supabase/migrations/024_claim_stages.sql"
 run -f "$root/supabase/migrations/030_order_tracking.sql"
 # Applying it twice must be harmless.
 run -f "$root/supabase/migrations/030_order_tracking.sql"
+run -f "$root/supabase/migrations/034_gmail_forwarding_link.sql"
+run -f "$root/supabase/migrations/034_gmail_forwarding_link.sql"
 run -f "$here/tests.sql"
+run -f "$root/supabase/rollbacks/034_rollback.sql"
 run -f "$root/supabase/rollbacks/030_rollback.sql"
 run -c "do \$\$ begin if to_regclass('public.tracked_orders') is not null then raise exception 'rollback left tracked_orders'; end if; end \$\$"
 # 030 must re-apply after the rollback.

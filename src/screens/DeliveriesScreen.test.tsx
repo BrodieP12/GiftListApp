@@ -29,7 +29,7 @@ jest.mock('../services/OrderTrackingService', () => {
 });
 const { OrderTrackingService } = jest.requireMock('../services/OrderTrackingService');
 
-const status = { token: 't', address: 'orders-t@gifttrack.app', gmailCode: null, lastEmailAt: null, ordersLast30Days: 2 };
+const status = { token: 't', address: 'orders-t@gifttrack.app', gmailCode: null, gmailLink: null, lastEmailAt: null, ordersLast30Days: 2 };
 const gift = { itemId: 'i1', name: 'Red road bike', listId: 'l1', listTitle: 'Sam’s 30th', ownerId: 'sam', forName: 'Sam', stage: 'bought' };
 const order = (over: object) => ({
   id: 'o1', retailer: 'Walmart', orderNumber: '2000137', status: 'shipped', carrier: 'FedEx', trackingNumber: null,

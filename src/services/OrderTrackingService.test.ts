@@ -18,7 +18,7 @@ it('builds the forwarding address from the token', async () => {
 it('maps the status, and nothing when it is off', () => {
   expect(mapStatus(null)).toBeNull();
   expect(mapStatus({ token: 'abc', gmail_code: '123456789', last_email_at: null, orders_30_days: '4' })).toEqual({
-    token: 'abc', address: 'orders-abc@gifttrack.app', gmailCode: '123456789', lastEmailAt: null, ordersLast30Days: 4,
+    token: 'abc', address: 'orders-abc@gifttrack.app', gmailCode: '123456789', gmailLink: null, lastEmailAt: null, ordersLast30Days: 4,
   });
 });
 

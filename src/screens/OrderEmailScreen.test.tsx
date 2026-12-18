@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Text } from 'react-native';
+import { Alert, Linking, Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { OrderEmailScreen } from './OrderEmailScreen';
 
@@ -27,7 +27,7 @@ jest.mock('../services/OrderTrackingService', () => {
 const { OrderTrackingService, GMAIL_ORDER_FILTER } = jest.requireMock('../services/OrderTrackingService');
 const Clipboard = jest.requireMock('expo-clipboard');
 
-const on = { token: 't', address: 'orders-t@gifttrack.app', gmailCode: '123456789', lastEmailAt: null, ordersLast30Days: 4 };
+const on = { token: 't', address: 'orders-t@gifttrack.app', gmailCode: '123456789', gmailLink: null, lastEmailAt: null, ordersLast30Days: 4 };
 
 const mounted: renderer.ReactTestRenderer[] = [];
 afterEach(() => mounted.splice(0).forEach((tree) => act(() => tree.unmount())));
@@ -60,12 +60,24 @@ it('turns it on', async () => {
 it('shows the address, Gmail’s code and the filter to copy', async () => {
   OrderTrackingService.status.mockResolvedValue(on);
   const tree = await render();
-  expect(texts(tree)).toEqual(expect.arrayContaining(['Gmail’s confirmation code', '123456789', '4 in the last 30 days']));
+  expect(texts(tree)).toEqual(expect.arrayContaining(['Confirm forwarding in Gmail', '123456789', '4 in the last 30 days']));
   await press(tree, 'order-email-copy-address');
   expect(Clipboard.setStringAsync).toHaveBeenCalledWith('orders-t@gifttrack.app');
   expect(texts(tree)).toContain('Copied');
   await press(tree, 'order-email-copy-filter');
   expect(Clipboard.setStringAsync).toHaveBeenCalledWith(GMAIL_ORDER_FILTER);
+});
+
+it('opens Gmail’s confirmation link when the email had one', async () => {
+  const link = 'https://mail-settings.google.com/mail/vf-%5BANGjdJ%5D-AbC12';
+  OrderTrackingService.status.mockResolvedValue({ ...on, gmailCode: null, gmailLink: link });
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  const tree = await render();
+  expect(texts(tree)).toContain('Confirm in Gmail');
+  expect(texts(tree)).not.toContain('123456789');
+  await press(tree, 'order-email-gmail-link');
+  expect(open).toHaveBeenCalledWith(link);
+  open.mockRestore();
 });
 
 it('turns it off after asking', async () => {

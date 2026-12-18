@@ -68,16 +68,44 @@ export function forwardingAddress(token: string): string {
   return `orders-${token}@${ORDER_EMAIL_DOMAIN}`;
 }
 
+/** What Gmail's "confirm forwarding" email gives: a code, a link, or both. */
+export interface GmailForwardingConfirmation {
+  code: string | null;
+  link: string | null;
+}
+
+/** True when the email is from Gmail's forwarding confirmation sender. */
+export function isGmailForwardingEmail(from: string | null | undefined): boolean {
+  return /forwarding-noreply@google\.com/i.test(from ?? '');
+}
+
+// The link Gmail asks the address's owner to click, e.g.
+// https://mail-settings.google.com/mail/vf-%5BANGjdJ...%5D-AbC12
+const GMAIL_CONFIRM_LINK = /https:\/\/mail(?:-settings)?\.google\.com\/mail\/(?:u\/\d+\/)?vf-[^\s"'<>]+/i;
+
 /**
- * Gmail's confirmation code, when this is Gmail asking to confirm a new
- * forwarding address; otherwise null.
+ * Gmail's code and confirmation link, when this is Gmail asking to confirm a
+ * new forwarding address; otherwise null (also when it has neither). Gmail has
+ * sent the code in the subject ("(#123456789) Gmail Forwarding
+ * Confirmation…") and the body ("Confirmation code: 123456789"); newer emails
+ * may have only the link.
  */
+export function gmailForwardingConfirmation(
+  from: string | null | undefined,
+  subject: string,
+  text: string,
+  html?: string | null,
+): GmailForwardingConfirmation | null {
+  if (!isGmailForwardingEmail(from)) return null;
+  const code = subject.match(/\(#(\d{6,12})\)/)?.[1] ?? text.match(/confirmation code:\s*(\d{6,12})/i)?.[1] ?? null;
+  const found = text.match(GMAIL_CONFIRM_LINK)?.[0] ?? html?.replace(/&amp;/gi, '&').match(GMAIL_CONFIRM_LINK)?.[0];
+  const link = found ? found.replace(/[.,;:!?)\]]+$/, '') : null;
+  return code || link ? { code, link: link && link.length <= 2000 ? link : null } : null;
+}
+
+/** Gmail's confirmation code alone (see gmailForwardingConfirmation). */
 export function gmailForwardingCode(from: string | null | undefined, subject: string, text: string): string | null {
-  if (!/forwarding-noreply@google\.com/i.test(from ?? '')) return null;
-  const inSubject = subject.match(/\(#(\d{6,12})\)/);
-  if (inSubject) return inSubject[1];
-  const inBody = text.match(/confirmation code:\s*(\d{6,12})/i);
-  return inBody ? inBody[1] : null;
+  return gmailForwardingConfirmation(from, subject, text)?.code ?? null;
 }
 
 // Text --------------------------------------------------------------------------

@@ -102,6 +102,8 @@ select pg_temp.check((select public.order_email_context(token) is null from t), 
 update public.profiles set is_minor = false where id = 'b0000000-0000-0000-0000-000000000002';
 select pg_temp.check((select public.record_gmail_forwarding_code(token, '123456789') from t), 'Gmail''s confirmation code is kept');
 select pg_temp.check(not (select public.record_gmail_forwarding_code(token, 'click here') from t), 'anything else as a code is refused');
+select pg_temp.check((select public.record_gmail_forwarding_code(token, null, 'https://mail-settings.google.com/mail/vf-abc') from t), 'Gmail''s confirmation link alone is kept');
+select pg_temp.check(not (select public.record_gmail_forwarding_code(token, null, 'https://evil.example.com/mail/vf-abc') from t), 'a link anywhere else is refused');
 
 -- Recording an order ---------------------------------------------------------------
 select public.record_tracked_order('b0000000-0000-0000-0000-000000000002', jsonb_build_object(

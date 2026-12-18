@@ -4,7 +4,8 @@
  * Worker in workers/inbound-email, reads the order details out of it and
  * saves only those. The email itself is never stored or logged.
  *
- * - Gmail's "confirm forwarding" email: its code is saved for the app to show.
+ * - Gmail's "confirm forwarding" email: its code and confirmation link are
+ *   saved for the app to show. It never goes on to be read as an order.
  * - Order details come from the schema.org data many shops put in their
  *   emails, or else from Gemini reading the text (Groq if Gemini fails).
  * - What was ordered is matched to the gifts the person reserved; the
@@ -27,7 +28,8 @@ import {
   buildOrderPrompt,
   emailText,
   forwardingToken,
-  gmailForwardingCode,
+  gmailForwardingConfirmation,
+  isGmailForwardingEmail,
   matchOrderItems,
   ORDER_RESPONSE_SCHEMA,
   readOrderFromJsonLd,
@@ -94,9 +96,22 @@ Deno.serve(async (req) => {
   const from = email.from?.address ?? req.headers.get('x-email-from') ?? '';
   const text = emailText(email.text, email.html);
 
-  const code = gmailForwardingCode(from, subject, text);
-  if (code) {
-    await db.rpc('record_gmail_forwarding_code', { p_token: token, p_code: code });
+  if (isGmailForwardingEmail(from)) {
+    const confirm = gmailForwardingConfirmation(from, subject, text, email.html);
+    if (!confirm) {
+      // Only that it happened: the email itself is never logged.
+      console.warn('inbound-email: Gmail forwarding email with no code or link');
+      return json({ result: 'gmail_unreadable' });
+    }
+    const { error: codeError } = await db.rpc('record_gmail_forwarding_code', {
+      p_token: token,
+      p_code: confirm.code,
+      p_link: confirm.link,
+    });
+    if (codeError) {
+      console.error('inbound-email: saving Gmail confirmation failed', codeError.message);
+      return json({ error: 'Save failed' }, 500);
+    }
     return json({ result: 'gmail_code' });
   }
 
