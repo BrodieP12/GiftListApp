@@ -10,6 +10,8 @@ import {
   Platform,
   Switch,
 } from 'react-native';
+import { KeyboardSafeScrollView } from '../components/common/KeyboardSafeView';
+import { SearchAllowanceNote } from '../components/common/SearchAllowanceNote';
 import { ScrollView } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -28,6 +30,7 @@ import {
  * AccountSettingsScreen
  * ---------------------------------------------------------------------------
  * "List Preferences": account-wide settings for all of the user's lists.
+ * - Online Searches: what's left of today's search allowance.
  * - Refine Link Details: tidy up details every time they are filled in from
  *   a link (`profiles.auto_refine_details`). Saved as soon as it is switched.
  *   A list can override it in its own settings.
@@ -230,7 +233,7 @@ export const AccountSettingsScreen = () => {
   }, [selectedRetailers]);
 
   return (
-    <ScrollView
+    <KeyboardSafeScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
@@ -239,6 +242,16 @@ export const AccountSettingsScreen = () => {
       overScrollMode="always"
       bounces={true}
     >
+      {/* Online searches: what's left of today's allowance (migration 032) */}
+      <View style={styles.card} testID="online-searches-card">
+        <Text style={styles.cardTitle}>Online Searches</Text>
+        <Text style={[styles.cardSubtitle, { marginBottom: 0 }]}>
+          Find Online, See where it's sold and filling in from some shop links search the web for you.
+          Everyone gets a daily allowance, which resets at midnight UTC.
+        </Text>
+        <SearchAllowanceNote style={{ fontSize: 13, fontWeight: '600', marginTop: 10 }} />
+      </View>
+
       {/* Refine Link Details */}
       <View style={styles.card}>
         <View style={styles.refineRow}>
@@ -402,7 +415,7 @@ export const AccountSettingsScreen = () => {
           Tapping the back button automatically saves these choices to your account.
         </Text>
       </View>
-    </ScrollView>
+    </KeyboardSafeScrollView>
   );
 };
 

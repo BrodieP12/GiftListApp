@@ -1,9 +1,12 @@
 import * as cheerio from 'npm:cheerio@1.0.0';
 import { getUser } from '../_shared/supabase.ts';
+import { useSearch } from '../_shared/searchAllowance.ts';
+import { webSearch } from '../_shared/webSearch.ts';
+import { bestBuyProductForUrl } from '../_shared/bestBuy.ts';
 import { json, preflight } from '../_shared/cors.ts';
 import { BROWSER_HEADERS, parsePriceFromText } from '../_shared/product.ts';
 import { fetchPublicUrl, isPublicHttpUrl } from '../_shared/net.ts';
-import { captureGeminiGeneration } from '../_shared/aiObservability.ts';
+import { generateJson } from '../_shared/llm.ts';
 import { collectProductImages, jsonLdImages } from '../_shared/productImages.ts';
 import {
   parseShopifyProductUrl,
@@ -76,58 +79,29 @@ async function fetchShopifyProduct(url: string): Promise<ShopifyProductDetails |
   }
 }
 
-/** Looks the page up through Tavily search when the store blocks direct fetches. */
-async function fetchViaTavilySearch(
+/** Looks the page up through web search when the store blocks direct fetches (see _shared/webSearch.ts). */
+async function fetchViaSearch(
   url: string,
-  slugName: string,
-  tavilyKey: string
+  slugName: string
 ): Promise<{ text: string; image: string; price: number | null; description: string }> {
   const empty = { text: '', image: '', price: null, description: '' };
   try {
     const hostname = new URL(url).hostname.replace(/^www\./, '');
     const query = slugName ? `${slugName} ${hostname} price` : url;
-
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (tavilyKey) {
-      headers.Authorization = `Bearer ${tavilyKey}`;
-    } else {
-      // Free rate-limited fallback if TAVILY_API_KEY isn't set yet
-      headers['X-Tavily-Access-Mode'] = 'keyless';
-    }
-
-    const res = await fetch('https://api.tavily.com/search', {
-      method: 'POST',
-      headers,
-      signal: AbortSignal.timeout(12000),
-      body: JSON.stringify({
-        query,
-        search_depth: 'basic',
-        max_results: 4,
-        include_images: true,
-        include_answer: false,
-      }),
+    const found = await webSearch({
+      query,
+      maxResults: 4,
+      wantImages: true,
+      timeoutMs: 12_000,
+      budgetMs: 20_000,
+      label: 'extract-product',
     });
-
-    if (!res.ok) return empty;
-    const data = await res.json();
-    const results = Array.isArray(data?.results) ? data.results : [];
-    const combinedText = results
-      .map((r: { title?: string; content?: string; url?: string }) =>
-        `${r.title || ''}\n${r.url || ''}\n${r.content || ''}`
-      )
-      .join('\n\n');
-
-    const firstDesc = results[0]?.content?.slice(0, 300) || '';
-    const firstImage =
-      Array.isArray(data?.images) && typeof data.images[0] === 'string'
-        ? data.images[0]
-        : '';
-
+    const combinedText = found.results.map((r) => `${r.title}\n${r.url}\n${r.content}`).join('\n\n');
     return {
       text: combinedText.slice(0, 4000),
-      image: firstImage,
+      image: found.images[0] ?? '',
       price: parsePriceFromText(combinedText),
-      description: firstDesc,
+      description: found.results[0]?.content.slice(0, 300) ?? '',
     };
   } catch {
     return empty;
@@ -138,8 +112,9 @@ Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
 
-  // Signed-in app users only: this spends Gemini/Tavily credit.
-  if (!(await getUser(req))) {
+  // Signed-in app users only: this spends AI and web search credit.
+  const user = await getUser(req);
+  if (!user) {
     return json({ error: 'unauthorized' }, 401);
   }
 
@@ -165,6 +140,8 @@ Deno.serve(async (req) => {
     // 0. Shopify stores: ask for the product's JSON alongside the page. It has
     //    the price of the exact colour/size in the link.
     const shopifyPromise = fetchShopifyProduct(url);
+    // Best Buy blocks page reads; its API (with a key) gives the real details.
+    const bestBuyPromise = bestBuyProductForUrl(url);
 
     // 1. Try direct fetch first (fastest, $0)
     try {
@@ -260,13 +237,26 @@ Deno.serve(async (req) => {
       image = shopify.image || image;
       brand = brand || shopify.brand;
     }
-    const haveShopifyBasics = Boolean(shopify && shopify.price !== null);
+    const bestBuy = await bestBuyPromise;
+    if (bestBuy) {
+      name = bestBuy.name;
+      if (bestBuy.price !== null) price = bestBuy.price;
+      description = description || bestBuy.description;
+      image = image || bestBuy.image;
+      brand = brand || bestBuy.brand;
+    }
+    // Store data with a price is complete: no web search or AI needed.
+    const haveShopifyBasics = Boolean((shopify && shopify.price !== null) || (bestBuy && bestBuy.price !== null));
 
-    // 2. If direct fetch was blocked (403/503) or missed the price, pull from Tavily Search snippets
-    const tavilyKey = Deno.env.get('TAVILY_API_KEY') ?? '';
-    if (!haveShopifyBasics && (!pageText || price === null)) {
+    // 2. If direct fetch was blocked (403/503) or missed the price, pull from web search snippets
+    // The search counts against the person's daily allowance; when it's used
+    // up, the item is still filled from the page and Gemini, just without it.
+    if (
+      !haveShopifyBasics && (!pageText || price === null) &&
+      (await useSearch(user.id)) === 'allowed'
+    ) {
       const slugName = name || parseNameFromUrl(url);
-      const searchFallback = await fetchViaTavilySearch(url, slugName, tavilyKey);
+      const searchFallback = await fetchViaSearch(url, slugName);
       if (searchFallback.text) {
         pageText = pageText ? `${pageText}\n\n${searchFallback.text}` : searchFallback.text;
       }
@@ -275,75 +265,32 @@ Deno.serve(async (req) => {
       if (!description && searchFallback.description) description = searchFallback.description;
     }
 
-    // 3. Gemini Flash Free Tier fallback if name, price, or brand is still missing
-    const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
+    // 3. AI fallback (Gemini, else Groq) if name, price, or brand is still missing
     if (
-      geminiKey && !haveShopifyBasics &&
+      !haveShopifyBasics &&
       (!name || price === null || !brand) && (pageText || jsonLdBlocks.length > 0)
     ) {
-      try {
-        const geminiPrompt = `Extract product details as JSON with keys: name (string), description (string), price (number or null), image (string), brand (string).
+      const prompt = `Extract product details as JSON with keys: name (string), description (string), price (number or null), image (string), brand (string).
 URL: ${url}
 JSON-LD: ${JSON.stringify(jsonLdBlocks).slice(0, 2000)}
 Page Content: ${pageText}`;
-        const traceId = crypto.randomUUID();
-        const generationStartedAt = performance.now();
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: AbortSignal.timeout(10000),
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    { text: geminiPrompt },
-                  ],
-                },
-              ],
-              generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
-            }),
-          }
-        );
-
-        if (!geminiRes.ok) {
-          captureGeminiGeneration({
-            traceId,
-            spanName: 'product_metadata_extraction',
-            input: geminiPrompt,
-            status: geminiRes.status,
-            startedAt: generationStartedAt,
-            temperature: 0.1,
-          });
-        } else {
-          const geminiData = await geminiRes.json();
-          const raw = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text;
-          captureGeminiGeneration({
-            traceId,
-            spanName: 'product_metadata_extraction',
-            input: geminiPrompt,
-            output: raw,
-            response: geminiData,
-            status: geminiRes.status,
-            startedAt: generationStartedAt,
-            temperature: 0.1,
-          });
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (!name && typeof parsed.name === 'string') name = parsed.name.trim();
-            if (!description && typeof parsed.description === 'string') {
-              description = parsed.description.trim();
-            }
-            if (price === null && typeof parsed.price === 'number' && parsed.price > 0) {
-              price = parsed.price;
-            }
-            if (!image && typeof parsed.image === 'string') image = parsed.image;
-            if (!brand && typeof parsed.brand === 'string') brand = parsed.brand;
-          }
+      const answer = await generateJson({
+        prompt,
+        temperature: 0.1,
+        timeoutMs: 10_000,
+        spanName: 'product_metadata_extraction',
+      });
+      const parsed = answer?.data;
+      if (parsed) {
+        if (!name && typeof parsed.name === 'string') name = parsed.name.trim();
+        if (!description && typeof parsed.description === 'string') {
+          description = parsed.description.trim();
         }
-      } catch {
-        // Keep whatever we extracted so far
+        if (price === null && typeof parsed.price === 'number' && parsed.price > 0) {
+          price = parsed.price;
+        }
+        if (!image && typeof parsed.image === 'string') image = parsed.image;
+        if (!brand && typeof parsed.brand === 'string') brand = parsed.brand;
       }
     }
 

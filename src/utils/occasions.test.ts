@@ -1,0 +1,72 @@
+import { countdownFor, daysUntil, nextOccasion, occasionTitle, parseDay, toDay } from './occasions';
+
+const day = (s: string) => parseDay(s)!;
+
+describe('occasions', () => {
+  it('reads and writes calendar days in local time', () => {
+    expect(toDay(day('2026-12-25'))).toBe('2026-12-25');
+    expect(parseDay('25/12/2026')).toBeNull();
+    expect(parseDay(null)).toBeNull();
+  });
+
+  it('finds the next time a yearly occasion comes round', () => {
+    const today = day('2026-12-17');
+    expect(toDay(nextOccasion('1990-03-02', true, today)!)).toBe('2027-03-02');
+    expect(toDay(nextOccasion('1990-12-17', true, today)!)).toBe('2026-12-17');
+    expect(toDay(nextOccasion('1990-12-31', true, today)!)).toBe('2026-12-31');
+    // A one-off stays put, even once it has passed.
+    expect(toDay(nextOccasion('2025-12-25', false, today)!)).toBe('2025-12-25');
+  });
+
+  it('puts 29 February on the 28th in other years', () => {
+    expect(toDay(nextOccasion('2000-02-29', true, day('2027-01-10'))!)).toBe('2027-02-28');
+    expect(toDay(nextOccasion('2000-02-29', true, day('2028-01-10'))!)).toBe('2028-02-29');
+  });
+
+  it('counts whole days', () => {
+    expect(daysUntil(day('2026-12-31'), new Date(2026, 11, 17, 23, 30))).toBe(14);
+  });
+
+  it('words the countdown', () => {
+    const today = day('2026-12-17');
+    expect(countdownFor({ occasionDate: '2026-12-31', occasionRepeats: false }, today)?.long).toBe('14 days to go');
+    expect(countdownFor({ occasionDate: '2026-12-31', occasionRepeats: false }, today)?.short).toBe('14 days');
+    expect(countdownFor({ occasionDate: '2026-12-18', occasionRepeats: false }, today)?.short).toBe('Tomorrow');
+    expect(countdownFor({ occasionDate: '1990-12-17', occasionRepeats: true }, today)?.short).toBe('Today');
+    expect(countdownFor({ occasionDate: '2026-12-10', occasionRepeats: false }, today)?.long).toMatch(/^Was /);
+    expect(countdownFor({ occasionDate: null, occasionRepeats: false }, today)).toBeNull();
+  });
+
+  it('names the occasion for a calendar', () => {
+    expect(occasionTitle({ title: 'My list', occasionKind: 'birthday' }, 'Sam')).toBe('Sam’s birthday');
+    expect(occasionTitle({ title: 'Christmas 2026', occasionKind: 'christmas' }, 'Sam')).toBe('Christmas 2026');
+  });
+});
+
+describe('thank-you window (#18)', () => {
+  const { lastOccasion, thanksOccasion, sinceLabel } = jest.requireActual('./occasions');
+  const at = (y: number, m: number, d: number) => new Date(y, m - 1, d);
+
+  it('knows the last time an occasion fell', () => {
+    expect(lastOccasion('2026-12-25', false, at(2026, 12, 27))).toEqual(at(2026, 12, 25));
+    expect(lastOccasion('2026-12-25', false, at(2026, 12, 17))).toBeNull();
+    expect(lastOccasion('1990-03-02', true, at(2026, 12, 17))).toEqual(at(2026, 3, 2));
+    expect(lastOccasion('1990-12-25', true, at(2026, 12, 17))).toEqual(at(2025, 12, 25));
+    // A yearly day that starts later this year hasn't happened yet.
+    expect(lastOccasion('2026-12-25', true, at(2026, 12, 17))).toBeNull();
+  });
+
+  it('keeps a one-off day open, and a yearly one for 60 days', () => {
+    expect(thanksOccasion({ occasionDate: '2025-06-01', occasionRepeats: false }, at(2026, 12, 17))).toEqual(at(2025, 6, 1));
+    expect(thanksOccasion({ occasionDate: '1990-12-01', occasionRepeats: true }, at(2026, 12, 17))).toEqual(at(2026, 12, 1));
+    expect(thanksOccasion({ occasionDate: '1990-03-02', occasionRepeats: true }, at(2026, 12, 17))).toBeNull();
+    expect(thanksOccasion({ occasionDate: null, occasionRepeats: false }, at(2026, 12, 17))).toBeNull();
+  });
+
+  it('says how long ago it was', () => {
+    const today = at(2026, 12, 27);
+    expect(sinceLabel(at(2026, 12, 27), today)).toBe('today');
+    expect(sinceLabel(at(2026, 12, 26), today)).toBe('yesterday');
+    expect(sinceLabel(at(2026, 12, 25), today)).toBe('2 days ago');
+  });
+});

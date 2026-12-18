@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert, TextInput
 } from 'react-native';
@@ -14,12 +14,18 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import { GiftItemRow } from '../components/lists/GiftItemRow';
 import { ItemDetailModal } from '../components/lists/ItemDetailModal';
 import { CrashLogger } from '../services/LoggingService';
-import { GiftItemUI, ItemClaim } from '../types/models';
+import { ClaimStage, GiftItemUI, GiftList, ItemClaim } from '../types/models';
+import { FeatureFlags, useFlag } from '../hooks/useFlag';
 import { ConfirmationModal } from '../components/modals/Confirmation';
 import { ListService } from '../services/ListService';
 import { posthog } from '../config/posthog';
 import { HapticsService } from '../services/HapticsService';
 import { MuteButton } from '../components/common/MuteButton';
+import { OccasionHeader } from '../components/lists/OccasionHeader';
+import { GroupGift, GroupGiftService } from '../services/GroupGiftService';
+import { SendToChatSheet } from '../components/messages/SendToChatSheet';
+import { CardToSend, MessageService, cardFallbackText } from '../services/MessageService';
+import { UserService } from '../services/UserService';
 import { isPresetTag, tagsInUse } from '../constants/itemTags';
 import { applyItemView, itemCountLabel, ItemSort, PriceDirection } from '../utils/itemFilters';
 import { useItemInsights } from '../hooks/useItemInsights';
@@ -27,6 +33,9 @@ import { FadeIn, Reveal, RotatingChevron } from '../components/common/Motion';
 
 /** What the "Show" chips limit the list to: everything, a tag, unclaimed items, or broken links. */
 type ItemFilter = { kind: 'all' } | { kind: 'tag'; tag: string } | { kind: 'unclaimed' } | { kind: 'broken' };
+
+/** Where the owner's "When's the day?" card remembers being closed, per list. */
+export const occasionPromptKey = (listId: string) => `occasionPrompt:${listId}`;
 
 /** Where the owner's "links may not work" banner remembers being closed, per list. */
 export const brokenBannerKey = (listId: string) => `brokenLinksBanner:${listId}`;
@@ -108,9 +117,95 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   // Item list + claim-toggle logic extracted into useListDetail; notably it
   // only subscribes to claim data when !isOwner (see hook + comment above),
   // which is what actually keeps claims hidden from the list owner.
-  const { items, loading, handleToggleClaim } = useListDetail(
-    ownerId, listId, isOwner, currentUserId
+  // Reserved / Bought / Delivered in place of Claim (the claim-stages flag).
+  const claimStages = useFlag(FeatureFlags.claimStages);
+  const emailTracking = useFlag(FeatureFlags.emailTracking);
+  const { items, loading, handleToggleClaim, handleSetStage, claimerNames = {} } = useListDetail(
+    ownerId, listId, isOwner, currentUserId, claimStages
   );
+  // The givers' chat (group-chats flag) and "Send in a chat" (chat-cards flag).
+  const groupChats = useFlag(FeatureFlags.groupChats);
+  const chatCards = useFlag(FeatureFlags.chatCards);
+  const [chatCard, setChatCard] = useState<CardToSend | null>(null);
+  const [ownerFirstName, setOwnerFirstName] = useState<string | null>(null);
+
+  // The list itself, for its occasion (the occasions flag); reloaded when the
+  // screen comes back from list settings.
+  const occasionsOn = useFlag(FeatureFlags.occasions);
+  const thankYousOn = useFlag(FeatureFlags.thankYous);
+  // Group gifts on this list (the group-gifts flag; never for the owner).
+  const groupGiftsOn = useFlag(FeatureFlags.groupGifts) && !isOwner;
+  const [listInfo, setListInfo] = useState<GiftList | null>(null);
+  const [occasionPromptClosed, setOccasionPromptClosed] = useState(true);
+  useEffect(() => {
+    if (!occasionsOn) return;
+    let live = true;
+    const load = () => {
+      ListService.getList?.(listId)
+        .then((l) => { if (live) setListInfo(l); })
+        .catch(() => { /* no countdown, nothing else lost */ });
+    };
+    load();
+    if (isOwner) {
+      AsyncStorage.getItem(occasionPromptKey(listId))
+        .then((v) => { if (live) setOccasionPromptClosed(v === 'closed'); })
+        .catch(() => {});
+    }
+    const unsubscribe = navigation.addListener?.('focus', load);
+    return () => { live = false; unsubscribe?.(); };
+  }, [occasionsOn, listId, isOwner, navigation]);
+
+  /** Closes the "When's the day?" card on this list for good. */
+  const closeOccasionPrompt = () => {
+    setOccasionPromptClosed(true);
+    AsyncStorage.setItem(occasionPromptKey(listId), 'closed').catch(() => {});
+    posthog?.capture('occasion_prompt_closed');
+  };
+
+  // The owner's first name, for "Sam will see this item…" when sending to
+  // them, and "Sam's birthday" in calendars.
+  useEffect(() => {
+    if ((!chatCards && !occasionsOn && !groupGiftsOn) || isOwner) return;
+    let live = true;
+    UserService.getUserProfiles([ownerId])
+      .then(([owner]) => { if (live) setOwnerFirstName(owner?.givenName || owner?.displayName || null); })
+      .catch(() => { /* the sheet falls back to "The list's owner" */ });
+    return () => { live = false; };
+  }, [chatCards, occasionsOn, groupGiftsOn, isOwner, ownerId]);
+
+  /** Opens this list's givers' chat, making it the first time anyone does. */
+  const openGiversChat = async () => {
+    try {
+      const conversationId = await MessageService.openListChat(listId);
+      posthog?.capture('givers_chat_opened', { source: 'list' });
+      navigation.navigate('MessagesTab', { screen: 'Conversation', params: { conversationId } } as any);
+    } catch (error: any) {
+      Alert.alert('Couldn’t open the chat', error?.message || 'Please try again.');
+    }
+  };
+
+  const [groupGifts, setGroupGifts] = useState<Map<string, GroupGift>>(new Map());
+  const loadGroupGifts = useCallback(() => {
+    if (!groupGiftsOn) return;
+    GroupGiftService.forList(listId)
+      .then(setGroupGifts)
+      .catch((error) => CrashLogger.error(error, 'ListDetail.loadGroupGifts'));
+  }, [groupGiftsOn, listId]);
+  // Reloaded on focus and whenever a reservation on the list changes.
+  const claimKey = items.map((i) => `${i.id}:${i.claimStatus?.claimedBy ?? ''}:${i.claimStatus?.stage ?? ''}`).join(',');
+  useEffect(loadGroupGifts, [loadGroupGifts, claimKey]);
+  useEffect(() => navigation.addListener?.('focus', loadGroupGifts), [navigation, loadGroupGifts]);
+  const openChat = (conversationId: string) =>
+    navigation.navigate('MessagesTab', { screen: 'Conversation', params: { conversationId } } as any);
+
+  /** Opens "Send in a chat" for the whole list. */
+  const sendListToChat = async () => {
+    const list = await ListService.getList(listId).catch(() => null);
+    setChatCard({ kind: 'list', id: listId, fallback: cardFallbackText('list', list?.title ?? '') });
+  };
+  // The open item as it is now, so the sheet follows live changes such as
+  // its stage moving on.
+  const openItem = selectedItem ? items.find((i) => i.id === selectedItem.id) ?? selectedItem : null;
 
   const insights = useItemInsights(items);
   const availableTags = useMemo(() => tagsInUse(items), [items]);
@@ -266,8 +361,24 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
     if (succeeded) {
       const action = currentClaimer === currentUserId ? 'unclaimed' : 'claimed';
       HapticsService.claimToggled(action);
-      posthog?.capture('item_claim_toggled', { action });
+      posthog?.capture('item_claim_toggled', { action, stages: claimStages });
     }
+  };
+
+  /** Moves the viewer's claim on an item to a stage (bought, delivered). */
+  const handleStageChange = async (itemId: string, stage: ClaimStage) => {
+    if (!handleSetStage) return;
+    const succeeded = await handleSetStage(itemId, stage);
+    if (succeeded) {
+      HapticsService.claimToggled('claimed');
+      posthog?.capture('claim_stage_changed', { stage });
+    }
+  };
+
+  /** The first name of whoever claimed an item, if known. */
+  const claimerNameOf = (item: GiftItemUI | null) => {
+    const by = item?.claimStatus?.claimedBy;
+    return by ? claimerNames[by] || null : null;
   };
   // Header: a mute bell for everyone, plus "Edit" for the owner or "Leave"
   // for someone the list was shared with.
@@ -276,6 +387,29 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
       headerRight: () => (
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <MuteButton target="list" id={listId} />
+          {chatCards && (
+            <TouchableOpacity
+              onPress={sendListToChat}
+              style={{ marginRight: 15 }}
+              accessibilityRole="button"
+              accessibilityLabel="Send list in a chat"
+              testID="send-list-to-chat"
+            >
+              <FontAwesome5 name="paper-plane" size={17} color={colors.primary} />
+            </TouchableOpacity>
+          )}
+          {groupChats && !isOwner && (
+            <TouchableOpacity
+              onPress={openGiversChat}
+              style={{ marginRight: 15 }}
+              accessibilityRole="button"
+              accessibilityLabel="Givers’ chat"
+              accessibilityHint="Chat with the other people giving. The list’s owner can’t see it."
+              testID="givers-chat"
+            >
+              <FontAwesome5 name="comments" size={18} color={colors.primary} />
+            </TouchableOpacity>
+          )}
           {isOwner ? (
             <TouchableOpacity
               onPress={() => navigation.navigate('ListEdit', { listId })}
@@ -298,7 +432,8 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
         </View>
       ),
     });
-  }, [listId, isOwner, navigation, colors.primary, colors.danger]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the handlers only read listId
+  }, [listId, isOwner, navigation, colors.primary, colors.danger, groupChats, chatCards]);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -312,7 +447,19 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
           data={visibleItems}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={
-            items.length > 0 ? (
+            <>
+            {occasionsOn && listInfo && (
+              <OccasionHeader
+                list={listInfo}
+                isOwner={isOwner}
+                ownerName={isOwner ? null : ownerFirstName}
+                onAddDate={isOwner ? () => navigation.navigate('ListEdit', { listId }) : undefined}
+                promptClosed={occasionPromptClosed}
+                onClosePrompt={closeOccasionPrompt}
+                onWhoGaveWhat={isOwner && thankYousOn ? () => navigation.navigate('WhoGaveWhat', { listId }) : undefined}
+              />
+            )}
+            {items.length > 0 ? (
               <View style={styles.controls}>
                 <Reveal visible={showBrokenBanner}>
                   <View
@@ -496,7 +643,8 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                   )}
                 </View>
               </View>
-            ) : null
+            ) : null}
+            </>
           }
           contentContainerStyle={[styles.listContent, { paddingBottom: 100 }]}
           renderItem={({ item }) => (
@@ -513,6 +661,10 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                 isOwner={isOwner}
                 onToggleClaim={handleClaimToggle}
                 insights={insights}
+                claimStages={claimStages}
+                claimerName={claimerNameOf(item)}
+                onSetStage={handleStageChange}
+                groupGift={groupGiftsOn ? groupGifts.get(item.id) ?? null : null}
             />
           )}
           ListEmptyComponent={
@@ -569,7 +721,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
       />
 
       <ItemDetailModal
-        item={selectedItem}
+        item={openItem}
         isOwner={isOwner}
         currentUserId={currentUserId}
         onClose={() => setSelectedItem(null)}
@@ -580,6 +732,26 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
           handleDeletePress(item.id);
         }}
         insights={insights}
+        claimStages={claimStages}
+        emailTracking={emailTracking}
+        claimerName={claimerNameOf(openItem)}
+        onSetStage={handleStageChange}
+        onSendToChat={chatCards
+          ? (item) => setChatCard({ kind: 'item', id: item.id, fallback: cardFallbackText('item', item.name) })
+          : undefined}
+        groupGifts={groupGiftsOn}
+        groupGift={openItem && groupGiftsOn ? groupGifts.get(openItem.id) ?? null : null}
+        ownerName={ownerFirstName}
+        onGroupGiftChanged={loadGroupGifts}
+        onOpenChat={openChat}
+      />
+      <SendToChatSheet
+        visible={!!chatCard}
+        userId={currentUserId}
+        card={chatCard}
+        ownerId={ownerId}
+        ownerName={ownerFirstName}
+        onClose={() => setChatCard(null)}
       />
     </SafeAreaView>
   );

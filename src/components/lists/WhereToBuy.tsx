@@ -18,6 +18,7 @@ import { formatMoney } from '../../utils/price';
 import { linkDomain, openItemLink } from '../../utils/url';
 import { posthog } from '../../config/posthog';
 import { RetailerIcon } from '../common/RetailerIcon';
+import { SearchAllowanceNote } from '../common/SearchAllowanceNote';
 
 interface Props {
   itemId: string;
@@ -182,8 +183,12 @@ export function WhereToBuySheet({
           {!loading && saved?.searchedAt && offers.length === 0 && (
             <Text style={[styles.muted, { color: colors.textDim }]}>We didn't find this item at other shops.</Text>
           )}
-          {!loading && limited && (
-            <Text style={[styles.muted, { color: colors.textDim }]}>You've used today's searches. Try again tomorrow.</Text>
+          {!loading && (
+            <SearchAllowanceNote
+              refreshKey={`${limited}${saved?.searchedAt ?? ''}`}
+              style={styles.muted}
+              fallback={limited ? "You've used today's online searches." : undefined}
+            />
           )}
           {!loading && error && (
             <TouchableOpacity onPress={onRetry} accessibilityRole="button" testID="where-to-buy-retry">

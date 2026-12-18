@@ -1,5 +1,5 @@
 import { supabase } from '../api/supabase';
-import { ItemClaim } from '../types/models';
+import { ClaimStage, ItemClaim } from '../types/models';
 import { subscribeWithRefetch } from './realtime';
 
 /**
@@ -20,6 +20,8 @@ import { subscribeWithRefetch } from './realtime';
  *   kept. `listenToClaimsForList` therefore returns nothing for the owner.
  * - Only the claimer can release a claim. Claims are also released when the
  *   claimer leaves or is removed from the list (migration 013).
+ * - A claim's stage (Reserved, Bought, Delivered; migration 024) is only
+ *   changed through `set_claim_stage`, by the claimer.
  */
 
 /** Maps a raw `claims` table row (snake_case) to the camelCase `ItemClaim` model used by the UI. */
@@ -29,6 +31,10 @@ function mapRowToClaim(row: any): ItemClaim {
     claimedBy: row.claimed_by,
     listOwnerId: row.list_owner_id,
     claimedAt: row.claimed_at ?? null,
+    stage: row.stage === 'bought' || row.stage === 'delivered' ? row.stage : 'reserved',
+    boughtAt: row.bought_at ?? null,
+    deliveredAt: row.delivered_at ?? null,
+    autoRelease: row.auto_release === true,
   };
 }
 
@@ -50,16 +56,39 @@ export const ClaimService = {
    * has no matching RLS UPDATE policy, so Postgres rejects the write — meaning attempting to
    * claim an already-claimed item throws rather than silently stealing the claim.
    *
+   * @param options.autoRelease - Whether to release the reservation automatically if it's
+   *   still not bought after 14 days (set by the app once claim stages are shown, so people
+   *   can mark it bought). Left out, the database default keeps it until released by hand.
+   *
    * @throws {PostgrestError} If the insert/upsert is rejected by RLS (claiming your own list's
    *   item, or re-claiming an item someone else already claimed) or on any other DB error.
    */
-  async claimItem(itemId: string, userId: string, listOwnerId: string, listId: string): Promise<void> {
+  async claimItem(
+    itemId: string,
+    userId: string,
+    listOwnerId: string,
+    listId: string,
+    options: { autoRelease?: boolean } = {}
+  ): Promise<void> {
     const { error } = await supabase.from('claims').upsert({
       item_id: itemId,
       claimed_by: userId,
       list_owner_id: listOwnerId,
       list_id: listId,
+      ...(options.autoRelease ? { auto_release: true } : {}),
     });
+    if (error) throw error;
+  },
+
+  /**
+   * Moves the caller's own claim to a stage: Reserved, Bought or Delivered.
+   * The first time it's marked Delivered, the server tells the list owner
+   * that a gift has arrived, without saying what or from whom.
+   *
+   * @throws {PostgrestError} If it isn't the caller's claim, or on any other DB error.
+   */
+  async setStage(itemId: string, stage: ClaimStage): Promise<void> {
+    const { error } = await supabase.rpc('set_claim_stage', { p_item_id: itemId, p_stage: stage });
     if (error) throw error;
   },
 

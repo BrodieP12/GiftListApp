@@ -22,6 +22,7 @@ import { NotificationService } from '../services/NotificationService';
 import { CrashLogger } from '../services/LoggingService';
 import { posthog } from '../config/posthog';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
+import { chatDisplayName } from '../services/MessageService';
 import {
   NotificationEventConfig,
   NotificationEventType,
@@ -39,14 +40,38 @@ export const NotificationSettingsScreen = () => {
   const { ownedLists, sharedLists } = useLists(user?.uid);
   // "Price Drops" only means something once price alerts are switched on.
   const priceTrackingOn = useFlag(FeatureFlags.priceTracking);
+  // Likewise gift arrivals and reservation reminders, with claim stages.
+  const claimStagesOn = useFlag(FeatureFlags.claimStages);
+  // And occasion reminders, with occasions.
+  const occasionsOn = useFlag(FeatureFlags.occasions);
+  // And thank-yous, with the thank-you tracker.
+  const thankYousOn = useFlag(FeatureFlags.thankYous);
+  // And group gift alerts, with group gifts.
+  const groupGiftsOn = useFlag(FeatureFlags.groupGifts);
+  // And "names drawn", with gift exchanges.
+  const secretSantaOn = useFlag(FeatureFlags.secretSanta);
+  // And order updates, with order tracking.
+  const emailTrackingOn = useFlag(FeatureFlags.emailTracking);
   const visibleEventMeta = useMemo(
-    () => NOTIFICATION_EVENT_META.filter((meta) => meta.type !== 'price_drop' || priceTrackingOn),
-    [priceTrackingOn]
+    () => NOTIFICATION_EVENT_META.filter((meta) => {
+      if (meta.type === 'price_drop') return priceTrackingOn;
+      if (meta.type === 'gift_delivered' || meta.type === 'claim_reminder') return claimStagesOn;
+      if (meta.type === 'occasion_reminder') return occasionsOn;
+      if (meta.type === 'thank_you') return thankYousOn;
+      if (meta.type.startsWith('group_gift_')) return groupGiftsOn;
+      if (meta.type === 'exchange_drawn') return secretSantaOn;
+      if (meta.type === 'order_tracking') return emailTrackingOn;
+      return true;
+    }),
+    [priceTrackingOn, claimStagesOn, occasionsOn, thankYousOn, groupGiftsOn, secretSantaOn, emailTrackingOn]
   );
 
-  // One row per chat (chats are 1:1, so this is per person) and per active list.
+  // One row per chat (a person, a group or a list's givers) and per active list.
   const muteRows = useMemo(() => {
     const chats = conversations.map((c) => {
+      if (c.kind === 'group' || c.kind === 'list' || c.kind === 'gift' || c.kind === 'exchange') {
+        return { key: 'mutedConversationIds' as const, id: c.id, label: chatDisplayName(c) };
+      }
       const other = c.participants[0];
       const name = other
         ? `${other.givenName ?? ''} ${other.familyName ?? ''}`.trim() ||

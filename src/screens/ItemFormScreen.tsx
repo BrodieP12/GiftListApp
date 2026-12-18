@@ -7,6 +7,8 @@ import { AppStackParamList } from '../navigation/AppNavigator';
 import { ListService } from '../services/ListService';
 import { useAuth } from '../hooks/useAuth';
 import { usePhotoUploads } from '../hooks/usePhotoUploads';
+import { SearchLimitError } from '../services/SearchAllowanceService';
+import { SearchAllowanceNote } from '../components/common/SearchAllowanceNote';
 import { RetailerService, ProductMatchCandidate, RefinedDetails } from '../services/RetailerService';
 import { UserService } from '../services/UserService';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
@@ -276,6 +278,8 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
   const askedAlwaysRef = useRef(false);
 
   const [findingOnline, setFindingOnline] = useState(false);
+  /** Bumped after each search so the "searches left" line reloads. */
+  const [searchesChanged, setSearchesChanged] = useState(0);
   const [matchModalVisible, setMatchModalVisible] = useState(false);
   const [matchCandidates, setMatchCandidates] = useState<ProductMatchCandidate[]>([]);
   const [lastSearchQuery, setLastSearchQuery] = useState('');
@@ -456,9 +460,14 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
         setMatchModalVisible(true);
       }
     } catch (err) {
-      Alert.alert('Lookup Failed', err instanceof Error ? err.message : 'Could not search online.');
+      if (err instanceof SearchLimitError) {
+        Alert.alert('No Searches Left Today', `${err.message} You can still fill in the details yourself.`);
+      } else {
+        Alert.alert('Lookup Failed', err instanceof Error ? err.message : 'Could not search online.');
+      }
     } finally {
       setFindingOnline(false);
+      setSearchesChanged((n) => n + 1);
     }
   };
 
@@ -1018,6 +1027,7 @@ export const ItemFormScreen = ({ route, navigation }: Props) => {
             {findingOnline ? 'Searching online...' : 'Find Online & Auto-Fill Missing Details'}
           </Text>
         </TouchableOpacity>
+        <SearchAllowanceNote refreshKey={searchesChanged} style={{ textAlign: 'center' }} />
       </Reveal>
 
       <Text style={styles.label}>Allow Substitutions?</Text>

@@ -5,8 +5,8 @@
  *
  * Results are kept for a day per item (item_offers) and shared by everyone
  * on the list, so a popular item costs one search a day. Each person also
- * gets a few searches a day (use_offer_lookup), as each one spends Tavily
- * credit.
+ * gets a daily search allowance shared with the app's other searches
+ * (use_search, migration 032), as each one spends web search credit.
  *
  * A listing only counts when its page title matches the item's name (see
  * _shared/offers.ts), and its price only when the page states it as
@@ -20,6 +20,9 @@ import { adminClient, getUser } from '../_shared/supabase.ts';
 import { json, preflight } from '../_shared/cors.ts';
 import { BROWSER_HEADERS } from '../_shared/product.ts';
 import { fetchPublicUrl } from '../_shared/net.ts';
+import { useSearch } from '../_shared/searchAllowance.ts';
+import { webSearch } from '../_shared/webSearch.ts';
+import { searchBestBuy } from '../_shared/bestBuy.ts';
 import { readStart } from '../_shared/readStart.ts';
 import { readPriceFromHtml } from '../_shared/priceCheck.ts';
 import { cleanProductQuery, rankOffers, readPageTitle, shopDomain, type Offer } from '../_shared/offers.ts';
@@ -27,7 +30,6 @@ import { cleanProductQuery, rankOffers, readPageTitle, shopDomain, type Offer } 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A refresh is ignored while the saved results are younger than this. */
 const MIN_REFRESH_MS = 60 * 60 * 1000;
-const LOOKUPS_PER_DAY = 20;
 const PAGES_TO_READ = 6;
 const PER_PAGE_TIMEOUT_MS = 8_000;
 const PAGE_BYTES = 1_500_000;
@@ -46,29 +48,17 @@ interface SearchResult {
 }
 
 async function search(query: string, excludeDomain: string | null): Promise<SearchResult[]> {
-  const key = Deno.env.get('TAVILY_API_KEY') ?? '';
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (key) headers.Authorization = `Bearer ${key}`;
-  else headers['X-Tavily-Access-Mode'] = 'keyless';
-
-  const res = await fetch('https://api.tavily.com/search', {
-    method: 'POST',
-    headers,
-    signal: AbortSignal.timeout(8_000),
-    body: JSON.stringify({
-      query: `${query} buy`,
-      search_depth: 'fast',
-      max_results: 10,
-      exclude_domains: excludeDomain ? [...NOT_SHOPS, excludeDomain] : NOT_SHOPS,
-      include_answer: false,
-      include_raw_content: false,
-    }),
+  const found = await webSearch({
+    query: `${query} buy`,
+    maxResults: 10,
+    excludeDomains: excludeDomain ? [...NOT_SHOPS, excludeDomain] : NOT_SHOPS,
+    fast: true,
+    timeoutMs: 8_000,
+    budgetMs: 20_000,
+    label: 'item-offers',
   });
-  if (!res.ok) throw new Error(`search failed (${res.status})`);
-  const data = await res.json();
-  return (Array.isArray(data?.results) ? data.results : [])
-    .filter((r: { url?: unknown }) => typeof r?.url === 'string' && /^https?:\/\//.test(r.url as string))
-    .map((r: { url: string; title?: unknown }) => ({ url: r.url, title: typeof r.title === 'string' ? r.title : '' }));
+  if (!found.provider) throw new Error('no search service answered');
+  return found.results.map((r) => ({ url: r.url, title: r.title }));
 }
 
 /** The listing as its own page describes it; falls back to the search title with no price. */
@@ -128,23 +118,26 @@ Deno.serve(async (req) => {
   const cached = () => json({ offers: savedFor?.offers ?? [], searchedAt: savedFor?.searched_at ?? null });
   if (age < (refresh ? MIN_REFRESH_MS : DAY_MS)) return cached();
 
-  const { data: allowed, error: limitError } = await db.rpc('use_offer_lookup', {
-    p_user: user.id,
-    p_limit: LOOKUPS_PER_DAY,
-  });
-  if (limitError) {
-    console.error('item-offers: lookup count failed', limitError.message);
-    return json({ error: 'Could not search' }, 500);
-  }
-  if (!allowed) return json({ offers: savedFor?.offers ?? [], searchedAt: savedFor?.searched_at ?? null, limited: true });
+  const allowance = await useSearch(user.id);
+  if (allowance === 'error') return json({ error: 'Could not search' }, 500);
+  if (allowance === 'limited') return json({ offers: savedFor?.offers ?? [], searchedAt: savedFor?.searched_at ?? null, limited: true });
 
   const ownDomain = item.url ? shopDomain(item.url) : null;
   const query = cleanProductQuery(item.name);
+  // Best Buy's API gives an exact price, so it's asked alongside the search
+  // (and its own listing is used instead of reading bestbuy.com's page).
+  const bestBuyAsk = ownDomain === 'bestbuy.com' ? Promise.resolve([]) : searchBestBuy(query);
   let results: SearchResult[];
   try {
     results = await search(query, ownDomain);
   } catch (e) {
     console.error('item-offers:', (e as Error).message);
+    results = [];
+  }
+  const bestBuyOffers: Offer[] = (await bestBuyAsk).map((p) => ({
+    domain: 'bestbuy.com', url: p.url, title: p.name, price: p.price, currency: p.price === null ? null : 'USD',
+  }));
+  if (results.length === 0 && bestBuyOffers.length === 0) {
     return savedFor ? cached() : json({ error: 'Could not search' }, 502);
   }
 
@@ -152,11 +145,12 @@ Deno.serve(async (req) => {
   const perShop = new Map<string, SearchResult>();
   for (const r of results) {
     const domain = shopDomain(r.url);
+    if (bestBuyOffers.length && domain === 'bestbuy.com') continue;
     if (domain && domain !== ownDomain && !perShop.has(domain)) perShop.set(domain, r);
     if (perShop.size >= PAGES_TO_READ) break;
   }
   const listings = await Promise.all([...perShop].map(([domain, r]) => readListing(r, domain)));
-  const offers = rankOffers(listings, item.name, ownDomain);
+  const offers = rankOffers([...listings, ...bestBuyOffers], item.name, ownDomain);
   const searchedAt = new Date().toISOString();
 
   const { error: saveError } = await db.from('item_offers').upsert({

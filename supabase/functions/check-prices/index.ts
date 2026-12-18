@@ -17,10 +17,11 @@ import { adminClient } from '../_shared/supabase.ts';
 import { json } from '../_shared/cors.ts';
 import { BROWSER_HEADERS } from '../_shared/product.ts';
 import { fetchPublicUrl } from '../_shared/net.ts';
+import { bestBuyProductForUrl } from '../_shared/bestBuy.ts';
 import { readStart } from '../_shared/readStart.ts';
 import { readPriceFromHtml, toPrice, type PagePrice } from '../_shared/priceCheck.ts';
 import { parseShopifyProductUrl, readShopifyProduct } from '../_shared/shopify.ts';
-import { hasCronSecret, readBatchSize, runWithin } from '../_shared/scheduledJob.ts';
+import { hasCronSecret, readBatchSize, runWithin, secretFromEnvOrVault } from '../_shared/scheduledJob.ts';
 
 const RUN_BUDGET_MS = 100_000;
 const PER_PAGE_TIMEOUT_MS = 10_000;
@@ -49,6 +50,9 @@ async function shopifyPrice(url: string): Promise<PagePrice | null> {
 }
 
 async function pagePrice(url: string): Promise<PagePrice | null> {
+  // Best Buy blocks page reads, but its API gives the exact price.
+  const bestBuy = await bestBuyProductForUrl(url);
+  if (bestBuy?.price) return { price: bestBuy.price, currency: 'USD' };
   const shopify = await shopifyPrice(url);
   if (shopify) return shopify;
   try {
@@ -66,13 +70,22 @@ async function pagePrice(url: string): Promise<PagePrice | null> {
   }
 }
 
+/** CRON_SECRET, else the scheduler's copy in Vault (migration 031). */
+function cronSecret(db: ReturnType<typeof adminClient>): Promise<string | undefined> {
+  return secretFromEnvOrVault('cron_secret', Deno.env.get('CRON_SECRET'), async () => {
+    const { data, error } = await db.rpc('cron_secret');
+    if (error) throw error;
+    return data;
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  if (!hasCronSecret(req.headers, Deno.env.get('CRON_SECRET'))) return json({ error: 'Forbidden' }, 403);
+  const db = adminClient();
+  if (!hasCronSecret(req.headers, await cronSecret(db))) return json({ error: 'Forbidden' }, 403);
 
   const deadline = Date.now() + RUN_BUDGET_MS;
   const limit = readBatchSize(await req.json().catch(() => null), 60, 200);
-  const db = adminClient();
 
   const { data: due, error } = await db.rpc('next_prices_to_check', { p_limit: limit });
   if (error) {

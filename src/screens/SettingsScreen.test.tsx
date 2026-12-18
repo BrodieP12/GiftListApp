@@ -8,9 +8,10 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 let mockNotificationsFlag = false;
+let mockEmailTrackingFlag = false;
 jest.mock('../hooks/useFlag', () => ({
-  FeatureFlags: { notifications: 'notifications' },
-  useFlag: () => mockNotificationsFlag,
+  FeatureFlags: { notifications: 'notifications', emailTracking: 'email-tracking' },
+  useFlag: (flag: string) => (flag === 'email-tracking' ? mockEmailTrackingFlag : mockNotificationsFlag),
 }));
 
 // TouchableOpacity shows up as more than one node carrying the testID, so dedupe.
@@ -44,6 +45,15 @@ it('shows a tile for each settings page, hiding notifications behind its flag', 
     'AccountSettings', 'AppearanceSettings', 'NotificationSettings', 'PrivacySettings', 'ArchivedLists', 'Account',
   ]);
   act(() => tree.unmount());
+});
+
+it('shows Deliveries only with order tracking on', () => {
+  mockNotificationsFlag = false;
+  mockEmailTrackingFlag = true;
+  const tree = render();
+  expect(tileRoutes(tree)).toEqual(['AccountSettings', 'AppearanceSettings', 'Deliveries', 'PrivacySettings', 'ArchivedLists', 'Account']);
+  act(() => tree.unmount());
+  mockEmailTrackingFlag = false;
 });
 
 it('opens the page for the tapped tile', () => {

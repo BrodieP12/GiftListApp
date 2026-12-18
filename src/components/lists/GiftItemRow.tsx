@@ -54,7 +54,7 @@ import {
 } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
-import {GiftItem, GiftItemUI, ItemClaim} from '../../types/models';
+import {ClaimStage, GiftItem, GiftItemUI, ItemClaim} from '../../types/models';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { ThemeColors } from '../../theme/ThemeContext';
 import { posthog } from '../../config/posthog';
@@ -65,6 +65,8 @@ import { ItemPriority } from '../../types/models';
 import { formatMoney } from '../../utils/price';
 import { droppedPrice, ItemInsights } from '../../hooks/useItemInsights';
 import { FadeIn } from '../common/Motion';
+import { claimStatusText, stageOf } from '../../utils/claimStages';
+import { GroupGift, groupGiftLine } from '../../services/GroupGiftService';
 
 /** Lines of description shown before "Read more". */
 export const DESCRIPTION_LINES = 3;
@@ -114,6 +116,17 @@ interface GiftItemRowProps extends GiftItemUI {
     onToggleClaim: (itemId: string, currentClaimer: string | null) => void;
     /** What the server knows about the list's items (broken links, prices, other shops). */
     insights?: ItemInsights;
+    /**
+     * Claim stages (the claim-stages flag): "Reserve" and "I bought it" in
+     * place of Claim/Unclaim, and a line saying where a claimed gift has got.
+     */
+    claimStages?: boolean;
+    /** First name of whoever claimed it, for "Reserved by Jordan". */
+    claimerName?: string | null;
+    /** Moves the viewer's own claim on to a stage. */
+    onSetStage?: (itemId: string, stage: ClaimStage) => void;
+    /** This item's group gift (the `group-gifts` flag): its line replaces the claim status and buttons. */
+    groupGift?: GroupGift | null;
 }
 
 /**
@@ -134,6 +147,10 @@ export const GiftItemRow = ({
     isOwner,
     onToggleClaim,
     insights,
+    claimStages = false,
+    claimerName,
+    onSetStage,
+    groupGift = null,
 }: GiftItemRowProps) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
@@ -195,6 +212,14 @@ export const GiftItemRow = ({
   const addedLabel = addedAgo(item.createdAt);
   const linkBroken = Boolean(insights?.deadLinks && insights.brokenIds.has(item.id));
   const lowerPrice = insights?.priceTracking && item.url ? droppedPrice(item, insights.latestPrices.get(item.id)) : null;
+  // With claim stages, a claimed gift says where it has got in place of
+  // when it was added. Never for the owner, who sees no claims.
+  const stagesShown = claimStages && !isOwner;
+  const stage = stageOf(claim);
+  const groupLine = !isOwner && groupGift ? groupGiftLine(groupGift) : null;
+  const statusText = groupLine ?? (stagesShown && isClaimed ? claimStatusText(claim, currentUserId, claimerName) : null);
+  const statusColor = groupLine ? colors.primary
+    : stage === 'delivered' ? colors.successText : isClaimedByMe ? colors.primary : colors.textDim;
 
   /** Shows the whole description, or cuts it short again. */
   const toggleExpanded = () => {
@@ -261,9 +286,15 @@ export const GiftItemRow = ({
               )}
             </View>
 
-            {addedLabel && (
+            {statusText ? (
+              <FadeIn rise={0}>
+                <Text style={[styles.addedText, styles.statusText, { color: statusColor }]} testID="row-claim-status">
+                  {statusText}
+                </Text>
+              </FadeIn>
+            ) : addedLabel ? (
               <Text style={[styles.addedText, { color: colors.textDim }]}>{addedLabel}</Text>
-            )}
+            ) : null}
 
             {item.description ? (
               <View style={styles.descriptionBlock}>
@@ -364,7 +395,31 @@ export const GiftItemRow = ({
               current viewer show "Unclaim" (and use the danger color to signal
               a destructive/undo action); items claimed by someone else show a
               disabled "Claimed" state. */}
-          {!isOwner && (
+          {groupLine ? null : stagesShown ? (
+            // Reserve an unclaimed gift, or mark your reservation bought.
+            // Everything else (delivered, releasing) is in the item sheet.
+            !isClaimed ? (
+              <TouchableOpacity
+                style={[styles.claimBtn, { backgroundColor: colors.primary }]}
+                onPress={() => onToggleClaim(item.id, null)}
+                accessibilityRole="button"
+                accessibilityLabel={`Reserve ${item.name}`}
+                testID="row-reserve"
+              >
+                <Text style={styles.claimBtnText}>Reserve</Text>
+              </TouchableOpacity>
+            ) : isClaimedByMe && stage === 'reserved' && onSetStage ? (
+              <TouchableOpacity
+                style={[styles.claimBtn, { backgroundColor: colors.primary }]}
+                onPress={() => onSetStage(item.id, 'bought')}
+                accessibilityRole="button"
+                accessibilityLabel={`Mark ${item.name} as bought`}
+                testID="row-mark-bought"
+              >
+                <Text style={styles.claimBtnText}>I bought it</Text>
+              </TouchableOpacity>
+            ) : null
+          ) : !isOwner && (
             <TouchableOpacity
               style={[
                 styles.claimBtn,
@@ -460,6 +515,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: colors.success,
+  },
+  statusText: {
+    fontWeight: '600',
   },
   addedText: {
     fontSize: 11,

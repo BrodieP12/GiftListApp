@@ -20,7 +20,7 @@ export interface SettingsTile {
   description: string;
   icon: string;
   /** Hidden unless this returns true; for pages behind a feature flag. */
-  visible?: (flags: { notifications: boolean }) => boolean;
+  visible?: (flags: { notifications: boolean; emailTracking: boolean }) => boolean;
 }
 
 /** The tiles shown, in order. */
@@ -43,6 +43,13 @@ export const SETTINGS_TILES: SettingsTile[] = [
     description: 'Choose what and who notifies you',
     icon: 'bell',
     visible: flags => flags.notifications,
+  },
+  {
+    route: 'Deliveries',
+    title: 'Deliveries',
+    description: 'Track gifts from your order emails',
+    icon: 'shipping-fast',
+    visible: flags => flags.emailTracking,
   },
   {
     route: 'PrivacySettings',
@@ -68,10 +75,11 @@ export const SETTINGS_TILES: SettingsTile[] = [
 export const SettingsScreen = () => {
   const navigation = useNavigation<any>();
   const notifications = useFlag(FeatureFlags.notifications);
+  const emailTracking = useFlag(FeatureFlags.emailTracking);
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
 
-  const tiles = SETTINGS_TILES.filter(t => !t.visible || t.visible({ notifications }));
+  const tiles = SETTINGS_TILES.filter(t => !t.visible || t.visible({ notifications, emailTracking }));
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>

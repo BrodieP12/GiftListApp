@@ -102,6 +102,11 @@ export const NotificationProvider = ({ navigationRef, children }: NotificationPr
         return;
       }
 
+      if (target.tab === 'ProfileTab') {
+        nav.navigate('ProfileTab', { screen: target.screen });
+        return;
+      }
+
       nav.navigate('ListsTab', {
         screen: target.screen,
         params: target.params,

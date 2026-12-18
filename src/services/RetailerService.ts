@@ -1,4 +1,5 @@
 import { supabase } from '../api/supabase';
+import { SearchLimitError } from './SearchAllowanceService';
 import { CrashLogger } from './LoggingService';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
@@ -104,6 +105,18 @@ export const RetailerService = {
       );
 
       if (error) {
+        // `FunctionsHttpError.context` is the raw Response from the function.
+        const context = (error as { context?: Response }).context;
+        if (context?.status === 429) {
+          let message: string | undefined;
+          try {
+            const body = await context.json();
+            if (typeof body?.error === 'string') message = body.error;
+          } catch {
+            // Not JSON: use the default message.
+          }
+          throw new SearchLimitError(message);
+        }
         throw new Error(error.message || 'Could not search for product online.');
       }
       return data ?? { searchQuery: productName, bestMatch: null, candidates: [] };

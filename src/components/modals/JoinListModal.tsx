@@ -14,11 +14,10 @@ import {
   Modal,
   StyleSheet,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   TouchableWithoutFeedback,
   Keyboard,
 } from 'react-native';
+import { KeyboardSafeView } from '../common/KeyboardSafeView';
 import { FontAwesome5 } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
@@ -32,6 +31,8 @@ interface JoinListModalProps {
   loading?: boolean;
   /** A code to start with, e.g. from an invite link. */
   initialCode?: string;
+  /** Gift exchange codes work here too (the secret-santa flag). */
+  acceptsExchanges?: boolean;
 }
 
 export const JoinListModal = ({
@@ -40,6 +41,7 @@ export const JoinListModal = ({
   onJoin,
   loading = false,
   initialCode,
+  acceptsExchanges = false,
 }: JoinListModalProps) => {
   const [code, setCode] = useState('');
   const [isFocused, setIsFocused] = useState(false);
@@ -92,10 +94,7 @@ export const JoinListModal = ({
       transparent={true}
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.overlay}
-        >
+        <KeyboardSafeView style={styles.overlay}>
           <View style={styles.content}>
             {/* Top Close Button */}
             <TouchableOpacity
@@ -114,9 +113,11 @@ export const JoinListModal = ({
               <FontAwesome5 name="gift" size={28} color={colors.primary} />
             </View>
 
-            <Text style={styles.title}>Join a Shared List</Text>
+            <Text style={styles.title}>{acceptsExchanges ? 'Join with a Code' : 'Join a Shared List'}</Text>
             <Text style={styles.subtitle}>
-              Enter the 7-character invite code to view and claim items from your friend's list.
+              {acceptsExchanges
+                ? 'Enter the 7-character code for a friend’s list or a gift exchange.'
+                : "Enter the 7-character invite code to view and claim items from your friend's list."}
             </Text>
 
             {/* Code Input Card */}
@@ -204,7 +205,7 @@ export const JoinListModal = ({
               <Text style={styles.cancelButtonText}>Cancel</Text>
             </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardSafeView>
       </TouchableWithoutFeedback>
     </Modal>
   );

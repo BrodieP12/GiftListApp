@@ -11,3 +11,8 @@ verify_jwt = false
 
 [functions.check-prices]
 verify_jwt = false
+
+# Fed by the Cloudflare Email Worker (workers/inbound-email), not the app: it
+# checks the x-inbound-secret header instead of a user's sign-in.
+[functions.inbound-email]
+verify_jwt = false

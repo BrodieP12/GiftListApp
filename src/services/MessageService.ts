@@ -1,14 +1,15 @@
 import { supabase } from '../api/supabase';
-import { Conversation, Message, UserProfile } from '../types/models';
+import { Conversation, ConversationKind, Message, MessageCard, UserProfile } from '../types/models';
 import { mapRowToProfile } from './mappers';
 import { subscribeWithRefetch } from './realtime';
 
 /**
  * MessageService
  * --------------
- * Direct messaging between friends: finding/creating a 1:1 conversation,
- * sending messages, and live-subscribing to the conversation inbox and to
- * an individual conversation's message thread.
+ * Messaging: 1:1 chats between friends, named group chats, and each shared
+ * list's givers' chat (which the list's owner can never see). Also sending
+ * messages, with an optional item or list card, and live-subscribing to the
+ * inbox and to a single thread.
  *
  * Data model: `conversations` (just an id + created_at), `conversation_participants`
  * (join table of `conversation_id`/`user_id` pairs), and `messages`
@@ -22,6 +23,13 @@ import { subscribeWithRefetch } from './realtime';
  *   most 2000 characters.
  * - A user can only read their own participant rows, so other participants'
  *   profiles come from the `get_conversation_other_participants` RPC.
+ * - Group and givers' chats (migration 025) are made and changed only through
+ *   RPCs: `create_group_chat`, `add_chat_members`, `rename_chat`, `leave_chat`
+ *   and `open_list_chat`. A group can only gain the adder's friends; a givers'
+ *   chat only ever holds the list's members, never its owner, and someone who
+ *   leaves the list leaves its chat.
+ * - A card's contents are filled in by the database from the real item or
+ *   list, and only if the sender can see it; the app only says which one.
  */
 
 /** Maps a raw `messages` table row (snake_case) to the camelCase `Message` model used by the UI. */
@@ -32,7 +40,96 @@ function mapRowToMessage(row: any): Message {
     senderId: row.sender_id,
     content: row.content,
     createdAt: row.created_at ?? null,
+    card: mapRowToCard(row),
+    contentIsFallback: row.content_is_fallback === true,
   };
+}
+
+/** The card on a `messages` row, if it has one the app understands. */
+function mapRowToCard(row: any): MessageCard | null {
+  const kind = row.card_kind;
+  const card = row.card;
+  if ((kind !== 'item' && kind !== 'list') || !row.card_id || !card || typeof card !== 'object') return null;
+  const price = card.price == null ? null : Number(card.price);
+  return {
+    kind,
+    id: row.card_id,
+    listId: card.listId ?? null,
+    listTitle: card.listTitle ?? null,
+    ownerId: card.ownerId ?? null,
+    name: card.name ?? null,
+    price: price != null && Number.isFinite(price) ? price : null,
+    imageUri: card.imageUri ?? null,
+    ownerName: card.ownerName ?? null,
+    itemCount: card.itemCount == null ? null : Number(card.itemCount),
+  };
+}
+
+/** Maps a `conversations` row (with its list, for givers' chats) to the model's chat fields. */
+function mapRowToChatInfo(row: any): Pick<Conversation, 'kind' | 'title' | 'listId' | 'listTitle' | 'listOwnerId'> {
+  const kind: ConversationKind =
+    row.kind === 'group' || row.kind === 'list' || row.kind === 'gift' || row.kind === 'exchange' ? row.kind : 'direct';
+  const list = Array.isArray(row.lists) ? row.lists[0] : row.lists;
+  return {
+    kind,
+    title: row.title ?? null,
+    listId: row.list_id ?? null,
+    listTitle: list?.title ?? null,
+    listOwnerId: list?.owner_id ?? null,
+  };
+}
+
+/** The `conversations` columns the inbox reads; the plain set works before migration 025. */
+const CHAT_COLUMNS = 'id, created_at, kind, title, list_id, lists(title, owner_id)';
+const PLAIN_CHAT_COLUMNS = 'id, created_at';
+
+/**
+ * Reads `conversations` rows, falling back to the columns every server has
+ * if this one hasn't had migration 025 yet.
+ */
+async function selectConversations(ids: string[]) {
+  const full = await supabase.from('conversations').select(CHAT_COLUMNS).in('id', ids);
+  if (!full.error) return full;
+  return supabase.from('conversations').select(PLAIN_CHAT_COLUMNS).in('id', ids);
+}
+
+/** Shown when a card is refused because the sender can't see that item or list. */
+export const CANT_SHARE_THAT = "You can only share items and lists you can see.";
+
+/** Shown when a message is refused in a group or givers' chat the sender is no longer in. */
+export const NOT_IN_CHAT = "You're no longer in this chat.";
+
+/** Most people a group chat can hold (`chat_member_limit()`, migration 025). */
+export const MAX_CHAT_MEMBERS = 50;
+
+/** Longest group chat name the database accepts. */
+export const MAX_CHAT_TITLE_LENGTH = 60;
+
+/** What to share in a message: an item or a list, by id. */
+export interface CardToSend {
+  kind: 'item' | 'list';
+  id: string;
+  /** Text older app versions show in place of the card, e.g. "Shared an item: Espresso machine". */
+  fallback: string;
+}
+
+/** The stand-in text older app versions show for a card. */
+export function cardFallbackText(kind: 'item' | 'list', name: string): string {
+  const label = name.trim() || (kind === 'item' ? 'an item' : 'a list');
+  return kind === 'item' ? `Shared an item: ${label}` : `Shared a list: ${label}`;
+}
+
+/**
+ * A chat's name as people see it: a group's or group gift's title,
+ * "<list> · givers" for a givers' chat, or the other person's name for a 1:1 chat.
+ */
+export function chatDisplayName(conversation: Pick<Conversation, 'kind' | 'title' | 'listTitle' | 'participants'>): string {
+  if (conversation.kind === 'group') return conversation.title || 'Group chat';
+  if (conversation.kind === 'gift') return conversation.title || 'Group gift';
+  if (conversation.kind === 'exchange') return conversation.title || 'Gift exchange';
+  if (conversation.kind === 'list') return `${conversation.listTitle || 'Shared list'} · givers`;
+  const other = conversation.participants[0];
+  return other?.givenName || other?.displayName || other?.email || 'Unknown';
 }
 
 /** Shown when a message is refused because the two people are no longer friends. */
@@ -81,17 +178,101 @@ export const MessageService = {
    * @throws {Error} `MESSAGING_NOT_ALLOWED` text if RLS rejects the insert (no longer
    *   friends, not a participant), or the database error otherwise.
    */
-  async sendMessage(conversationId: string, senderId: string, content: string): Promise<void> {
-    const { error } = await supabase.from('messages').insert({
+  async sendMessage(conversationId: string, senderId: string, content: string, card?: CardToSend): Promise<void> {
+    const text = content.trim();
+    const row: Record<string, unknown> = {
       conversation_id: conversationId,
       sender_id: senderId,
-      content: content.trim(),
-    });
+      // The database needs some text; older app versions show it in place of the card.
+      content: text || card?.fallback || '',
+    };
+    if (card) {
+      row.card_kind = card.kind;
+      row.card_id = card.id;
+      row.content_is_fallback = !text;
+    }
+    const { error } = await supabase.from('messages').insert(row);
     if (error) {
+      // The card check (migration 025) uses the same code as row-level
+      // security, so pass its own reason through.
+      if (error.message?.includes('only share things')) throw new Error(CANT_SHARE_THAT);
       // 42501: row-level security refused the insert.
       if (error.code === '42501') throw new Error(MESSAGING_NOT_ALLOWED);
       throw error;
     }
+  },
+
+  /**
+   * One conversation with its chat details and the other people in it, for
+   * the chat screen's title and the group info screen.
+   *
+   * @returns The conversation, or null if the caller isn't in it.
+   * @throws {PostgrestError} If the query fails.
+   */
+  async getConversation(conversationId: string, userId: string): Promise<Conversation | null> {
+    const { data, error } = await selectConversations([conversationId]);
+    if (error) throw error;
+    const row: any = (data ?? [])[0];
+    if (!row) return null;
+    const { data: others } = await supabase.rpc('get_conversation_other_participants', {
+      p_user_id: userId,
+      p_conv_ids: [conversationId],
+    });
+    return {
+      id: row.id,
+      createdAt: row.created_at ?? null,
+      participants: (others ?? []).map(mapRowToProfile),
+      ...mapRowToChatInfo(row),
+    };
+  },
+
+  /**
+   * Starts a named group chat with some of the caller's friends.
+   * @returns The new conversation's id.
+   * @throws {Error} The database's reason (not friends, too many people, no name).
+   */
+  async createGroupChat(title: string, memberIds: string[]): Promise<string> {
+    const { data, error } = await supabase.rpc('create_group_chat', {
+      p_title: title.trim(),
+      p_member_ids: memberIds,
+    });
+    if (error) throw new Error(error.message);
+    return data as string;
+  },
+
+  /** Adds some of the caller's friends to a group chat they're in. */
+  async addChatMembers(conversationId: string, memberIds: string[]): Promise<void> {
+    const { error } = await supabase.rpc('add_chat_members', {
+      p_conversation_id: conversationId,
+      p_member_ids: memberIds,
+    });
+    if (error) throw new Error(error.message);
+  },
+
+  /** Renames a group chat; anyone in it can. */
+  async renameChat(conversationId: string, title: string): Promise<void> {
+    const { error } = await supabase.rpc('rename_chat', {
+      p_conversation_id: conversationId,
+      p_title: title.trim(),
+    });
+    if (error) throw new Error(error.message);
+  },
+
+  /** Leaves a group or givers' chat. A group with nobody left is deleted. */
+  async leaveChat(conversationId: string): Promise<void> {
+    const { error } = await supabase.rpc('leave_chat', { p_conversation_id: conversationId });
+    if (error) throw new Error(error.message);
+  },
+
+  /**
+   * Opens a shared list's givers' chat, making it if it's the first time and
+   * adding the caller. Refused for the list's owner and for anyone not on it.
+   * @returns The conversation's id.
+   */
+  async openListChat(listId: string): Promise<string> {
+    const { data, error } = await supabase.rpc('open_list_chat', { p_list_id: listId });
+    if (error) throw new Error(error.message);
+    return data as string;
   },
 
   /**
@@ -144,11 +325,7 @@ export const MessageService = {
       const convIds = participations.map((r: any) => r.conversation_id);
 
       // Fetch conversation metadata
-      const { data: convs, error: convErr } = await supabase
-        .from('conversations')
-        .select('id, created_at')
-        .in('id', convIds)
-        .order('created_at', { ascending: false });
+      const { data: convs, error: convErr } = await selectConversations(convIds);
 
       if (convErr) { onError(new Error(convErr.message)); return; }
 
@@ -181,7 +358,11 @@ export const MessageService = {
         createdAt: row.created_at ?? null,
         participants: participantsByConv[row.id] ?? [],
         lastMessage: lastMessages[row.id] ?? null,
+        ...mapRowToChatInfo(row),
       }));
+      // Most recent activity first: the last message, or when the chat began.
+      const activity = (c: Conversation) => c.lastMessage?.createdAt ?? c.createdAt ?? '';
+      conversations.sort((a, b) => activity(b).localeCompare(activity(a)));
 
       onUpdate(conversations);
     };

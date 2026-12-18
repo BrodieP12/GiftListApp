@@ -23,3 +23,6 @@ alter role service_role bypassrls;
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean,
   file_size_limit bigint, allowed_mime_types text[]);
+
+-- App settings, for 032's search allowance.
+create table if not exists public.app_config (key text primary key, value jsonb);

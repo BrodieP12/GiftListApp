@@ -42,6 +42,10 @@ import { DashboardScreen } from '../screens/DashboardScreen';
 import { ListDetailScreen } from '../screens/ListDetailScreen';
 import { ItemFormScreen } from '../screens/ItemFormScreen';
 import { ListEditScreen } from '../screens/ListEditScreen';
+import { WhoGaveWhatScreen } from '../screens/WhoGaveWhatScreen';
+import { ExchangeScreen } from '../screens/ExchangeScreen';
+import { DeliveriesScreen } from '../screens/DeliveriesScreen';
+import { OrderEmailScreen } from '../screens/OrderEmailScreen';
 import { UserProfileScreen } from '../screens/UserProfileScreen';
 import { AccountSettingsScreen } from '../screens/AccountSettingsScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
@@ -52,6 +56,8 @@ import { AccountScreen } from '../screens/AccountScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { FriendsScreen } from '../screens/FriendsScreen';
 import { ConversationsScreen } from '../screens/ConversationsScreen';
+import { NewGroupChatScreen } from '../screens/NewGroupChatScreen';
+import { ChatInfoScreen } from '../screens/ChatInfoScreen';
 import { ConversationScreen } from '../screens/ConversationScreen';
 import { posthog } from '../config/posthog';
 import type { SharedItemDraft } from '../services/SharedContent';
@@ -82,6 +88,10 @@ export type AppStackParamList = {
   AddItem: { listId: string; shared?: SharedItemDraft };
   EditItem: { listId: string; itemId: string };
   ListEdit: { listId: string };
+  /** After a list's occasion, who gave what (owner only). */
+  WhoGaveWhat: { listId: string };
+  /** A gift exchange (Secret Santa). */
+  Exchange: { exchangeId: string };
   UserProfileScreen: undefined;
   AccountSettings: undefined;
   NotificationSettings: undefined;
@@ -90,9 +100,16 @@ export type AppStackParamList = {
   Settings: undefined;
   ArchivedLists: undefined;
   Account: undefined;
+  /** Gifts bought, from forwarded order emails (email-tracking). */
+  Deliveries: undefined;
+  /** Setting up the order-email forwarding address. */
+  OrderEmail: undefined;
   Friends: undefined;
   Conversations: undefined;
   Conversation: { conversationId: string };
+  /** New group chat; with `conversationId`, add friends to that group (`memberIds` are already in it). */
+  NewGroupChat: { conversationId?: string; memberIds?: string[] } | undefined;
+  ChatInfo: { conversationId: string };
   MessagesTab: { screen: string; params?: any };
 };
 
@@ -159,6 +176,8 @@ const ListsStack = () => {
       <AppStack.Screen name="AddItem" component={ItemFormScreen} options={{ presentation: 'modal', title: 'Add Item' }} />
       <AppStack.Screen name="EditItem" component={ItemFormScreen} options={{ presentation: 'modal', title: 'Edit Item' }} />
       <AppStack.Screen name="ListEdit" component={ListEditScreen} options={{ title: 'Edit List' }} />
+      <AppStack.Screen name="WhoGaveWhat" component={WhoGaveWhatScreen} options={{ title: 'Who gave what' }} />
+      <AppStack.Screen name="Exchange" component={ExchangeScreen} options={{ title: 'Gift exchange' }} />
     </AppStack.Navigator>
   );
 };
@@ -182,6 +201,12 @@ const MessagesStack = () => {
     <AppStack.Navigator screenOptions={headerOptions}>
       <AppStack.Screen name="Conversations" component={ConversationsScreen} options={{ title: 'Messages' }} />
       <AppStack.Screen name="Conversation" component={ConversationScreen} options={{ title: 'Chat' }} />
+      <AppStack.Screen
+        name="NewGroupChat"
+        component={NewGroupChatScreen}
+        options={({ route }) => ({ title: route.params?.conversationId ? 'Add Friends' : 'New Group' })}
+      />
+      <AppStack.Screen name="ChatInfo" component={ChatInfoScreen} options={{ title: 'Chat Details' }} />
     </AppStack.Navigator>
   );
 };
@@ -219,6 +244,8 @@ const ProfileStack = () => {
         options={{ title: 'Archived Lists' }}
       />
       <AppStack.Screen name="Account" component={AccountScreen} options={{ title: 'Account' }} />
+      <AppStack.Screen name="Deliveries" component={DeliveriesScreen} options={{ title: 'Deliveries' }} />
+      <AppStack.Screen name="OrderEmail" component={OrderEmailScreen} options={{ title: 'Track orders from email' }} />
     </AppStack.Navigator>
   );
 };

@@ -28,6 +28,10 @@ jest.mock('../hooks/useAuth', () => ({
 }));
 const mockPhotoUploads = { profilePhoto: true, itemPhotos: true, listCovers: true };
 jest.mock('../hooks/usePhotoUploads', () => ({ usePhotoUploads: () => mockPhotoUploads }));
+jest.mock('../services/SearchAllowanceService', () => ({
+  ...jest.requireActual('../services/SearchAllowanceService'),
+  SearchAllowanceService: { getAllowance: jest.fn(async () => null) },
+}));
 jest.mock('../services/RetailerService', () => ({
   RetailerService: { fetchItemMetadata: jest.fn(), refineItemDetails: jest.fn() },
 }));

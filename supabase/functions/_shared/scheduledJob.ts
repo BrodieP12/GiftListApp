@@ -6,14 +6,49 @@
 /**
  * True when the request carries the scheduler's secret in `x-cron-secret`.
  * These functions have verify_jwt off (config.toml), so this is their only
- * gate: with no CRON_SECRET set they refuse every request.
+ * gate: with no secret (CRON_SECRET, or 'cron_secret' in Vault through
+ * migration 031's cron_secret()) they refuse every request.
  */
 export function hasCronSecret(headers: Headers, secret: string | undefined): boolean {
-  const given = headers.get('x-cron-secret') ?? '';
+  return hasSecretHeader(headers, 'x-cron-secret', secret);
+}
+
+/**
+ * True when header `name` holds `secret` (compared in constant time). Refuses
+ * every request when the secret is missing or shorter than 16 characters.
+ */
+export function hasSecretHeader(headers: Headers, name: string, secret: string | undefined): boolean {
+  const given = headers.get(name) ?? '';
   if (!secret || secret.length < 16 || given.length !== secret.length) return false;
   let diff = 0;
   for (let i = 0; i < secret.length; i++) diff |= secret.charCodeAt(i) ^ given.charCodeAt(i);
   return diff === 0;
+}
+
+const vaultSecrets = new Map<string, string>();
+
+/**
+ * A function's shared secret: the Edge Function secret when it's set, else
+ * the copy in Supabase Vault, read through `load` (a service-role-only
+ * database function) once and kept for the instance's life. Undefined when
+ * neither is set, so the caller refuses every request.
+ */
+export async function secretFromEnvOrVault(
+  key: string,
+  fromEnv: string | undefined,
+  load: () => Promise<unknown>
+): Promise<string | undefined> {
+  if (fromEnv) return fromEnv;
+  const cached = vaultSecrets.get(key);
+  if (cached) return cached;
+  try {
+    const value = await load();
+    if (typeof value !== 'string' || !value) return undefined;
+    vaultSecrets.set(key, value);
+    return value;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A batch size from the request body, kept within 1..max (default when absent or invalid). */

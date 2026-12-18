@@ -123,11 +123,24 @@ export function resolveNavigationTarget(
         };
       }
       return undefined;
+    case 'order_tracking':
+      return { tab: 'ProfileTab', screen: 'Deliveries' };
+    case 'exchange_drawn':
+      if (data.exchangeId) {
+        return { tab: 'ListsTab', screen: 'Exchange', params: { exchangeId: data.exchangeId } };
+      }
+      return undefined;
     case 'shared_list_item_added':
     case 'list_member_joined':
     case 'item_claimed':
     case 'item_unclaimed':
     case 'price_drop':
+    case 'gift_delivered':
+    case 'claim_reminder':
+    case 'occasion_reminder':
+    case 'group_gift_started':
+    case 'group_gift_bought':
+    case 'group_gift_cancelled':
       if (data.listId && data.ownerId) {
         return {
           tab: 'ListsTab',

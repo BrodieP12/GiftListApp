@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the dead-link, price-tracking and other-shops database tests
-# (migrations 022 and 023)
+# (migrations 022 and 023) and the search allowance (032)
 # against a throwaway local Postgres (16+), on top of the push-notification
 # migrations it sends price-drop pushes through. Reuses
 # push_notifications/stubs.sql for Supabase's auth schema and pg_net, and
@@ -31,6 +31,12 @@ run -f "$here/tests.sql"
 run -f "$root/supabase/migrations/023_item_offers_and_retailer_icons.sql"
 run -f "$root/supabase/migrations/023_item_offers_and_retailer_icons.sql"
 run -f "$here/tests_023.sql"
+# 032 builds on 023's search count.
+run -f "$root/supabase/migrations/032_search_allowance.sql"
+run -f "$root/supabase/migrations/032_search_allowance.sql"
+run -f "$here/tests_032.sql"
+run -f "$root/supabase/rollbacks/032_rollback.sql"
+run -c "do \$\$ begin if to_regprocedure('public.use_search(uuid)') is not null then raise exception 'rollback left use_search'; end if; end \$\$"
 run -f "$root/supabase/rollbacks/023_rollback.sql"
 run -c "do \$\$ begin if to_regclass('public.item_offers') is not null then raise exception 'rollback left item_offers'; end if; end \$\$"
 # The rollback must apply cleanly, and 022 must re-apply after it.

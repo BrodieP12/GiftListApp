@@ -40,6 +40,10 @@ export function mapRowToList(row: any): GiftList {
     preferredRetailers: Array.isArray(row.preferred_retailers) ? row.preferred_retailers : null,
     autoRefineDetails: typeof row.auto_refine_details === 'boolean' ? row.auto_refine_details : null,
     coverPhotoUrl: row.cover_photo_url ?? null,
+    occasionKind: row.occasion_kind ?? null,
+    occasionDate: row.occasion_date ?? null,
+    occasionRepeats: row.occasion_repeats === true,
+    occasionReminders: row.occasion_reminders !== false,
     createdAt: row.created_at ?? null,
     updatedAt: row.updated_at ?? null,
   };

@@ -33,7 +33,7 @@ import {
 import { PhotoCarousel } from '../common/PhotoCarousel';
 import { FontAwesome5 } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { GiftItemUI, ItemClaim } from '../../types/models';
+import { ClaimStage, GiftItemUI, ItemClaim } from '../../types/models';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 import { linkDomain, openItemLink } from '../../utils/url';
 import { isChangedSinceClaimed } from '../../utils/claims';
@@ -49,6 +49,11 @@ import { WatchPriceRow } from './WatchPrice';
 import { WhereToBuyRow } from './WhereToBuy';
 import { cheaperOffer } from '../../services/OffersService';
 import { FadeIn } from '../common/Motion';
+import { ClaimStageCard } from './ClaimStageCard';
+import { GiftOrderLine } from '../orders/GiftOrderLine';
+import { GoInTogether, GroupGiftCard } from './GroupGift';
+import { GroupGift } from '../../services/GroupGiftService';
+import { claimStatusText } from '../../utils/claimStages';
 
 /** How long the copy button shows "Copied!" before going back to "Copy Link". */
 export const COPIED_FEEDBACK_MS = 2000;
@@ -66,10 +71,34 @@ interface Props {
   onDelete?: (item: GiftItemUI) => void;
   /** What the server knows about the list's items (broken links, prices, other shops). */
   insights?: ItemInsights;
+  /** Claim stages (the claim-stages flag): Reserve, then the "Your gift" stepper. */
+  claimStages?: boolean;
+  /** Order tracking (email-tracking): the order behind a gift the viewer reserved. */
+  emailTracking?: boolean;
+  /** First name of whoever claimed it, for "Reserved by Jordan". */
+  claimerName?: string | null;
+  /** Moves the viewer's own claim on to a stage. */
+  onSetStage?: (itemId: string, stage: ClaimStage) => void;
+  /** Opens "Send in a chat" for this item (the `chat-cards` flag). */
+  onSendToChat?: (item: GiftItemUI) => void;
+  /** Group gifts (the `group-gifts` flag): "Go in on it together", or the item's group gift. */
+  groupGifts?: boolean;
+  /** This item's group gift, if one has started. */
+  groupGift?: GroupGift | null;
+  /** The list owner's first name, for "Sam won't see". */
+  ownerName?: string | null;
+  /** Reloads the list's group gifts after a change. */
+  onGroupGiftChanged?: () => void;
+  /** Opens a chat (a group gift's). */
+  onOpenChat?: (conversationId: string) => void;
 }
 
 /** Bottom sheet with an item's full details, link, photo and (for non-owners) claim button. */
-export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggleClaim, onEdit, onDelete, insights }: Props) => {
+export const ItemDetailModal = ({
+  item, isOwner, currentUserId, onClose, onToggleClaim, onEdit, onDelete, insights,
+  claimStages = false, emailTracking = false, claimerName, onSetStage, onSendToChat,
+  groupGifts = false, groupGift = null, ownerName, onGroupGiftChanged, onOpenChat,
+}: Props) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
   // The photo shown full screen, or null when none is.
@@ -325,6 +354,25 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
             />
           )}
 
+          {onSendToChat && (
+            <TouchableOpacity
+              style={[styles.chatRow, { borderColor: colors.border }]}
+              onPress={() => onSendToChat(item)}
+              accessibilityRole="button"
+              accessibilityLabel="Send in a chat"
+              testID="send-item-to-chat"
+            >
+              <FontAwesome5 name="paper-plane" size={15} color={colors.textDim} style={styles.chatRowIcon} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.chatRowTitle, { color: colors.text }]}>Send in a chat</Text>
+                <Text style={[styles.chatRowSub, { color: colors.textDim }]}>
+                  {isOwner ? 'Share it with friends' : 'Plan it with the other givers or a friend'}
+                </Text>
+              </View>
+              <FontAwesome5 name="chevron-right" size={12} color={colors.textDim} />
+            </TouchableOpacity>
+          )}
+
           {changedSinceMyClaim && (
             <View style={[styles.notice, { backgroundColor: colors.background, borderColor: colors.primary }]}>
               <FontAwesome5 name="info-circle" size={14} color={colors.primary} style={{ marginRight: 8 }} />
@@ -357,7 +405,47 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
             </TouchableOpacity>
           )}
 
-          {!isOwner && (
+          {!isOwner && groupGift && (
+            <GroupGiftCard
+              gift={groupGift}
+              currentUserId={currentUserId}
+              onChanged={() => onGroupGiftChanged?.()}
+              onOpenChat={onOpenChat ? (id) => { onClose(); onOpenChat(id); } : undefined}
+            />
+          )}
+
+          {!isOwner && !groupGift && claimStages && claim && isClaimedByMe && onSetStage && (
+            <ClaimStageCard
+              claim={claim}
+              onSetStage={(stage) => onSetStage(item.id, stage)}
+              onRelease={() => {
+                onToggleClaim(item.id, claim.claimedBy);
+                onClose();
+              }}
+            />
+          )}
+          {!isOwner && !groupGift && claimStages && emailTracking && claim && isClaimedByMe && (
+            <GiftOrderLine itemId={item.id} stage={claim.stage} />
+          )}
+
+          {!isOwner && !groupGift && claimStages && !isClaimedByMe && (
+            <TouchableOpacity
+              style={[styles.claimBtn, { backgroundColor: isClaimed ? colors.border : colors.primary }]}
+              onPress={() => {
+                onToggleClaim(item.id, null);
+                onClose();
+              }}
+              disabled={isClaimed}
+              accessibilityRole="button"
+              testID="sheet-reserve"
+            >
+              <Text style={[styles.claimBtnText, isClaimed && { color: colors.textDim }]}>
+                {isClaimed && claim ? claimStatusText(claim, currentUserId, claimerName) : 'Reserve This Item'}
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {!isOwner && !groupGift && !claimStages && (
             <TouchableOpacity
               style={[
                 styles.claimBtn,
@@ -373,6 +461,16 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
                 {isClaimedByMe ? 'Unclaim' : isClaimed ? 'Already Claimed' : 'Claim This Item'}
               </Text>
             </TouchableOpacity>
+          )}
+
+          {!isOwner && groupGifts && !groupGift && (!isClaimed || (isClaimedByMe && (claim?.stage ?? 'reserved') === 'reserved')) && (
+            <GoInTogether
+              itemId={item.id}
+              itemName={item.name}
+              price={priceNow}
+              ownerName={ownerName}
+              onStarted={() => onGroupGiftChanged?.()}
+            />
           )}
         </ScrollView>
       </View>
@@ -405,6 +503,10 @@ export const ItemDetailModal = ({ item, isOwner, currentUserId, onClose, onToggl
 
 /** Styles for this screen, built from the active theme's colors. */
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  chatRow: { width: '100%', flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12 },
+  chatRowIcon: { marginRight: 12, width: 18, textAlign: 'center' },
+  chatRowTitle: { fontSize: 15, fontWeight: '600' },
+  chatRowSub: { fontSize: 12, marginTop: 2 },
   backdrop: {
     flex: 1,
     backgroundColor: colors.overlay,

@@ -8,6 +8,7 @@ import {
   TextInput,
   Alert,
 } from 'react-native';
+import { KeyboardSafeScrollView } from '../components/common/KeyboardSafeView';
 import { ScrollView } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -179,7 +180,7 @@ export const UserProfileScreen = () => {
   };
 
   return (
-    <ScrollView
+    <KeyboardSafeScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={true}
@@ -327,7 +328,7 @@ export const UserProfileScreen = () => {
           openUpdate();
         }}
       />
-    </ScrollView>
+    </KeyboardSafeScrollView>
   );
 };
 

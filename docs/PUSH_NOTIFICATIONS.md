@@ -116,7 +116,9 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
 2. In Supabase → SQL editor: `select user_id, platform, updated_at from push_tokens;`
    should show a row per phone.
 3. Close the app on phone B (swipe it away), then send B a message from phone
-   A. B should get "Message from …" within a few seconds.
+   A. B should get "Message from …" within a few seconds. In a group chat the
+   title is the group's name and the text starts "Name: …"; in a list's givers'
+   chat the title is "<list> · givers", and the list's owner never gets it.
 4. If nothing arrives:
    - No `push_tokens` row: the app couldn't get a token. Check Sentry/PostHog
      logs for `PushNotificationService.register`. "Default FirebaseApp is not
@@ -135,6 +137,27 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
   them; run them after changing the migration.
   `supabase/tests/update_push/run.sh` does the same for update pushes (021):
   versions, who gets each kind, the `app_config` trigger and the switch.
+  `supabase/tests/claim_stages/run.sh` covers claim stages (024): the
+  owner's "A gift for you has arrived" push (once, and never what or from
+  whom), the 10-day reservation reminder and the release 4 days after it.
+  `supabase/tests/occasions/run.sh` covers occasion reminders (026): two
+  weeks and three days before, only to people who haven't claimed anything,
+  never the owner, once each, and again next year for yearly occasions.
+  `supabase/tests/thank_yous/run.sh` covers thank-yous (027): a friend's
+  goes into your chat, anyone else's is a "thank_you" push titled
+  "Sam says thank you" with the message as its text.
+  `supabase/tests/group_gifts/run.sh` covers group gifts (028): the other
+  givers (never the owner) are told when one starts, people who chipped in
+  when it's bought (with what they owe) or called off, and its chat's
+  pushes are titled "<item> · group gift".
+  `supabase/tests/gift_exchanges/run.sh` covers gift exchanges (029):
+  everyone in an exchange gets "Names drawn for <name>" when the
+  organiser draws.
+  `supabase/tests/order_tracking/run.sh` covers order tracking (030): at
+  most one "order_tracking" push per forwarded email ("Red road bike marked
+  bought" or "Is this order a gift?"), only to the person who forwarded it;
+  a delivered order gives the list owner the usual "A gift for you has
+  arrived", once per gift and never saying what, where from or who from.
 
 ## Undo
 

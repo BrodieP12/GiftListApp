@@ -14,14 +14,13 @@ import {
   Text,
   TextInput,
   StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
   TouchableWithoutFeedback,
   Keyboard,
   Alert,
   Switch,
   TouchableOpacity
 } from 'react-native';
+import { KeyboardSafeView } from './KeyboardSafeView';
 import { Button } from './Button';
 import { FeedbackService } from '../../services/FeedbackService';
 import { useAuth } from '../../hooks/useAuth';
@@ -108,10 +107,7 @@ export const FeedbackModal = ({ visible, onClose }: FeedbackModalProps) => {
       onRequestClose={onClose}
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <KeyboardAvoidingView 
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={styles.centeredView}
-        >
+        <KeyboardSafeView style={styles.centeredView}>
           <View style={styles.modalView}>
             <Text style={styles.modalTitle}>Send Feedback</Text>
             
@@ -176,7 +172,7 @@ export const FeedbackModal = ({ visible, onClose }: FeedbackModalProps) => {
               />
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardSafeView>
       </TouchableWithoutFeedback>
     </Modal>
   );

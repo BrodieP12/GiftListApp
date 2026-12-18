@@ -13,7 +13,12 @@ jest.mock('../../services/OffersService', () => ({
   ...jest.requireActual('../../services/OffersService'),
   OffersService: { findOffers: jest.fn() },
 }));
+jest.mock('../../services/SearchAllowanceService', () => ({
+  ...jest.requireActual('../../services/SearchAllowanceService'),
+  SearchAllowanceService: { getAllowance: jest.fn(async () => null) },
+}));
 const { OffersService } = jest.requireMock('../../services/OffersService');
+const { SearchAllowanceService } = jest.requireMock('../../services/SearchAllowanceService');
 const { openItemLink } = jest.requireMock('../../utils/url');
 
 const target = { domain: 'target.com', url: 'https://target.com/p', title: 'Bike', price: 169.99, currency: 'USD' };
@@ -72,4 +77,24 @@ it('offers a retry when the search fails', async () => {
   OffersService.findOffers.mockResolvedValue(saved);
   await press(tree, 'where-to-buy-retry');
   expect(OffersService.findOffers).toHaveBeenCalledTimes(2);
+});
+
+it("shows what's left of today's searches, and when more arrive", async () => {
+  const resetsAt = new Date(Date.now() + 5 * 3_600_000 - 60_000);
+  SearchAllowanceService.getAllowance.mockResolvedValue({ limit: 20, used: 20, resetsAt });
+  OffersService.findOffers.mockResolvedValue({ offers: [], searchedAt: null, limited: true });
+  const { tree } = render();
+  await press(tree, 'where-to-buy');
+  await act(async () => undefined);
+  const note = tree.root.find((n) => n.props.testID === 'search-allowance' && typeof n.type === 'string');
+  expect(note.props.children).toBe('No online searches left today. More in 5 hours.');
+});
+
+it('says the searches are used up even if the count does not load', async () => {
+  SearchAllowanceService.getAllowance.mockResolvedValue(null);
+  OffersService.findOffers.mockResolvedValue({ offers: [], searchedAt: null, limited: true });
+  const { tree } = render();
+  await press(tree, 'where-to-buy');
+  const note = tree.root.find((n) => n.props.testID === 'search-allowance' && typeof n.type === 'string');
+  expect(note.props.children).toBe("You've used today's online searches.");
 });

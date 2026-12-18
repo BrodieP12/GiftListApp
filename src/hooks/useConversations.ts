@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Conversation, Message } from '../types/models';
-import { MessageService } from '../services/MessageService';
+import { CardToSend, MessageService } from '../services/MessageService';
 import { CrashLogger } from '../services/LoggingService';
 
 /**
@@ -106,10 +106,10 @@ export const useMessages = (conversationId: string | undefined) => {
   // content (the trim mirrors what MessageService.sendMessage persists,
   // so an all-whitespace message never round-trips to the server only to
   // render as empty).
-  const sendMessage = async (senderId: string, content: string) => {
-    if (!conversationId || !content.trim()) return;
+  const sendMessage = async (senderId: string, content: string, card?: CardToSend) => {
+    if (!conversationId || (!content.trim() && !card)) return;
     try {
-      await MessageService.sendMessage(conversationId, senderId, content);
+      await MessageService.sendMessage(conversationId, senderId, content, card);
     } catch (err) {
       CrashLogger.error(err, 'useMessages.sendMessage');
       throw err;

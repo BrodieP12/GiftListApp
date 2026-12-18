@@ -24,6 +24,7 @@ import { Swipeable } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { Button } from '../common/Button';
 import { GiftList } from '../../types/models';
+import { countdownFor, formatDay } from '../../utils/occasions';
 import { useAuth } from '../../hooks/useAuth';
 import { useAppTheme } from '../../theme/ThemeContext';
 
@@ -49,6 +50,8 @@ interface GiftListRowProps {
   titleStyle?: StyleProp<TextStyle>;
   subTitleStyle?: StyleProp<TextStyle>;
   revealWidth?: number;
+  /** Show the occasion's date and a countdown (the occasions flag). */
+  showOccasion?: boolean;
 }
 
 export const GiftListRow = ({
@@ -61,9 +64,13 @@ export const GiftListRow = ({
                               titleStyle,
                               subTitleStyle,
                               revealWidth = 100,
+                              showOccasion = false,
                             }: GiftListRowProps) => {
   const { user } = useAuth();
   const { colors } = useAppTheme();
+  // Past one-off dates aren't shown here: the countdown is only for what's coming.
+  const countdown = showOccasion ? countdownFor(list) : null;
+  const upcoming = countdown && countdown.days >= 0 ? countdown : null;
 
   const renderRightActions = (
       progress: Animated.AnimatedInterpolation<number>,
@@ -127,7 +134,16 @@ export const GiftListRow = ({
                   user's own lists or one shared with them by someone else. */}
               <Text style={[styles.cardSub, { color: colors.textDim }, subTitleStyle]}>
                 {list.ownerId === user?.uid ? 'Owner: Me' : 'Shared With Me'}
+                {upcoming ? ` · ${formatDay(upcoming.date)}` : ''}
               </Text>
+              {upcoming && (
+                <View style={styles.countdown} testID={`countdown-${list.id}`}>
+                  <FontAwesome5 name="calendar-day" size={11} color={upcoming.days <= 3 ? colors.dangerText : colors.primary} />
+                  <Text style={[styles.countdownText, { color: upcoming.days <= 3 ? colors.dangerText : colors.primary }]}>
+                    {upcoming.days > 1 ? `${upcoming.days} days to go` : upcoming.short}
+                  </Text>
+                </View>
+              )}
             </View>
             <Button
                 title="View"
@@ -168,6 +184,8 @@ const styles = StyleSheet.create({
   cardContent: {
     flex: 1,
   },
+  countdown: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
+  countdownText: { fontSize: 12, fontWeight: '700', marginLeft: 5 },
   cover: {
     width: 56,
     height: 56,

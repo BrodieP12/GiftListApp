@@ -22,6 +22,22 @@ type CaptureGeminiGenerationOptions = {
   temperature: number;
 };
 
+/** One generation from any provider (see _shared/llm.ts). */
+type CaptureGenerationOptions = {
+  traceId: string;
+  spanName: string;
+  input: string;
+  output?: string;
+  status: number;
+  startedAt: number;
+  temperature: number;
+  provider: string;
+  model: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  stopReason?: string;
+};
+
 const projectToken = Deno.env.get('POSTHOG_PROJECT_TOKEN');
 const host = Deno.env.get('POSTHOG_HOST');
 const isProduction =
@@ -34,10 +50,7 @@ if ((!projectToken || !host) && !isProduction) {
   );
 }
 
-/**
- * Queues one raw Gemini REST response for AI Observability without delaying the Edge Function.
- * Each Edge Function request is a one-shot trace, so its AI session is explicitly null.
- */
+/** Queues one raw Gemini REST response for AI Observability (see captureGeneration). */
 export function captureGeminiGeneration({
   traceId,
   spanName,
@@ -48,24 +61,58 @@ export function captureGeminiGeneration({
   startedAt,
   temperature,
 }: CaptureGeminiGenerationOptions): void {
+  const usage = response?.usageMetadata;
+  captureGeneration({
+    traceId,
+    spanName,
+    input,
+    output,
+    status,
+    startedAt,
+    temperature,
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
+    inputTokens: usage?.promptTokenCount,
+    outputTokens: usage?.candidatesTokenCount,
+    stopReason: response?.candidates?.[0]?.finishReason,
+  });
+}
+
+/**
+ * Queues one AI generation for AI Observability without delaying the Edge Function.
+ * Each Edge Function request is a one-shot trace, so its AI session is explicitly null.
+ */
+export function captureGeneration({
+  traceId,
+  spanName,
+  input,
+  output,
+  status,
+  startedAt,
+  temperature,
+  provider,
+  model,
+  inputTokens,
+  outputTokens,
+  stopReason,
+}: CaptureGenerationOptions): void {
   if (!projectToken || !host) return;
 
-  const usage = response?.usageMetadata;
   const properties: Record<string, unknown> = {
     distinct_id: 'anonymous',
     $ai_trace_id: traceId,
     $ai_session_id: null,
     $ai_span_id: crypto.randomUUID(),
     $ai_span_name: spanName,
-    $ai_model: 'gemini-2.5-flash',
-    $ai_provider: 'gemini',
+    $ai_model: model,
+    $ai_provider: provider,
     $ai_input: [{ role: 'user', content: input }],
     $ai_latency: (performance.now() - startedAt) / 1000,
     $ai_http_status: status,
     $ai_temperature: temperature,
-    $ai_input_tokens: usage?.promptTokenCount,
-    $ai_output_tokens: usage?.candidatesTokenCount,
-    $ai_stop_reason: response?.candidates?.[0]?.finishReason,
+    $ai_input_tokens: inputTokens,
+    $ai_output_tokens: outputTokens,
+    $ai_stop_reason: stopReason,
   };
 
   if (output) {

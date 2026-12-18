@@ -20,7 +20,7 @@ import {
   LINK_CHECK_BODY_BYTES,
   type LinkCheckOutcome,
 } from '../_shared/linkHealth.ts';
-import { hasCronSecret, readBatchSize, runWithin } from '../_shared/scheduledJob.ts';
+import { hasCronSecret, readBatchSize, runWithin, secretFromEnvOrVault } from '../_shared/scheduledJob.ts';
 
 /** Stop starting checks after this long, well inside the Edge Function time limit. */
 const RUN_BUDGET_MS = 100_000;
@@ -46,13 +46,22 @@ async function checkLink(url: string): Promise<LinkCheckOutcome & { status: numb
   }
 }
 
+/** CRON_SECRET, else the scheduler's copy in Vault (migration 031). */
+function cronSecret(db: ReturnType<typeof adminClient>): Promise<string | undefined> {
+  return secretFromEnvOrVault('cron_secret', Deno.env.get('CRON_SECRET'), async () => {
+    const { data, error } = await db.rpc('cron_secret');
+    if (error) throw error;
+    return data;
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  if (!hasCronSecret(req.headers, Deno.env.get('CRON_SECRET'))) return json({ error: 'Forbidden' }, 403);
+  const db = adminClient();
+  if (!hasCronSecret(req.headers, await cronSecret(db))) return json({ error: 'Forbidden' }, 403);
 
   const deadline = Date.now() + RUN_BUDGET_MS;
   const limit = readBatchSize(await req.json().catch(() => null), 60, 200);
-  const db = adminClient();
 
   const { data: due, error } = await db.rpc('next_item_links_to_check', { p_limit: limit });
   if (error) {

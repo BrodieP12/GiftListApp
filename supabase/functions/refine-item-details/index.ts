@@ -1,6 +1,6 @@
 import { getUser } from '../_shared/supabase.ts';
 import { json, preflight } from '../_shared/cors.ts';
-import { captureGeminiGeneration } from '../_shared/aiObservability.ts';
+import { generateJson, groqApiKey } from '../_shared/llm.ts';
 import {
   buildRefinePrompt,
   readRefineInput,
@@ -38,55 +38,22 @@ Deno.serve(async (req) => {
   const input = readRefineInput(body);
   if (!input.ok) return json({ error: input.message }, 400);
 
-  const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
-  if (!geminiKey) {
-    console.error('refine-item-details: GEMINI_API_KEY is not set');
+  if (!Deno.env.get('GEMINI_API_KEY') && !(await groqApiKey())) {
+    console.error('refine-item-details: there is neither a Gemini nor a Groq key');
     return json({ error: 'Refine is not available right now.' }, 503);
   }
 
-  const prompt = buildRefinePrompt(input.value);
-  const traceId = crypto.randomUUID();
-  const startedAt = performance.now();
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(15000),
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: 'application/json',
-            responseSchema: REFINE_RESPONSE_SCHEMA,
-            thinkingConfig: { thinkingBudget: 0 },
-          },
-        }),
-      }
-    );
-
-    const data = res.ok ? await res.json() : null;
-    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    captureGeminiGeneration({
-      traceId,
-      spanName: 'item_details_refinement',
-      input: prompt,
-      output: raw,
-      response: data ?? undefined,
-      status: res.status,
-      startedAt,
-      temperature: 0.2,
-    });
-
-    const refined = res.ok ? readRefineOutput(raw, input.value) : null;
-    if (!refined) {
-      console.error('refine-item-details: no usable answer, status', res.status);
-      return json({ error: 'Could not refine these details. Please try again.' }, 502);
-    }
-    return json(refined);
-  } catch (err) {
-    console.error('refine-item-details failed:', err);
+  const answer = await generateJson({
+    prompt: buildRefinePrompt(input.value),
+    schema: REFINE_RESPONSE_SCHEMA,
+    temperature: 0.2,
+    timeoutMs: 15_000,
+    spanName: 'item_details_refinement',
+  });
+  const refined = answer ? readRefineOutput(JSON.stringify(answer.data), input.value) : null;
+  if (!refined) {
+    console.error('refine-item-details: no usable answer from either model');
     return json({ error: 'Could not refine these details. Please try again.' }, 502);
   }
+  return json(refined);
 });

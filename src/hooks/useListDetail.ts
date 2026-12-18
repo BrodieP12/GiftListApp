@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { GiftItemUI, ItemClaim } from '../types/models';
+import { ClaimStage, GiftItemUI, ItemClaim } from '../types/models';
 import { ListService } from '../services/ListService';
 import { ClaimService } from '../services/ClaimService';
+import { UserService } from '../services/UserService';
 import { CrashLogger } from '../services/LoggingService';
 
 /**
@@ -34,7 +35,11 @@ import { CrashLogger } from '../services/LoggingService';
  * their own claims; claiming is a no-op if this is undefined
  * (unauthenticated).
  *
- * @returns `{ items, loading, error, handleToggleClaim }`.
+ * @param claimStages - whether claim stages are shown (the claim-stages
+ * flag): new reservations are then released automatically if never bought,
+ * and the names of the other people who claimed items are looked up.
+ *
+ * @returns `{ items, loading, error, handleToggleClaim, handleSetStage, claimerNames }`.
  *
  * Lifecycle: (re)subscribes whenever `listId` or `isOwner` changes,
  * tearing down both the items and (if present) claims channels first.
@@ -43,11 +48,14 @@ export const useListDetail = (
   ownerId: string,
   listId: string,
   isOwner: boolean,
-  currentUserId?: string
+  currentUserId?: string,
+  claimStages = false
 ) => {
   const [items, setItems] = useState<GiftItemUI[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
+  // First names of other people who claimed items, by user id.
+  const [claimerNames, setClaimerNames] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setLoading(true);
@@ -116,7 +124,7 @@ export const useListDetail = (
       if (currentClaimer === currentUserId) {
         await ClaimService.unclaimItem(itemId);
       } else {
-        await ClaimService.claimItem(itemId, currentUserId, ownerId, listId);
+        await ClaimService.claimItem(itemId, currentUserId, ownerId, listId, { autoRelease: claimStages });
       }
       return true;
     } catch (err) {
@@ -126,5 +134,47 @@ export const useListDetail = (
     }
   };
 
-  return { items, loading, error, handleToggleClaim };
+  /** Moves the current user's claim on an item to a stage. */
+  const handleSetStage = async (itemId: string, stage: ClaimStage) => {
+    try {
+      await ClaimService.setStage(itemId, stage);
+      return true;
+    } catch (err) {
+      CrashLogger.error(err, 'useListDetail.handleSetStage');
+      setError(err instanceof Error ? err : new Error('Could not update this gift.'));
+      return false;
+    }
+  };
+
+  // Looks up the names of other people who claimed items, for "Reserved by
+  // Jordan". Only ids not already known are fetched.
+  const otherClaimers = Array.from(new Set(
+    items
+      .map((item) => item.claimStatus?.claimedBy)
+      .filter((id): id is string => Boolean(id) && id !== currentUserId)
+  )).sort();
+  const missingKey = claimStages && !isOwner
+    ? otherClaimers.filter((id) => !(id in claimerNames)).join(',')
+    : '';
+
+  useEffect(() => {
+    if (!missingKey) return;
+    let cancelled = false;
+    const ids = missingKey.split(',');
+    UserService.getUserProfiles(ids)
+      .then((profiles) => {
+        if (cancelled) return;
+        setClaimerNames((known) => {
+          const next = { ...known };
+          // Ids that come back empty are remembered too, so they aren't asked for again.
+          ids.forEach((id) => { if (!(id in next)) next[id] = ''; });
+          profiles.forEach((p) => { next[p.id] = p.givenName?.trim() || p.displayName || ''; });
+          return next;
+        });
+      })
+      .catch((err) => CrashLogger.error(err, 'useListDetail.claimerNames'));
+    return () => { cancelled = true; };
+  }, [missingKey]);
+
+  return { items, loading, error, handleToggleClaim, handleSetStage, claimerNames };
 };

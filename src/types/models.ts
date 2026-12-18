@@ -77,6 +77,9 @@ export interface User {
  * - `shareCode` is a short, human-shareable code (see ListService) used to
  *   let friends find and view a list without needing a direct invite link.
  */
+/** What a list's occasion is; see `GiftList.occasionKind`. */
+export type OccasionKind = 'birthday' | 'christmas' | 'wedding' | 'baby' | 'anniversary' | 'other';
+
 export interface GiftList {
   id: string;
   ownerId: string;
@@ -91,6 +94,14 @@ export interface GiftList {
   autoRefineDetails?: boolean | null;
   /** The list's cover photo (stored in item-images after moderation), or null. */
   coverPhotoUrl?: string | null;
+  /** What the list is for (#19, migration 026); null when it has no date. */
+  occasionKind?: OccasionKind | null;
+  /** The occasion's day as "YYYY-MM-DD"; for a yearly one, any year's (e.g. a birth date). */
+  occasionDate?: string | null;
+  /** It comes round every year, so countdowns and reminders aim at the next one. */
+  occasionRepeats?: boolean;
+  /** Remind people on the list 2 weeks and 3 days before, if they haven't claimed anything. */
+  occasionReminders?: boolean;
   createdAt: string | null;
   updatedAt?: string | null;
 }
@@ -148,13 +159,24 @@ export type ItemPriority = 'high' | 'medium' | 'low';
  *   surprise).
  * - `claimedBy` is who intends to purchase/gift the item; only that user
  *   (or an admin flow) may unclaim it.
+ * - `stage` (migration 024): Reserved, then Bought, then Delivered. Only
+ *   the claimer can move it. Reservations made with `autoRelease` get one
+ *   reminder after 10 days and are released 4 days later if still not bought.
  */
 export interface ItemClaim {
   itemId: string;
   claimedBy: string;
   listOwnerId: string;
   claimedAt: string | null;
+  stage?: ClaimStage;
+  boughtAt?: string | null;
+  deliveredAt?: string | null;
+  /** Whether an unbought reservation is released automatically. */
+  autoRelease?: boolean;
 }
+
+/** How far a claimed gift has got. */
+export type ClaimStage = 'reserved' | 'bought' | 'delivered';
 
 /**
  * A `GiftItem` enriched with the current viewer's claim status.
@@ -239,6 +261,42 @@ export interface Conversation {
   createdAt: string | null;
   participants: UserProfile[];
   lastMessage?: Message | null;
+  /**
+   * `direct`: two friends. `group`: a named chat someone made. `list`: the
+   * givers' chat of a shared list, which its owner can never see (migration
+   * 025). Missing on servers before 025, so read it as `direct`.
+   */
+  kind?: ConversationKind;
+  /** A group chat's name. */
+  title?: string | null;
+  /** The list a givers' chat belongs to. */
+  listId?: string | null;
+  listTitle?: string | null;
+  /** Who owns that list, so the chat can say they can't see it. */
+  listOwnerId?: string | null;
+}
+
+/** What kind of chat a `Conversation` is; see `Conversation.kind`. */
+export type ConversationKind = 'direct' | 'group' | 'list' | 'gift' | 'exchange';
+
+/**
+ * Something shared into a chat. The database fills it in from the real item
+ * or list when the message is sent, so it never holds who claimed what.
+ */
+export interface MessageCard {
+  kind: 'item' | 'list';
+  /** The item's or list's id. */
+  id: string;
+  listId: string;
+  listTitle: string | null;
+  ownerId: string;
+  /** Items only. */
+  name?: string | null;
+  price?: number | null;
+  imageUri?: string | null;
+  /** Lists only. */
+  ownerName?: string | null;
+  itemCount?: number | null;
 }
 
 /** A single chat message within a `Conversation`. */
@@ -248,4 +306,11 @@ export interface Message {
   senderId: string;
   content: string;
   createdAt: string | null;
+  /** An item or list shared in the message. */
+  card?: MessageCard | null;
+  /**
+   * True when `content` is only the stand-in text written for older app
+   * versions ("Shared an item: …"), so a card bubble can leave it out.
+   */
+  contentIsFallback?: boolean;
 }
