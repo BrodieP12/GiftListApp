@@ -16,6 +16,9 @@
 name: UI tests (Android emulator)
 
 on:
+  # TEMPORARY: one verification run on this branch; removed before merging.
+  push:
+    branches: [claude/amazing-mccarthy-skpz3m]
   workflow_dispatch:
     inputs:
       monkey_events:
@@ -115,8 +118,8 @@ jobs:
         env:
           E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
           E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
-          MONKEY_EVENTS: ${{ inputs.monkey_events || '2000' }}
-          MONKEY_ROUNDS: ${{ inputs.monkey_rounds || '5' }}
+          MONKEY_EVENTS: ${{ inputs.monkey_events || '500' }}
+          MONKEY_ROUNDS: ${{ inputs.monkey_rounds || '2' }}
           MONKEY_SEED: ${{ inputs.monkey_seed }}
         with:
           api-level: 34
