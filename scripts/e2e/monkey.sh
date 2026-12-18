@@ -32,6 +32,7 @@ fi
 
 crashes=0
 freezes=0
+aborted=0
 echo "Monkey: $ROUNDS rounds of $EVENTS events, seed $SEED" | tee "$OUT/summary.txt"
 
 for round in $(seq 1 "$ROUNDS"); do
@@ -65,6 +66,15 @@ for round in $(seq 1 "$ROUNDS"); do
     echo "  CRASH in round $round" | tee -a "$OUT/summary.txt"
     grep -A25 "// CRASH\|FATAL EXCEPTION" "$OUT/round-$round-monkey.log" "$OUT/round-$round-logcat.txt" | head -60 >>"$OUT/summary.txt"
   fi
+  # The monkey stopping early (before its events ran) would otherwise look
+  # like a clean round.
+  injected=$(grep -o "Events injected: [0-9]*" "$OUT/round-$round-monkey.log" | grep -o "[0-9]*$" | tail -1)
+  echo "  events injected: ${injected:-none}" | tee -a "$OUT/summary.txt"
+  if grep -q "Monkey aborted" "$OUT/round-$round-monkey.log" || [ "${injected:-0}" -lt "$EVENTS" ]; then
+    aborted=$((aborted + 1))
+    echo "  STOPPED EARLY in round $round. End of the monkey's log:" | tee -a "$OUT/summary.txt"
+    tail -25 "$OUT/round-$round-monkey.log" | tee -a "$OUT/summary.txt"
+  fi
   if grep -q "// NOT RESPONDING: $PACKAGE" "$OUT/round-$round-monkey.log"; then
     freezes=$((freezes + 1))
     echo "  FROZE (ANR) in round $round" | tee -a "$OUT/summary.txt"
@@ -74,5 +84,5 @@ for round in $(seq 1 "$ROUNDS"); do
     | sed 's/^/  JS: /' >>"$OUT/summary.txt"
 done
 
-echo "Done: $crashes crashing round(s), $freezes freezing round(s) of $ROUNDS. Seed $SEED repeats this run." | tee -a "$OUT/summary.txt"
-[ "$crashes" -eq 0 ] && [ "$freezes" -eq 0 ]
+echo "Done: $crashes crashing, $freezes freezing, $aborted stopped-early round(s) of $ROUNDS. Seed $SEED repeats this run." | tee -a "$OUT/summary.txt"
+[ "$crashes" -eq 0 ] && [ "$freezes" -eq 0 ] && [ "$aborted" -eq 0 ]

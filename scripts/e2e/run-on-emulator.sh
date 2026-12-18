@@ -43,4 +43,8 @@ if [ "${MONKEY_ROUNDS:-5}" != 0 ]; then
     || { echo "::error::The app crashed or froze during random testing. See e2e-results/monkey/summary.txt."; status=1; }
 fi
 
+# Shown in the job log, so a look there is enough to see what happened.
+for f in "$E2E_OUT/maestro/report.xml" "$E2E_OUT/monkey/summary.txt"; do
+  [ -f "$f" ] && { echo "===== $f"; cat "$f"; }
+done
 exit $status
