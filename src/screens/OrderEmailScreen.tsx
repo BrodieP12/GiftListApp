@@ -139,7 +139,7 @@ export function OrderEmailScreen() {
           <Text style={[styles.primaryText, { color: colors.onPrimary }]}>Get my forwarding address</Text>
         </TouchableOpacity>
         <Text style={[styles.dim, styles.centerText]}>
-          Order emails are read by Google’s Gemini to find the order details. You can turn this off at any time.
+          Order emails are read by Google’s Gemini, or Groq if Gemini is unavailable, to find the order details. You can turn this off at any time.
         </Text>
       </ScrollView>
     );

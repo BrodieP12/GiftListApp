@@ -6,7 +6,7 @@
  *
  * - Gmail's "confirm forwarding" email: its code is saved for the app to show.
  * - Order details come from the schema.org data many shops put in their
- *   emails, or else from Gemini reading the text.
+ *   emails, or else from Gemini reading the text (Groq if Gemini fails).
  * - What was ordered is matched to the gifts the person reserved; the
  *   database (record_tracked_order) checks every link and moves the gifts on.
  *
@@ -35,41 +35,23 @@ import {
   type GiftCandidate,
   type OrderDetails,
 } from '../_shared/orderEmail.ts';
+import { generateJson } from '../_shared/llm.ts';
 
 /** Bigger emails are almost always attachments we don't need. */
 const MAX_EMAIL_BYTES = 2_000_000;
 
 async function readWithModel(from: string, subject: string, text: string): Promise<OrderDetails | null> {
-  const key = Deno.env.get('GEMINI_API_KEY') ?? '';
-  if (!key || !text.trim()) return null;
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(20_000),
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: buildOrderPrompt({ from, subject, text, today: new Date().toISOString().slice(0, 10) }) }] }],
-          generationConfig: {
-            temperature: 0,
-            responseMimeType: 'application/json',
-            responseSchema: ORDER_RESPONSE_SCHEMA,
-            thinkingConfig: { thinkingBudget: 0 },
-          },
-        }),
-      }
-    );
-    if (!res.ok) {
-      console.error('inbound-email: model answered', res.status);
-      return null;
-    }
-    const data = await res.json();
-    return readOrderOutput(data?.candidates?.[0]?.content?.parts?.[0]?.text);
-  } catch (err) {
-    console.error('inbound-email: model failed', err instanceof Error ? err.name : 'error');
-    return null;
-  }
+  if (!text.trim()) return null;
+  const answer = await generateJson({
+    prompt: buildOrderPrompt({ from, subject, text, today: new Date().toISOString().slice(0, 10) }),
+    schema: ORDER_RESPONSE_SCHEMA,
+    temperature: 0,
+    timeoutMs: 20_000,
+    spanName: 'order_email_reading',
+    // Forwarded emails are private: nothing about them goes to analytics.
+    observe: false,
+  });
+  return answer ? readOrderOutput(JSON.stringify(answer.data)) : null;
 }
 
 /** INBOUND_EMAIL_SECRET, else the copy in Vault (migration 030). */

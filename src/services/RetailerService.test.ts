@@ -35,3 +35,21 @@ describe('RetailerService.refineItemDetails', () => {
     await expect(RetailerService.refineItemDetails(details)).rejects.toThrow('Could not refine these details');
   });
 });
+
+describe('RetailerService.findProductListing', () => {
+  it('turns the daily search limit into a SearchLimitError', async () => {
+    const { SearchLimitError } = jest.requireActual('./SearchAllowanceService');
+    mockInvoke.mockResolvedValue({
+      data: null,
+      error: { message: 'Edge Function returned a non-2xx status code', context: { status: 429, json: async () => ({ error: "You've used today's online searches.", limited: true }) } },
+    });
+    const found = RetailerService.findProductListing('Bike');
+    await expect(found).rejects.toBeInstanceOf(SearchLimitError);
+    await expect(found).rejects.toThrow("You've used today's online searches.");
+  });
+
+  it('keeps other failures as plain errors', async () => {
+    mockInvoke.mockResolvedValue({ data: null, error: { message: 'boom', context: { status: 500, json: async () => ({}) } } });
+    await expect(RetailerService.findProductListing('Bike')).rejects.toThrow('boom');
+  });
+});

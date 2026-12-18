@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests migration 031 (the scheduler's secret read from Vault) against a
+# Tests migrations 031 and 033 (the scheduler's secret and the Groq key read from Vault) against a
 # throwaway local Postgres (16+).
 #
 # Usage: PGHOST=... PGPORT=... PGUSER=postgres supabase/tests/cron_secret/run.sh
@@ -49,6 +49,30 @@ do $$ begin
 end $$;
 reset role;
 SQL
+# 033: the Groq key, read the same way.
+run -f "$root/supabase/migrations/033_groq_key_from_vault.sql"
+run -f "$root/supabase/migrations/033_groq_key_from_vault.sql"
+run <<'SQL'
+\set ON_ERROR_STOP on
+do $$ begin
+  if public.groq_api_key() is not null then raise exception 'FAILED: no Groq key should give null'; end if;
+end $$;
+insert into vault.decrypted_secrets values ('groq_api_key', '  gsk_example_key  ');
+do $$ begin
+  if public.groq_api_key() is distinct from 'gsk_example_key' then raise exception 'FAILED: reads groq_api_key'; end if;
+end $$;
+set role authenticated;
+do $$ begin
+  begin
+    perform public.groq_api_key();
+    raise exception 'FAILED: the app could read the Groq key';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+SQL
+run -f "$root/supabase/rollbacks/033_rollback.sql"
+run -c "do \$\$ begin if to_regprocedure('public.groq_api_key()') is not null then raise exception 'rollback left groq_api_key'; end if; end \$\$"
 run -f "$root/supabase/rollbacks/031_rollback.sql"
 run -c "do \$\$ begin if to_regprocedure('public.cron_secret()') is not null then raise exception 'rollback left cron_secret()'; end if; end \$\$"
 echo "cron_secret: all tests passed"

@@ -5,8 +5,8 @@
  *
  * Results are kept for a day per item (item_offers) and shared by everyone
  * on the list, so a popular item costs one search a day. Each person also
- * gets a few searches a day (use_offer_lookup), as each one spends Tavily
- * credit.
+ * gets a daily search allowance shared with the app's other searches
+ * (use_search, migration 032), as each one spends Tavily credit.
  *
  * A listing only counts when its page title matches the item's name (see
  * _shared/offers.ts), and its price only when the page states it as
@@ -20,6 +20,7 @@ import { adminClient, getUser } from '../_shared/supabase.ts';
 import { json, preflight } from '../_shared/cors.ts';
 import { BROWSER_HEADERS } from '../_shared/product.ts';
 import { fetchPublicUrl } from '../_shared/net.ts';
+import { useSearch } from '../_shared/searchAllowance.ts';
 import { readStart } from '../_shared/readStart.ts';
 import { readPriceFromHtml } from '../_shared/priceCheck.ts';
 import { cleanProductQuery, rankOffers, readPageTitle, shopDomain, type Offer } from '../_shared/offers.ts';
@@ -27,7 +28,6 @@ import { cleanProductQuery, rankOffers, readPageTitle, shopDomain, type Offer } 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A refresh is ignored while the saved results are younger than this. */
 const MIN_REFRESH_MS = 60 * 60 * 1000;
-const LOOKUPS_PER_DAY = 20;
 const PAGES_TO_READ = 6;
 const PER_PAGE_TIMEOUT_MS = 8_000;
 const PAGE_BYTES = 1_500_000;
@@ -128,15 +128,9 @@ Deno.serve(async (req) => {
   const cached = () => json({ offers: savedFor?.offers ?? [], searchedAt: savedFor?.searched_at ?? null });
   if (age < (refresh ? MIN_REFRESH_MS : DAY_MS)) return cached();
 
-  const { data: allowed, error: limitError } = await db.rpc('use_offer_lookup', {
-    p_user: user.id,
-    p_limit: LOOKUPS_PER_DAY,
-  });
-  if (limitError) {
-    console.error('item-offers: lookup count failed', limitError.message);
-    return json({ error: 'Could not search' }, 500);
-  }
-  if (!allowed) return json({ offers: savedFor?.offers ?? [], searchedAt: savedFor?.searched_at ?? null, limited: true });
+  const allowance = await useSearch(user.id);
+  if (allowance === 'error') return json({ error: 'Could not search' }, 500);
+  if (allowance === 'limited') return json({ offers: savedFor?.offers ?? [], searchedAt: savedFor?.searched_at ?? null, limited: true });
 
   const ownDomain = item.url ? shopDomain(item.url) : null;
   const query = cleanProductQuery(item.name);
