@@ -63,6 +63,23 @@ if [ "${MONKEY_ROUNDS:-5}" != 0 ]; then
     || { echo "::error::Random testing found a crash or freeze, or the monkey stopped early. See the summary below."; status=1; }
 fi
 
+# Maestro's screenshots of failed steps, shrunk and printed into the job log
+# as base64 (between BEGIN-/END-SCREENSHOT lines), so they can be read
+# without downloading the results.
+find "$E2E_OUT/maestro" -name '*.png' 2>/dev/null | grep -E '❌|[Ff]ail' | sort | while read -r f; do
+  name=$(basename "$f" | tr -c 'A-Za-z0-9._-' '_')
+  echo "::group::Failure screenshot $name"
+  echo "BEGIN-SCREENSHOT $name"
+  if command -v convert >/dev/null; then
+    convert "$f" -resize 360x -quality 55 jpg:- | base64 -w0
+  else
+    base64 -w0 "$f"
+  fi
+  echo
+  echo "END-SCREENSHOT"
+  echo "::endgroup::"
+done
+
 # Shown in the job log, so a look there is enough to see what happened.
 for f in "$E2E_OUT/maestro/report.xml" "$E2E_OUT/monkey/summary.txt"; do
   [ -f "$f" ] && { echo "===== $f"; cat "$f"; }
