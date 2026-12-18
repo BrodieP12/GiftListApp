@@ -22,6 +22,7 @@ import { BROWSER_HEADERS } from '../_shared/product.ts';
 import { fetchPublicUrl } from '../_shared/net.ts';
 import { useSearch } from '../_shared/searchAllowance.ts';
 import { webSearch } from '../_shared/webSearch.ts';
+import { searchBestBuy } from '../_shared/bestBuy.ts';
 import { readStart } from '../_shared/readStart.ts';
 import { readPriceFromHtml } from '../_shared/priceCheck.ts';
 import { cleanProductQuery, rankOffers, readPageTitle, shopDomain, type Offer } from '../_shared/offers.ts';
@@ -123,11 +124,20 @@ Deno.serve(async (req) => {
 
   const ownDomain = item.url ? shopDomain(item.url) : null;
   const query = cleanProductQuery(item.name);
+  // Best Buy's API gives an exact price, so it's asked alongside the search
+  // (and its own listing is used instead of reading bestbuy.com's page).
+  const bestBuyAsk = ownDomain === 'bestbuy.com' ? Promise.resolve([]) : searchBestBuy(query);
   let results: SearchResult[];
   try {
     results = await search(query, ownDomain);
   } catch (e) {
     console.error('item-offers:', (e as Error).message);
+    results = [];
+  }
+  const bestBuyOffers: Offer[] = (await bestBuyAsk).map((p) => ({
+    domain: 'bestbuy.com', url: p.url, title: p.name, price: p.price, currency: p.price === null ? null : 'USD',
+  }));
+  if (results.length === 0 && bestBuyOffers.length === 0) {
     return savedFor ? cached() : json({ error: 'Could not search' }, 502);
   }
 
@@ -135,11 +145,12 @@ Deno.serve(async (req) => {
   const perShop = new Map<string, SearchResult>();
   for (const r of results) {
     const domain = shopDomain(r.url);
+    if (bestBuyOffers.length && domain === 'bestbuy.com') continue;
     if (domain && domain !== ownDomain && !perShop.has(domain)) perShop.set(domain, r);
     if (perShop.size >= PAGES_TO_READ) break;
   }
   const listings = await Promise.all([...perShop].map(([domain, r]) => readListing(r, domain)));
-  const offers = rankOffers(listings, item.name, ownDomain);
+  const offers = rankOffers([...listings, ...bestBuyOffers], item.name, ownDomain);
   const searchedAt = new Date().toISOString();
 
   const { error: saveError } = await db.from('item_offers').upsert({

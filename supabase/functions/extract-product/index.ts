@@ -2,6 +2,7 @@ import * as cheerio from 'npm:cheerio@1.0.0';
 import { getUser } from '../_shared/supabase.ts';
 import { useSearch } from '../_shared/searchAllowance.ts';
 import { webSearch } from '../_shared/webSearch.ts';
+import { bestBuyProductForUrl } from '../_shared/bestBuy.ts';
 import { json, preflight } from '../_shared/cors.ts';
 import { BROWSER_HEADERS, parsePriceFromText } from '../_shared/product.ts';
 import { fetchPublicUrl, isPublicHttpUrl } from '../_shared/net.ts';
@@ -139,6 +140,8 @@ Deno.serve(async (req) => {
     // 0. Shopify stores: ask for the product's JSON alongside the page. It has
     //    the price of the exact colour/size in the link.
     const shopifyPromise = fetchShopifyProduct(url);
+    // Best Buy blocks page reads; its API (with a key) gives the real details.
+    const bestBuyPromise = bestBuyProductForUrl(url);
 
     // 1. Try direct fetch first (fastest, $0)
     try {
@@ -234,7 +237,16 @@ Deno.serve(async (req) => {
       image = shopify.image || image;
       brand = brand || shopify.brand;
     }
-    const haveShopifyBasics = Boolean(shopify && shopify.price !== null);
+    const bestBuy = await bestBuyPromise;
+    if (bestBuy) {
+      name = bestBuy.name;
+      if (bestBuy.price !== null) price = bestBuy.price;
+      description = description || bestBuy.description;
+      image = image || bestBuy.image;
+      brand = brand || bestBuy.brand;
+    }
+    // Store data with a price is complete: no web search or AI needed.
+    const haveShopifyBasics = Boolean((shopify && shopify.price !== null) || (bestBuy && bestBuy.price !== null));
 
     // 2. If direct fetch was blocked (403/503) or missed the price, pull from web search snippets
     // The search counts against the person's daily allowance; when it's used

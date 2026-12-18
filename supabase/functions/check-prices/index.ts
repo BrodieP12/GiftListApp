@@ -17,6 +17,7 @@ import { adminClient } from '../_shared/supabase.ts';
 import { json } from '../_shared/cors.ts';
 import { BROWSER_HEADERS } from '../_shared/product.ts';
 import { fetchPublicUrl } from '../_shared/net.ts';
+import { bestBuyProductForUrl } from '../_shared/bestBuy.ts';
 import { readStart } from '../_shared/readStart.ts';
 import { readPriceFromHtml, toPrice, type PagePrice } from '../_shared/priceCheck.ts';
 import { parseShopifyProductUrl, readShopifyProduct } from '../_shared/shopify.ts';
@@ -49,6 +50,9 @@ async function shopifyPrice(url: string): Promise<PagePrice | null> {
 }
 
 async function pagePrice(url: string): Promise<PagePrice | null> {
+  // Best Buy blocks page reads, but its API gives the exact price.
+  const bestBuy = await bestBuyProductForUrl(url);
+  if (bestBuy?.price) return { price: bestBuy.price, currency: 'USD' };
   const shopify = await shopifyPrice(url);
   if (shopify) return shopify;
   try {

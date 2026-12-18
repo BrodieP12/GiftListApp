@@ -57,11 +57,12 @@ run <<'SQL'
 do $$ begin
   if public.service_secret('groq_api_key') is not null then raise exception 'FAILED: no key should give null'; end if;
 end $$;
-insert into vault.decrypted_secrets values ('groq_api_key', '  gsk_example_key  '), ('linkup_api_key', 'lk-example'), ('exa_api_key', '   ');
+insert into vault.decrypted_secrets values ('groq_api_key', '  gsk_example_key  '), ('linkup_api_key', 'lk-example'), ('exa_api_key', '   '), ('bestbuy_api_key', 'bby-example');
 do $$ begin
   if public.service_secret('groq_api_key') is distinct from 'gsk_example_key' then raise exception 'FAILED: reads groq_api_key'; end if;
   if public.service_secret('linkup_api_key') is distinct from 'lk-example' then raise exception 'FAILED: reads linkup_api_key'; end if;
   if public.service_secret('exa_api_key') is not null then raise exception 'FAILED: a blank key should give null'; end if;
+  if public.service_secret('bestbuy_api_key') is distinct from 'bby-example' then raise exception 'FAILED: reads bestbuy_api_key'; end if;
   if public.service_secret('cron_secret') is not null then raise exception 'FAILED: only service keys can be read'; end if;
   if public.service_secret('inbound_email_secret') is not null then raise exception 'FAILED: only service keys can be read'; end if;
 end $$;

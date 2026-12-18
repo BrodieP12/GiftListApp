@@ -10,6 +10,8 @@
 --   brightdata_serp_zone, serper_api_key, serpapi_api_key,
 --   scraperapi_api_key, jina_api_key: the web search services, tried in that
 --   order (supabase/functions/_shared/webSearch.ts).
+-- - bestbuy_api_key: Best Buy's Products API, for exact Best Buy prices
+--   (supabase/functions/_shared/bestBuy.ts).
 --
 -- Only these names can be read, and only by the service role (the Edge
 -- Functions). Null when there is no such secret: that service is skipped.
@@ -32,7 +34,8 @@ begin
     'groq_api_key',
     'linkup_api_key', 'exa_api_key', 'tavily_api_key',
     'brightdata_api_key', 'brightdata_serp_zone',
-    'serper_api_key', 'serpapi_api_key', 'scraperapi_api_key', 'jina_api_key'
+    'serper_api_key', 'serpapi_api_key', 'scraperapi_api_key', 'jina_api_key',
+    'bestbuy_api_key'
   ) then
     return null;
   end if;
