@@ -3,7 +3,7 @@
 # Screenshots, logs and a summary are attached to the run as "e2e-results".
 # See docs/E2E_TESTING.md.
 #
-# Run it from the Actions tab ("Run workflow"). Takes roughly 40-60 minutes,
+# Run it from the Actions tab ("Run workflow"). Takes roughly 25-45 minutes,
 # most of it building the app.
 #
 # Secrets (in the "production" environment, like EXPO_TOKEN):
