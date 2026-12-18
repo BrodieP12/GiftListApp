@@ -1,0 +1,21 @@
+# Closes the one-off prompts that can cover the screen: "What's new", the
+# notifications prompt and the update prompt. Safe to run any time.
+appId: com.brodiepasker.giftlistapp
+---
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    when:
+      visible: "Got it"
+    commands:
+      - tapOn: "Got it"
+- runFlow:
+    when:
+      visible: "Not now"
+    commands:
+      - tapOn: "Not now"
+- runFlow:
+    when:
+      visible: "Later"
+    commands:
+      - tapOn: "Later"

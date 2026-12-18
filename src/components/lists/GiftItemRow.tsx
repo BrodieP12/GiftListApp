@@ -480,7 +480,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   photoCount: {
     position: 'absolute', right: 4, bottom: 4, flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 5, paddingVertical: 2, borderRadius: 8, backgroundColor: colors.mediaControl,
+    paddingHorizontal: 5, paddingVertical: 2, borderRadius: 8, backgroundColor: colors.overlay,
   },
   photoCountText: { color: colors.onPrimary, fontSize: 10, fontWeight: '700', marginLeft: 3 },
   placeholderImage: {

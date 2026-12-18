@@ -1,0 +1,104 @@
+# Opens every tab and every Settings page, taking a screenshot of each.
+appId: com.brodiepasker.giftlistapp
+name: tabs-and-settings
+tags:
+  - signed-in
+---
+- runFlow: ../subflows/open-app.yaml
+- runFlow: ../subflows/sign-in-if-needed.yaml
+
+- tapOn: "Friends"
+- extendedWaitUntil:
+    visible: "Find by @username or email..."
+    timeout: 15000
+- takeScreenshot: tabs-01-friends
+
+- tapOn: "Messages"
+- extendedWaitUntil:
+    visible:
+      id: "new-group"
+    timeout: 15000
+- takeScreenshot: tabs-02-messages
+
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "Logout"
+    timeout: 15000
+- takeScreenshot: tabs-03-profile
+
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible:
+      id: "settings-tile-AccountSettings"
+    timeout: 15000
+- takeScreenshot: tabs-04-settings
+
+- tapOn:
+    id: "settings-tile-AccountSettings"
+- assertVisible: "List Preferences"
+- takeScreenshot: settings-01-list-preferences
+- back
+
+- tapOn:
+    id: "settings-tile-AppearanceSettings"
+- assertVisible: "Appearance"
+- takeScreenshot: settings-02-appearance
+- back
+
+- runFlow:
+    # Only when the notifications feature is on for this account.
+    when:
+      visible:
+        id: "settings-tile-NotificationSettings"
+    commands:
+      - tapOn:
+          id: "settings-tile-NotificationSettings"
+      - assertVisible: "Notification Preferences"
+      - takeScreenshot: settings-03-notifications
+      - back
+
+- scrollUntilVisible:
+    element:
+      id: "settings-tile-Account"
+    direction: DOWN
+- runFlow:
+    when:
+      visible:
+        id: "settings-tile-Deliveries"
+    commands:
+      - tapOn:
+          id: "settings-tile-Deliveries"
+      - assertVisible: "Deliveries"
+      - takeScreenshot: settings-04-deliveries
+      - back
+
+- scrollUntilVisible:
+    element:
+      id: "settings-tile-PrivacySettings"
+    direction: DOWN
+- tapOn:
+    id: "settings-tile-PrivacySettings"
+- assertVisible: "Privacy"
+- takeScreenshot: settings-05-privacy
+- back
+
+- scrollUntilVisible:
+    element:
+      id: "settings-tile-ArchivedLists"
+    direction: DOWN
+- tapOn:
+    id: "settings-tile-ArchivedLists"
+- assertVisible: "Archived Lists"
+- takeScreenshot: settings-06-archived-lists
+- back
+
+# Opens Account but never touches Delete My Account.
+- scrollUntilVisible:
+    element:
+      id: "settings-tile-Account"
+    direction: DOWN
+- tapOn:
+    id: "settings-tile-Account"
+- assertVisible: "Delete My Account"
+- takeScreenshot: settings-07-account
+- back

@@ -9,9 +9,17 @@ const app = require('./app.json');
 // builds can drop the file next to this one. Without it the app still builds
 // and runs; it just can't receive pushes.
 const localGoogleServices = path.join(__dirname, 'google-services.json');
-const googleServicesFile =
-  process.env.GOOGLE_SERVICES_JSON ||
-  (fs.existsSync(localGoogleServices) ? './google-services.json' : undefined);
+
+// E2E=1 makes a build for the automated UI tests (.maestro/, scripts/e2e/,
+// .github/workflows/e2e-android.yml). It runs exactly the code it was built
+// from (no over-the-air updates replacing it) and skips Firebase, which an
+// emulator test doesn't need.
+const isE2E = process.env.E2E === '1';
+
+const googleServicesFile = isE2E
+  ? undefined
+  : process.env.GOOGLE_SERVICES_JSON ||
+    (fs.existsSync(localGoogleServices) ? './google-services.json' : undefined);
 
 // Tappable invite links (https://gifttrack.app/list/<code>, see
 // src/services/InviteLinks.ts) need the host baked into the build as a
@@ -38,6 +46,7 @@ const inviteLinkFilters = inviteLinkHost
 
 module.exports = {
   ...app.expo,
+  ...(isE2E ? { updates: { ...app.expo.updates, enabled: false } } : {}),
   android: {
     ...app.expo.android,
     ...(googleServicesFile ? { googleServicesFile } : {}),

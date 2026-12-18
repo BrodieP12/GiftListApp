@@ -54,6 +54,19 @@ describe('Reveal', () => {
     expect(flatStyle(tree).height).toBeUndefined();
   });
 
+  it('still opens fully if its content never reports a size', async () => {
+    // Seen on Android: the list's Filter panel turned "open" but stayed at
+    // zero height because the slide never started.
+    const tree = await render(panel(false));
+    await act(async () => tree.update(panel(true)));
+    // No layOut(): the block is stuck at its starting (zero) height...
+    expect(flatStyle(tree).height).toBeDefined();
+    act(() => jest.advanceTimersByTime(1000));
+    // ...until the safety timer snaps it open.
+    expect(flatStyle(tree).height).toBeUndefined();
+    expect(flatStyle(tree).opacity).toBe(1);
+  });
+
   it('renders nothing while hidden', async () => {
     const tree = await render(panel(false));
     expect(tree.root.findAll((n) => n.props.testID === 'content')).toHaveLength(0);

@@ -21,6 +21,9 @@ import { useReduceMotion } from '../../theme/useReduceMotion';
 export const MOTION_MS = 220;
 const EASE = Easing.bezier(0.2, 0, 0, 1);
 const DROP = 8;
+/** If a slide hasn't reported finishing by now, snap it to where it should
+ * end up. */
+const SAFETY_MS = MOTION_MS * 2;
 
 type RevealProps = {
   /** Whether the content is shown. Keep passing children while it closes. */
@@ -46,11 +49,33 @@ export const Reveal = ({ visible, children, style, testID }: RevealProps) => {
   const heightRef = useRef(0);
   const pendingOpen = useRef(false);
   const first = useRef(true);
+  const safety = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // A slide that never finishes (its content never reports a size, or the
+  // animation is cut short) would otherwise leave the block stuck at zero
+  // height: open but invisible, as the list's Filter panel was on Android.
+  // This puts it in its end state regardless.
+  const clearSafety = () => {
+    if (safety.current) clearTimeout(safety.current);
+    safety.current = null;
+  };
+  const armSafety = (end: () => void) => {
+    clearSafety();
+    safety.current = setTimeout(() => {
+      safety.current = null;
+      end();
+    }, SAFETY_MS);
+  };
+  useEffect(() => clearSafety, []);
 
   const open = () => {
     pendingOpen.current = false;
     Animated.timing(progress, { toValue: 1, duration: MOTION_MS, easing: EASE, useNativeDriver: false }).start(
-      ({ finished }) => finished && setSettled(true)
+      ({ finished }) => {
+        if (!finished) return;
+        clearSafety();
+        setSettled(true);
+      }
     );
   };
 
@@ -59,6 +84,7 @@ export const Reveal = ({ visible, children, style, testID }: RevealProps) => {
       first.current = false;
       return;
     }
+    clearSafety();
     if (visible) {
       setMounted(true);
       if (reduceMotion) {
@@ -67,6 +93,12 @@ export const Reveal = ({ visible, children, style, testID }: RevealProps) => {
         return;
       }
       setSettled(false);
+      armSafety(() => {
+        pendingOpen.current = false;
+        progress.stopAnimation();
+        progress.setValue(1);
+        setSettled(true);
+      });
       // Measured before (reopening): go now. Otherwise wait for the first layout.
       if (heightRef.current > 0) open();
       else pendingOpen.current = true;
@@ -80,8 +112,17 @@ export const Reveal = ({ visible, children, style, testID }: RevealProps) => {
         return;
       }
       setSettled(false);
+      armSafety(() => {
+        progress.stopAnimation();
+        progress.setValue(0);
+        setMounted(false);
+      });
       Animated.timing(progress, { toValue: 0, duration: MOTION_MS, easing: EASE, useNativeDriver: false }).start(
-        ({ finished }) => finished && setMounted(false)
+        ({ finished }) => {
+          if (!finished) return;
+          clearSafety();
+          setMounted(false);
+        }
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
