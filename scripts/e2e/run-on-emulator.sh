@@ -25,7 +25,7 @@ status=0
 
 if [ "${SKIP_MAESTRO:-0}" != 1 ]; then
   args=(test "$ROOT/.maestro" --format JUNIT --output "$E2E_OUT/maestro/report.xml"
-        --test-output-dir "$E2E_OUT/maestro")
+        --test-output-dir "$E2E_OUT/maestro" --debug-output "$E2E_OUT/maestro/debug")
   if [ -n "${E2E_EMAIL:-}" ] && [ -n "${E2E_PASSWORD:-}" ]; then
     args+=(-e "E2E_EMAIL=$E2E_EMAIL" -e "E2E_PASSWORD=$E2E_PASSWORD")
   else

@@ -33,12 +33,37 @@ tags:
       - tapOn: "OK"
 
 - tapOn: "Forgot password?"
-- assertVisible: "Reset Password"
+- extendedWaitUntil:
+    visible: "Reset Password"
+    timeout: 10000
 - takeScreenshot: signed-out-03-reset-password
 - back
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    # The first Back may only close the keyboard.
+    when:
+      notVisible: "Welcome Back"
+    commands:
+      - back
+- extendedWaitUntil:
+    visible: "Welcome Back"
+    timeout: 10000
 
 - tapOn: "Don't have an account? Sign Up"
-- assertVisible: "Create Account"
+- extendedWaitUntil:
+    visible: "Create Account"
+    timeout: 10000
 - takeScreenshot: signed-out-04-sign-up
 - back
-- assertVisible: "Welcome Back"
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    # The first Back may only close the keyboard.
+    when:
+      notVisible: "Welcome Back"
+    commands:
+      - back
+- extendedWaitUntil:
+    visible: "Welcome Back"
+    timeout: 10000
