@@ -1,0 +1,7 @@
+# Used by scripts/e2e/monkey.sh before each round of random tapping: opens
+# the app and signs in again (the monkey may have logged out). Not one of
+# the flows in flows/, so `maestro test .maestro` doesn't run it.
+appId: com.brodiepasker.giftlistapp
+---
+- runFlow: subflows/open-app.yaml
+- runFlow: subflows/sign-in-if-needed.yaml

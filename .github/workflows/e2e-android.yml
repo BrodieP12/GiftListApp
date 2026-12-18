@@ -1,0 +1,137 @@
+# Automated UI testing on an Android emulator: builds the app, then runs the
+# Maestro flows (.maestro/) and random "monkey" testing (scripts/e2e/).
+# Screenshots, logs and a summary are attached to the run as "e2e-results".
+# See docs/E2E_TESTING.md.
+#
+# Run it from the Actions tab ("Run workflow"). Takes roughly 40-60 minutes,
+# most of it building the app.
+#
+# Secrets (in the "production" environment, like EXPO_TOKEN):
+#   E2E_EMAIL, E2E_PASSWORD  a TEST account's sign-in. Without them, only the
+#                            signed-out screens are tested. Never use a real
+#                            account: the monkey taps anything.
+# The app's settings (Supabase address and so on) come from the project's
+# "production" environment variables on expo.dev, the same as store builds.
+
+name: UI tests (Android emulator)
+
+on:
+  workflow_dispatch:
+    inputs:
+      monkey_events:
+        description: 'Random events per monkey round'
+        required: false
+        default: '2000'
+      monkey_rounds:
+        description: 'Monkey rounds (0 skips the monkey)'
+        required: false
+        default: '5'
+      monkey_seed:
+        description: 'Monkey seed, to repeat an earlier run (blank: random)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-android
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Build and test on an emulator
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 120
+    env:
+      E2E: '1'
+      # No source map upload to Sentry from test builds.
+      SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Free disk space for the Android build and emulator
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: 28.2.0
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      - name: App settings from expo.dev
+        run: |
+          eas env:pull --environment production --path .env.local --non-interactive
+          # Test runs shouldn't report to Sentry; logcat is saved instead.
+          sed -i '/^EXPO_PUBLIC_SENTRY_DSN=/d' .env.local
+          if ! grep -q '^EXPO_PUBLIC_SUPABASE_URL=' .env.local; then
+            echo "::error::EXPO_PUBLIC_SUPABASE_URL isn't in the production environment variables on expo.dev."
+            exit 1
+          fi
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-e2e-${{ hashFiles('package-lock.json') }}
+          restore-keys: gradle-e2e-
+
+      - name: Build the app (release, for the emulator)
+        run: |
+          npx expo prebuild --platform android --no-install --clean
+          cd android
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/e2e-app.apk"
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the tests on an emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          MONKEY_EVENTS: ${{ inputs.monkey_events || '2000' }}
+          MONKEY_ROUNDS: ${{ inputs.monkey_rounds || '5' }}
+          MONKEY_SEED: ${{ inputs.monkey_seed }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/e2e/run-on-emulator.sh e2e-app.apk
+
+      - name: Save screenshots, logs and summary
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results
+          path: e2e-results/
+          if-no-files-found: warn
+          retention-days: 14

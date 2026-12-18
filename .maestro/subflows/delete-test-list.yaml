@@ -1,0 +1,16 @@
+# Deletes "Maestro test list" if it is on My Lists (left over from a run
+# that stopped half way, or at the end of a run). Start on My Lists.
+appId: com.brodiepasker.giftlistapp
+---
+- runFlow:
+    when:
+      visible: "Maestro test list"
+    commands:
+      - swipe:
+          from: "Maestro test list"
+          direction: LEFT
+      - tapOn: "Archive or delete Maestro test list"
+      - tapOn: "Delete for Good"
+      - extendedWaitUntil:
+          notVisible: "Maestro test list"
+          timeout: 15000

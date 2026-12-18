@@ -1,0 +1,9 @@
+# Opens the app (keeping any signed-in session) and waits for it to load.
+appId: com.brodiepasker.giftlistapp
+---
+- launchApp:
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "Welcome Back|My Lists"
+    timeout: 45000

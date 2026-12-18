@@ -1,0 +1,174 @@
+# Makes a list, adds, searches, filters, sorts, edits and deletes items.
+# Leaves "Maestro test list" behind for cleanup.yaml.
+appId: com.brodiepasker.giftlistapp
+name: lists-and-items
+tags:
+  - signed-in
+---
+- runFlow: ../subflows/open-app.yaml
+- runFlow: ../subflows/sign-in-if-needed.yaml
+- runFlow: ../subflows/delete-test-list.yaml
+
+# New list
+- tapOn:
+    id: "dashboard-plus"
+- tapOn: "New gift list"
+- assertVisible: "Create a New List"
+- tapOn: "e.g. Birthday Wishlist"
+- inputText: "Maestro test list"
+- hideKeyboard
+- takeScreenshot: lists-01-create-list
+- tapOn: "Create"
+- runFlow:
+    when:
+      visible: "Done"
+    commands:
+      - tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Maestro test list"
+    timeout: 15000
+- tapOn: "Maestro test list"
+- extendedWaitUntil:
+    visible: "Add Item"
+    timeout: 15000
+- takeScreenshot: lists-02-empty-list
+
+# First item: name, price, priority
+- tapOn: "Add Item"
+- extendedWaitUntil:
+    visible: "e.g. Lego Star Wars Set"
+    timeout: 15000
+- tapOn: "e.g. Lego Star Wars Set"
+- inputText: "Maestro Bike"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "0.00"
+    direction: DOWN
+- tapOn: "0.00"
+- inputText: "120"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "priority-high"
+    direction: DOWN
+- tapOn:
+    id: "priority-high"
+- takeScreenshot: lists-03-add-item-form
+- scrollUntilVisible:
+    element: "Save Item"
+    direction: DOWN
+- tapOn: "Save Item"
+- extendedWaitUntil:
+    visible: "Maestro Bike"
+    timeout: 20000
+
+# Second item: name, price, description, tag
+- tapOn: "Add Item"
+- extendedWaitUntil:
+    visible: "e.g. Lego Star Wars Set"
+    timeout: 15000
+- tapOn: "e.g. Lego Star Wars Set"
+- inputText: "Maestro Book"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "0.00"
+    direction: DOWN
+- tapOn: "0.00"
+- inputText: "15"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Size, color, or specific details"
+    direction: DOWN
+- tapOn: "Size, color, or specific details"
+- inputText: "Paperback, any edition"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "tag-Books"
+    direction: DOWN
+- tapOn:
+    id: "tag-Books"
+- scrollUntilVisible:
+    element: "Save Item"
+    direction: DOWN
+- tapOn: "Save Item"
+- extendedWaitUntil:
+    visible: "Maestro Book"
+    timeout: 20000
+- assertVisible: "Maestro Bike"
+- takeScreenshot: lists-04-two-items
+
+# Search
+- tapOn:
+    id: "item-search"
+- inputText: "Book"
+- hideKeyboard
+- assertVisible: "Maestro Book"
+- assertNotVisible: "Maestro Bike"
+- takeScreenshot: lists-05-search
+- tapOn:
+    id: "item-search-clear"
+- assertVisible: "Maestro Bike"
+
+# Sort and filter panel (it once opened at zero height on Android)
+- tapOn:
+    id: "list-tools-toggle"
+- extendedWaitUntil:
+    visible:
+      id: "sort-price"
+    timeout: 5000
+- takeScreenshot: lists-06-filter-panel
+- tapOn:
+    id: "sort-price"
+- tapOn:
+    id: "tag-filter-Books"
+- assertVisible: "Maestro Book"
+- assertNotVisible: "Maestro Bike"
+- takeScreenshot: lists-07-filtered
+- tapOn:
+    id: "tag-filter-all"
+- tapOn:
+    id: "list-tools-toggle"
+- assertVisible: "Maestro Bike"
+
+# Open an item and edit it
+- tapOn: "Maestro Bike"
+- extendedWaitUntil:
+    visible: "Edit Item"
+    timeout: 10000
+- takeScreenshot: lists-08-item-details
+- tapOn: "Edit Item"
+- extendedWaitUntil:
+    visible: "Maestro Bike"
+    timeout: 15000
+- tapOn: "Maestro Bike"
+- eraseText: 30
+- inputText: "Maestro Bike Edited"
+- hideKeyboard
+- takeScreenshot: lists-09-edit-item
+- scrollUntilVisible:
+    element: "Save Changes"
+    direction: DOWN
+- tapOn: "Save Changes"
+- runFlow:
+    when:
+      visible:
+        id: "update-link"
+    commands:
+      - tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Maestro Bike Edited"
+    timeout: 20000
+
+# Delete an item
+- tapOn: "Maestro Book"
+- extendedWaitUntil:
+    visible: "Delete Item"
+    timeout: 10000
+- tapOn: "Delete Item"
+- assertVisible: "Delete Item?"
+- tapOn: "Delete"
+- extendedWaitUntil:
+    notVisible: "Maestro Book"
+    timeout: 15000
+- takeScreenshot: lists-10-after-delete

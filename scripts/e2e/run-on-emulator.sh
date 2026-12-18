@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Runs the whole automated UI check on a connected emulator or phone:
+# installs the APK, runs the Maestro flows (.maestro/), then the monkey
+# (scripts/e2e/monkey.sh). Used by .github/workflows/e2e-android.yml; works
+# locally too. Results, screenshots and logs go to e2e-results/.
+#
+#   scripts/e2e/run-on-emulator.sh path/to/app.apk
+#
+# Optional environment: E2E_EMAIL, E2E_PASSWORD (test account; without them
+# only the signed-out checks run), MONKEY_EVENTS, MONKEY_ROUNDS, MONKEY_SEED
+# (MONKEY_ROUNDS=0 skips the monkey), SKIP_MAESTRO=1.
+set -uo pipefail
+
+APK=${1:?Usage: run-on-emulator.sh path/to/app.apk}
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+export E2E_OUT=${E2E_OUT:-$ROOT/e2e-results}
+mkdir -p "$E2E_OUT/maestro"
+export MAESTRO_CLI_NO_ANALYTICS=1
+
+adb wait-for-device
+echo "Installing $APK"
+adb install -r -g "$APK" || exit 1
+
+status=0
+
+if [ "${SKIP_MAESTRO:-0}" != 1 ]; then
+  args=(test "$ROOT/.maestro" --format JUNIT --output "$E2E_OUT/maestro/report.xml"
+        --test-output-dir "$E2E_OUT/maestro")
+  if [ -n "${E2E_EMAIL:-}" ] && [ -n "${E2E_PASSWORD:-}" ]; then
+    args+=(-e "E2E_EMAIL=$E2E_EMAIL" -e "E2E_PASSWORD=$E2E_PASSWORD")
+  else
+    echo "::warning::No test account (E2E_EMAIL/E2E_PASSWORD): running only the signed-out checks."
+    args+=(--include-tags signed-out)
+  fi
+  echo "Running Maestro flows"
+  # From the results folder, so screenshots land there whatever the version.
+  (cd "$E2E_OUT/maestro" && maestro "${args[@]}") || { echo "::error::Some Maestro flows failed."; status=1; }
+fi
+
+if [ "${MONKEY_ROUNDS:-5}" != 0 ]; then
+  echo "Running the monkey"
+  "$ROOT/scripts/e2e/monkey.sh" "${MONKEY_EVENTS:-2000}" "${MONKEY_ROUNDS:-5}" "${MONKEY_SEED:-$RANDOM}" \
+    || { echo "::error::The app crashed or froze during random testing. See e2e-results/monkey/summary.txt."; status=1; }
+fi
+
+exit $status

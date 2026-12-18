@@ -68,3 +68,6 @@ Developer Portal Photos.zip
 
 # Local Expo module build output
 modules/*/android/build/
+
+# Automated UI test output (scripts/e2e/)
+e2e-results/

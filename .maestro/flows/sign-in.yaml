@@ -1,0 +1,20 @@
+# Signs in to the test account from a fresh install.
+appId: com.brodiepasker.giftlistapp
+name: sign-in
+tags:
+  - signed-in
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "Welcome Back"
+    timeout: 45000
+- runFlow: ../subflows/sign-in-if-needed.yaml
+- assertVisible: "My Lists"
+- assertVisible: "Lists"
+- assertVisible: "Friends"
+- assertVisible: "Messages"
+- assertVisible: "Profile"
+- takeScreenshot: sign-in-01-my-lists

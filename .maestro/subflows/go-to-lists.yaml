@@ -1,0 +1,16 @@
+# Back to the My Lists screen from anywhere signed in.
+appId: com.brodiepasker.giftlistapp
+---
+- runFlow: dismiss-popups.yaml
+- tapOn:
+    text: "Lists"
+    retryTapIfNoChange: false
+- runFlow:
+    # Tapping the tab again pops back to the top of the Lists stack.
+    when:
+      notVisible: "My Lists"
+    commands:
+      - tapOn: "Lists"
+- extendedWaitUntil:
+    visible: "My Lists"
+    timeout: 15000

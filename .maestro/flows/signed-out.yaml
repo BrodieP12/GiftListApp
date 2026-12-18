@@ -1,0 +1,44 @@
+# The screens before signing in: login, sign up and reset password.
+# Needs no account, so it always runs.
+appId: com.brodiepasker.giftlistapp
+name: signed-out
+tags:
+  - signed-out
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "Welcome Back"
+    timeout: 45000
+- assertVisible: "Email Address"
+- assertVisible: "Password"
+- takeScreenshot: signed-out-01-login
+
+# A wrong password shows an error rather than crashing or signing in.
+- tapOn: "Email Address"
+- inputText: "nobody.maestro.test@example.com"
+- tapOn: "Password"
+- inputText: "not-the-password"
+- hideKeyboard
+- tapOn: "Login"
+- waitForAnimationToEnd
+- assertNotVisible: "My Lists"
+- takeScreenshot: signed-out-02-wrong-password
+- runFlow:
+    when:
+      visible: "OK"
+    commands:
+      - tapOn: "OK"
+
+- tapOn: "Forgot password?"
+- assertVisible: "Reset Password"
+- takeScreenshot: signed-out-03-reset-password
+- back
+
+- tapOn: "Don't have an account? Sign Up"
+- assertVisible: "Create Account"
+- takeScreenshot: signed-out-04-sign-up
+- back
+- assertVisible: "Welcome Back"
