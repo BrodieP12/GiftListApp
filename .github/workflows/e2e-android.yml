@@ -99,7 +99,12 @@ jobs:
         run: |
           npx expo prebuild --platform android --no-install --clean
           cd android
-          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+          # The default 2 GB ran out (lint, Metaspace); the runner has 16 GB.
+          sed -i '/^org.gradle.jvmargs=/d' gradle.properties
+          echo 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError' >> gradle.properties
+          # Lint isn't needed for a test build, and it is the slowest, hungriest part.
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon \
+            -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/e2e-app.apk"
 
       - name: Install Maestro
