@@ -55,6 +55,21 @@ if [ "${SKIP_MAESTRO:-0}" != 1 ]; then
   echo "Running Maestro flows"
   # From the results folder, so screenshots land there whatever the version.
   (cd "$E2E_OUT/maestro" && maestro "${args[@]}") || { echo "::error::Some Maestro flows failed."; status=1; }
+  if [ $status != 0 ]; then
+    # What the screen shows now, and the app's recent log, in case a flow
+    # couldn't even find the app.
+    adb exec-out screencap -p > "$E2E_OUT/maestro/fail-after-maestro.png" 2>/dev/null
+    echo "::group::Screen text after Maestro"
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/ui.xml \
+      | grep -o 'text="[^"]*"\|content-desc="[^"]*"\|package="[^"]*"' | grep -v '=""' | sort | uniq -c | head -80
+    echo "::endgroup::"
+    echo "::group::App log (errors)"
+    adb logcat -d -v brief 2>/dev/null | grep -E 'ReactNativeJS|AndroidRuntime|FATAL|E/' | tail -80
+    echo "::endgroup::"
+  fi
+  echo "::group::Maestro output files"
+  find "$E2E_OUT/maestro" -type f | sed "s|$E2E_OUT/||" | head -100
+  echo "::endgroup::"
 fi
 
 if [ "${MONKEY_ROUNDS:-5}" != 0 ]; then
@@ -66,7 +81,7 @@ fi
 # Maestro's screenshots of failed steps, shrunk and printed into the job log
 # as base64 (between BEGIN-/END-SCREENSHOT lines), so they can be read
 # without downloading the results.
-find "$E2E_OUT/maestro" -name '*.png' 2>/dev/null | grep -E '❌|[Ff]ail' | sort | while read -r f; do
+find "$E2E_OUT/maestro" -name '*.png' 2>/dev/null | grep -E '❌|[Ff]ail' | sort | head -20 | while read -r f; do
   name=$(basename "$f" | tr -c 'A-Za-z0-9._-' '_')
   echo "::group::Failure screenshot $name"
   echo "BEGIN-SCREENSHOT $name"
