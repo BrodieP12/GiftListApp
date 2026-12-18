@@ -128,7 +128,13 @@ tags:
                 visible: "Excited for the exchange!"
                 timeout: 15000
             - takeScreenshot: exchange-05-chat
-            - back
+            # The chat opens in the Messages tab, so Back stays there.
+            - runFlow: ../subflows/go-to-lists.yaml
+            - tapOn: "Maestro exchange"
+            - extendedWaitUntil:
+                visible:
+                  id: "exchange-screen"
+                timeout: 15000
       - scrollUntilVisible:
           element:
             id: "exchange-leave"
