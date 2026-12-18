@@ -5,10 +5,10 @@
 -- after these steps.
 --
 -- 1. Make a long random secret (e.g. `openssl rand -hex 32`).
--- 2. Save it as an Edge Function secret named CRON_SECRET
---    (Project Settings > Edge Functions > Secrets). Until it is set, both
---    functions refuse every request.
--- 3. In the SQL editor, save the same secret and the project's URL in Vault:
+-- 2. Nothing to do: the functions read the secret from Vault (migration
+--    031). A CRON_SECRET Edge Function secret, if you set one, wins and must
+--    then match. Until either exists, both functions refuse every request.
+-- 3. In the SQL editor, save the secret and the project's URL in Vault:
 --      select vault.create_secret('<the secret>', 'cron_secret');
 --      select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
 -- 4. Enable the pg_cron extension (Database > Extensions), then run this file.

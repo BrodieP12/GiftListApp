@@ -22,7 +22,7 @@
 import PostalMime from 'npm:postal-mime@4.2.1';
 import { adminClient } from '../_shared/supabase.ts';
 import { json } from '../_shared/cors.ts';
-import { hasSecretHeader } from '../_shared/scheduledJob.ts';
+import { hasSecretHeader, secretFromEnvOrVault } from '../_shared/scheduledJob.ts';
 import {
   buildOrderPrompt,
   emailText,
@@ -72,16 +72,13 @@ async function readWithModel(from: string, subject: string, text: string): Promi
   }
 }
 
-/** INBOUND_EMAIL_SECRET, else the copy in Vault (migration 030); kept for the instance's life. */
-let cachedSecret: string | null = null;
-async function inboundSecret(db: ReturnType<typeof adminClient>): Promise<string | undefined> {
-  const fromEnv = Deno.env.get('INBOUND_EMAIL_SECRET');
-  if (fromEnv) return fromEnv;
-  if (cachedSecret) return cachedSecret;
-  const { data, error } = await db.rpc('inbound_email_secret');
-  if (error || typeof data !== 'string') return undefined;
-  cachedSecret = data;
-  return data;
+/** INBOUND_EMAIL_SECRET, else the copy in Vault (migration 030). */
+function inboundSecret(db: ReturnType<typeof adminClient>): Promise<string | undefined> {
+  return secretFromEnvOrVault('inbound_email_secret', Deno.env.get('INBOUND_EMAIL_SECRET'), async () => {
+    const { data, error } = await db.rpc('inbound_email_secret');
+    if (error) throw error;
+    return data;
+  });
 }
 
 Deno.serve(async (req) => {

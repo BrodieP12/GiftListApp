@@ -1,4 +1,4 @@
-import { hasCronSecret, readBatchSize, runWithin } from './scheduledJob';
+import { hasCronSecret, readBatchSize, runWithin, secretFromEnvOrVault } from './scheduledJob';
 
 const secret = 'a-long-enough-cron-secret';
 const headers = (value?: string) => new Headers(value === undefined ? {} : { 'x-cron-secret': value });
@@ -51,5 +51,26 @@ describe('runWithin', () => {
       clock++;
     }, () => clock);
     expect(started).toBe(2);
+  });
+});
+
+describe('secretFromEnvOrVault', () => {
+  it('prefers the Edge Function secret', async () => {
+    const load = jest.fn();
+    await expect(secretFromEnvOrVault('a', 'from-env', load)).resolves.toBe('from-env');
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('reads Vault once and keeps it', async () => {
+    const load = jest.fn(async () => 'from-vault');
+    await expect(secretFromEnvOrVault('b', undefined, load)).resolves.toBe('from-vault');
+    await expect(secretFromEnvOrVault('b', undefined, load)).resolves.toBe('from-vault');
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives nothing when Vault has nothing or fails, and tries again next time', async () => {
+    await expect(secretFromEnvOrVault('c', undefined, async () => null)).resolves.toBeUndefined();
+    await expect(secretFromEnvOrVault('c', undefined, async () => { throw new Error('down'); })).resolves.toBeUndefined();
+    await expect(secretFromEnvOrVault('c', '', async () => 'later')).resolves.toBe('later');
   });
 });
