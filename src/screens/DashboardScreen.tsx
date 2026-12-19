@@ -78,14 +78,37 @@ export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNa
   const [joinLoading, setJoinLoading] = useState(false);
   const [inviteCode, setInviteCode] = useState<string | undefined>(undefined);
 
+  /** The user's own list with this share code, if it is one of theirs. */
+  const ownListWithCode = (code: string) => {
+    const wanted = code.trim().toUpperCase();
+    return ownedLists.find((list) => list.shareCode?.toUpperCase() === wanted);
+  };
+
+  /** Tells the owner they can't join their own list, and offers to open it. */
+  const showOwnListNotice = (list: GiftList, source: 'link' | 'code') => {
+    posthog?.capture('join_own_list_blocked', { source });
+    Alert.alert('That’s your list', `You can’t join a list you own. “${list.title}” is already in My Lists.`, [
+      { text: 'OK', style: 'cancel' },
+      { text: 'Open list', onPress: () => navigation.navigate('ListDetail', { listId: list.id, ownerId: list.ownerId }) },
+    ]);
+  };
+
   // An invite link was opened: offer to join that list (joining is still a tap).
+  // Waits for the user's lists so a link to one of their own lists says so
+  // instead of offering to join it.
   const joinCodeParam = route?.params?.joinCode;
   useEffect(() => {
-    if (!joinCodeParam) return;
+    if (!joinCodeParam || loading) return;
+    navigation.setParams({ joinCode: undefined });
+    const own = ownListWithCode(joinCodeParam);
+    if (own) {
+      showOwnListNotice(own, 'link');
+      return;
+    }
     setInviteCode(joinCodeParam);
     setJoinModalVisible(true);
-    navigation.setParams({ joinCode: undefined });
-  }, [joinCodeParam, navigation]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [joinCodeParam, loading, navigation]);
 
   // Gift exchanges (the secret-santa flag): shown above the lists, and the
   // + button offers to start one.
@@ -157,6 +180,13 @@ export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNa
 
   const handleJoinList = async (code: string) => {
     if (!code.trim()) return;
+    const own = ownListWithCode(code);
+    if (own) {
+      setJoinModalVisible(false);
+      setInviteCode(undefined);
+      showOwnListNotice(own, 'code');
+      return;
+    }
     setJoinLoading(true);
     try {
       // The same box takes gift exchange codes; a code that isn't one is a list's.
