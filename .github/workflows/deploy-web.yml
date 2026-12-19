@@ -1,0 +1,90 @@
+# Builds the web version of the app and deploys it to Cloudflare Pages
+# (project "giftlist-web", served at https://app.gifttrack.app). Run it by
+# hand from the Actions tab on main, like the OTA update. See docs/WEB_APP.md.
+#
+# The app's settings (Supabase, PostHog, Sentry: the EXPO_PUBLIC_* values)
+# come from EAS's production environment, the same ones the store build and
+# OTA updates use, so feature flags work on the web too.
+#
+# Needs, besides EXPO_TOKEN: CLOUDFLARE_API_TOKEN (a Cloudflare API token
+# with Account › Cloudflare Pages › Edit) and CLOUDFLARE_ACCOUNT_ID.
+
+name: Deploy web app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-production
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Types and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npx tsc --noEmit -p tsconfig.json
+      - run: npx jest --ci
+
+  deploy:
+    name: Build and deploy to Cloudflare Pages
+    needs: checks
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: 28.2.0
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      # Writes .env.local, which `expo export` reads. Never printed.
+      - name: App settings from EAS
+        run: eas env:pull --environment production --non-interactive --path .env.local
+
+      - name: Build
+        run: npx expo export --platform web --clear --output-dir dist
+
+      # Fails early with a clear message instead of deploying a broken app.
+      - name: Check the build
+        run: |
+          set -euo pipefail
+          test -f dist/index.html
+          test -f dist/manifest.webmanifest
+          grep -q 'rel="manifest"' dist/index.html
+          if ! grep -rqs "supabase.co" dist/_expo/static/js/web/; then
+            echo "::error::The build has no Supabase address: check EXPO_PUBLIC_SUPABASE_URL in EAS's production environment."
+            exit 1
+          fi
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4.176.0 pages deploy dist \
+            --project-name giftlist-web --branch main --commit-hash "$GITHUB_SHA" --commit-dirty=true
+          echo "### Web app deployed to https://app.gifttrack.app" >> "$GITHUB_STEP_SUMMARY"

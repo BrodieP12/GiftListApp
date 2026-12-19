@@ -392,6 +392,9 @@ export const RootNavigator = () => {
     <NavigationContainer
       theme={navTheme}
       ref={navigationRef}
+      // Web only: keep the browser tab titled "GiftList" rather than each
+      // screen's internal route name.
+      documentTitle={{ formatter: () => 'GiftList' }}
       onReady={() => {
         navigationIntegration.registerNavigationContainer(navigationRef);
         if (pendingInvite.current) openInvite(pendingInvite.current);

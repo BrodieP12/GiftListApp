@@ -1,0 +1,16 @@
+# Cloudflare Pages headers for the web version (see docs/WEB_APP.md).
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: microphone=(), geolocation=()
+
+# Bundles and fonts have a content hash in their names, so they never change.
+/_expo/static/*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/manifest.webmanifest
+  Content-Type: application/manifest+json

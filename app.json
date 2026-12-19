@@ -72,6 +72,12 @@
       "url": "https://u.expo.dev/0e5d0093-91ec-45c8-b877-a96d82464ff4",
       "checkAutomatically": "ON_ERROR_RECOVERY",
       "fallbackToCacheTimeout": 0
+    },
+    "web": {
+      "name": "GiftList",
+      "shortName": "GiftList",
+      "output": "single",
+      "bundler": "metro"
     }
   }
 }
