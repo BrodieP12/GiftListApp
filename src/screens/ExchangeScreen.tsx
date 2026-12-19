@@ -23,6 +23,7 @@ import {
 } from '../services/ExchangeService';
 import { CrashLogger } from '../services/LoggingService';
 import { posthog } from '../config/posthog';
+import { goToConversation } from '../navigation/goToConversation';
 
 /** The invite message for the share sheet. */
 export const exchangeInvite = (x: Pick<ExchangeDetails, 'name' | 'code'>) =>
@@ -111,7 +112,7 @@ export function ExchangeScreen() {
     { text: 'Remove', style: 'destructive', onPress: () => run('exchange_member_removed', () => ExchangeService.removeMember(x.id, userId)) },
   ]);
   const openChat = () => x.conversationId &&
-    navigation.navigate('MessagesTab', { screen: 'Conversation', params: { conversationId: x.conversationId } });
+    goToConversation(navigation, x.conversationId);
 
   return (
     <KeyboardSafeScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content} testID="exchange-screen">

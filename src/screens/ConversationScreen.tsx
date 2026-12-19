@@ -41,7 +41,7 @@ import { FeatureFlags, useFlag } from '../hooks/useFlag';
  *   `{ conversationId: string }` in `route.params`. Reached from
  *   `ConversationsScreen` (tapping an existing thread) or from
  *   `FriendsScreen`'s message button via
- *   `navigation.navigate('MessagesTab', { screen: 'Conversation', params: { conversationId } })`
+ *   `goToConversation(navigation, conversationId)` (src/navigation/goToConversation.ts)
  *   through the nested MessagesTab navigator.
  * - Produces: no return params.
  *

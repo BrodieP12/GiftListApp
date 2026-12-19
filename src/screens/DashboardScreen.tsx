@@ -24,6 +24,7 @@ import { MessageService } from '../services/MessageService';
 import { PostHogLogger } from '../services/PostHogLogger';
 import { ExchangeService, ExchangeSummary, exchangeIsCurrent, exchangeSubtitle } from '../services/ExchangeService';
 import { ExchangeForm } from '../components/exchanges/ExchangeForm';
+import { goToConversation } from '../navigation/goToConversation';
 
 /**
  * DashboardScreen
@@ -148,7 +149,7 @@ export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNa
     try {
       const conversationId = await MessageService.openListChat(listId);
       posthog?.capture('givers_chat_opened', { source: 'join' });
-      navigation.navigate('MessagesTab', { screen: 'Conversation', params: { conversationId } } as any);
+      goToConversation(navigation, conversationId);
     } catch (error) {
       Alert.alert('Couldn’t open the chat', (error as Error).message || 'Please try again.');
     }

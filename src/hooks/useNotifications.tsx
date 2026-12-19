@@ -95,9 +95,11 @@ export const NotificationProvider = ({ navigationRef, children }: NotificationPr
       }
 
       if (target.tab === 'MessagesTab') {
+        // initial: false keeps the Messages list under the chat (see goToConversation).
         nav.navigate('MessagesTab', {
           screen: target.screen,
           params: target.params,
+          initial: false,
         });
         return;
       }
