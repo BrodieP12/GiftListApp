@@ -8,6 +8,7 @@
 import React from 'react';
 import { StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { WEB_FILL } from './webFill';
 import { GradientDecor } from '../palettes';
 import { useAppTheme } from '../ThemeContext';
 import { gradientVector } from './gradientVector';
@@ -30,7 +31,7 @@ export const ThemeGradient = ({ gradient, style }: Props) => {
   if (!g) return null;
   const v = gradientVector(g.angle);
   return (
-    <Svg style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
+    <Svg {...WEB_FILL} style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
       <Defs>
         <LinearGradient id={id} x1={v.x1} y1={v.y1} x2={v.x2} y2={v.y2}>
           <Stop offset="0" stopColor={g.from} />
