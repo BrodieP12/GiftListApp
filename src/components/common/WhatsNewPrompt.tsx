@@ -3,7 +3,8 @@
  *
  * Shows the installed version's "What's new" once, the first time a signed-in
  * user opens that version, and again for each over-the-air update's entry. Waits for a saved profile (so a brand-new account
- * mid-sign-up never sees it) and stays out of the way of a required update.
+ * mid-sign-up never sees it) and for a password reset to finish (it would
+ * cover the new-password screen), and stays out of the way of a required update.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
@@ -23,7 +24,7 @@ interface WhatsNewPromptProps {
 
 /** Shows the release notes once after the app updates, for signed-in users. */
 export const WhatsNewPrompt = ({ onDone }: WhatsNewPromptProps) => {
-  const { user } = useAuth();
+  const { user, isRecoveringPassword } = useAuth();
   const { updateInfo } = useAppUpdate();
   const [notes, setNotes] = useState<ReleaseNote[] | null>(null);
   const [showingAll, setShowingAll] = useState(false);
@@ -32,7 +33,7 @@ export const WhatsNewPrompt = ({ onDone }: WhatsNewPromptProps) => {
   const hasSavedProfile = !!user?.createdAt;
 
   useEffect(() => {
-    if (!hasSavedProfile || checkedThisLaunch.current) return;
+    if (!hasSavedProfile || isRecoveringPassword || checkedThisLaunch.current) return;
     checkedThisLaunch.current = true;
 
     const currentVersion = UpdateService.getCurrentVersion();
@@ -46,7 +47,7 @@ export const WhatsNewPrompt = ({ onDone }: WhatsNewPromptProps) => {
       posthog?.capture('whats_new_opened', { source: 'launch', notes: unseen.length });
       WhatsNewService.markSeen(latestKeyFor(currentVersion));
     });
-  }, [hasSavedProfile, onDone]);
+  }, [hasSavedProfile, isRecoveringPassword, onDone]);
 
   return (
     <WhatsNewModal
