@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Switch, StyleSheet, Platform, Alert } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimePicker from '../common/DatePicker';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 import { OccasionKind } from '../../types/models';
@@ -136,7 +136,8 @@ export const OccasionSection = ({ value, onChange, listTitle, ownerName, isPriva
               }}
             />
           )}
-          {Platform.OS === 'ios' && picking && (
+          {/* The iPhone's picker and the web's stay open until Done; Android's closes itself. */}
+          {Platform.OS !== 'android' && picking && (
             <TouchableOpacity onPress={() => setPicking(false)} style={{ paddingVertical: 6 }}>
               <Text style={{ color: colors.primary, textAlign: 'center', fontWeight: '600' }}>Done</Text>
             </TouchableOpacity>
