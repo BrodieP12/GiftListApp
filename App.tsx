@@ -12,6 +12,7 @@ import { FeedbackTrigger } from './src/components/common/FeedbackTrigger';
 import { WhatsNewPrompt } from './src/components/common/WhatsNewPrompt';
 import { NotificationPrompt } from './src/components/common/NotificationPrompt';
 import { ErrorBoundary } from './src/components/common/ErrorBoundary';
+import { WebAlertHost } from './src/components/common/WebAlertHost';
 import { FeedbackProvider } from './src/theme/FeedbackContext';
 import { ThemeProvider, useAppTheme } from './src/theme/ThemeContext';
 import { SeasonalEffect } from './src/theme/decor/SeasonalEffect';
@@ -76,6 +77,8 @@ function App() {
                     </FeedbackProvider>
                   </UpdateProvider>
                 </AuthProvider>
+                {/* Draws Alert.alert dialogs in the web version; nothing on phones. */}
+                <WebAlertHost />
               </ThemeProvider>
             </ErrorBoundary>
           </SafeAreaProvider>

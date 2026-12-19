@@ -29,6 +29,10 @@ export const FeedbackTrigger = ({ children }: { children: React.ReactNode }) => 
   // (`lastUpdate.current`) so a single shake gesture (which produces many
   // accelerometer samples) only opens the modal once.
   useEffect(() => {
+    // Browsers have no shake sensor here (and expo-sensors' listener throws
+    // on the web), so the web version relies on the Profile tab's button.
+    if (Platform.OS === 'web') return undefined;
+
     // Set update interval to 100ms for responsiveness without too much overhead
     Accelerometer.setUpdateInterval(100);
 
