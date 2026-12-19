@@ -1,6 +1,6 @@
 import { Share } from 'react-native';
 import { ShareService, buildListShareMessage, sharerNameFor } from './ShareService';
-import { TESTER_INVITE_URL } from '../constants/share';
+import { APP_WEBSITE_URL } from '../constants/share';
 
 jest.mock('../config/posthog', () => ({ posthog: { capture: jest.fn() } }));
 jest.mock('./LoggingService', () => ({ CrashLogger: { error: jest.fn() } }));
@@ -9,7 +9,7 @@ const { posthog } = jest.requireMock('../config/posthog');
 const { CrashLogger } = jest.requireMock('./LoggingService');
 
 describe('buildListShareMessage', () => {
-  it('includes the list title, code and tester invite link', () => {
+  it('includes the list title, code and website link', () => {
     const msg = buildListShareMessage('ABC1234', 'Christmas 2026', 'https://example.test/invite');
     expect(msg).toContain('"Christmas 2026"');
     expect(msg).toContain('List code: ABC1234');
@@ -27,9 +27,16 @@ describe('buildListShareMessage', () => {
     expect(msg.split('\n')[0]).toBe('🎁 Sam invited you to their gift list "Christmas" on GiftList!');
   });
 
-  it('uses the configured tester link by default', () => {
-    expect(buildListShareMessage('ABC1234')).toContain(TESTER_INVITE_URL);
-    expect(TESTER_INVITE_URL).toMatch(/^https:\/\//);
+  it('links to the GiftList website by default', () => {
+    expect(buildListShareMessage('ABC1234')).toContain(APP_WEBSITE_URL);
+    expect(APP_WEBSITE_URL).toMatch(/^https:\/\//);
+  });
+
+  it('sends people without the app to the website, not the Play tester page', () => {
+    const msg = buildListShareMessage('ABC1234');
+    expect(msg).toContain("Don't have the app yet? Get it here:\nhttps://gifttrack.app");
+    expect(msg).not.toContain('play.google.com');
+    expect(msg).not.toMatch(/tester/i);
   });
 });
 
@@ -57,7 +64,7 @@ describe('ShareService.shareList', () => {
 
     const [content] = spy.mock.calls[0];
     expect((content as { message: string }).message).toContain('ABC1234');
-    expect((content as { message: string }).message).toContain(TESTER_INVITE_URL);
+    expect((content as { message: string }).message).toContain(APP_WEBSITE_URL);
     expect(posthog.capture).toHaveBeenCalledWith('list_shared_external', {
       source: 'list_edit',
       activity_type: 'com.whatsapp',

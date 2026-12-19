@@ -5,8 +5,8 @@
  * user wants to view a list's join code again). Displays the short share
  * code that friends use to find and join this list, and offers a one-tap
  * "Copy Code" action (via `expo-clipboard`) plus a "Share" action that opens
- * the system share sheet (via `ShareService`) with the code and the tester
- * invite link, so it can go out through any app. The code itself is generated/persisted elsewhere
+ * the system share sheet (via `ShareService`) with the code and the
+ * website link, so it can go out through any app. The code itself is generated/persisted elsewhere
  * (list creation flow / Supabase) — this component only displays and
  * copies it.
  */
@@ -61,7 +61,7 @@ export const ShareCodeModal = ({
     Alert.alert('Copied!', 'Share code copied to clipboard.');
   };
 
-  // Opens the system share sheet with the code and the tester invite link.
+  // Opens the system share sheet with the code and the website link.
   const handleShare = () => {
     ShareService.shareList({ shareCode, listTitle, sharerName, source: 'list_created' });
   };

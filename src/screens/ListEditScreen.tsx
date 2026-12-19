@@ -309,7 +309,7 @@ export const ListEditScreen = () => {
     }
   };
 
-  // Opens the system share sheet so the code (plus the tester invite link)
+  // Opens the system share sheet so the code (plus the website link)
   // can be sent through any app, not just in-app messages.
   const shareList = () => {
     if (list?.shareCode) {
@@ -564,7 +564,7 @@ export const ListEditScreen = () => {
             </View>
           </View>
           <Text style={styles.hint}>
-            Share this code with friends so they can view your list. Shared messages include a link to join the testers and get the app.
+            Share this code with friends so they can view your list. Shared messages include a link to get the app.
           </Text>
         </View>
       )}

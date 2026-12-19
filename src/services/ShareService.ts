@@ -4,20 +4,20 @@
  * Opens the system share sheet so a list's join code can be sent through any
  * app on the phone (Messages, WhatsApp, email…), not just in-app chat.
  *
- * The message always carries the tester invite link too: whoever receives it
- * can install GiftList first and then join the list, which turns every
- * shared list into a way to grow the tester group.
+ * The message always carries a link to the GiftList website too: whoever
+ * receives it without the app can get it there first and then join the list,
+ * which turns every shared list into a way to grow the user base.
  *
  * With the `invite-links` flag on, the message also carries a tappable link
  * (https://gifttrack.app/list/CODE, see InviteLinks) that opens the list's
- * Join screen, or a page with the code and the install link for anyone
+ * Join screen, or a page with the code and an install link for anyone
  * without the app.
  *
  * Uses React Native's built-in `Share` API, so it needs no new native module
  * and ships fine in an OTA update.
  */
 import { Share } from 'react-native';
-import { TESTER_INVITE_URL } from '../constants/share';
+import { APP_WEBSITE_URL } from '../constants/share';
 import { posthog } from '../config/posthog';
 import { CrashLogger } from './LoggingService';
 import { buildInviteLink, inviteLinksEnabled } from './InviteLinks';
@@ -47,7 +47,7 @@ export const sharerNameFor = (
 export const buildListShareMessage = (
   shareCode: string,
   listTitle?: string,
-  inviteUrl: string = TESTER_INVITE_URL,
+  inviteUrl: string = APP_WEBSITE_URL,
   sharerName?: string,
   /** A tappable link to the list (invite-links flag), if there is one. */
   listLink?: string | null,
@@ -68,7 +68,7 @@ export const buildListShareMessage = (
     '',
     ...join,
     '',
-    "Don't have the app yet? Become a tester and install it here:",
+    "Don't have the app yet? Get it here:",
     inviteUrl,
   ].join('\n');
 };
@@ -82,7 +82,7 @@ export const ShareService = {
    */
   async shareList({ shareCode, listTitle, sharerName, source }: ShareListOptions): Promise<boolean> {
     const listLink = inviteLinksEnabled() ? buildInviteLink(shareCode) : null;
-    const message = buildListShareMessage(shareCode, listTitle, TESTER_INVITE_URL, sharerName, listLink);
+    const message = buildListShareMessage(shareCode, listTitle, APP_WEBSITE_URL, sharerName, listLink);
     try {
       const result = await Share.share(
         { message, title: 'Join my gift list' },
