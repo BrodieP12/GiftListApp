@@ -3,18 +3,16 @@
  *
  * Links used when a list is shared outside the app (text, email, WhatsApp…).
  *
- * TESTER_INVITE_URL is the Google Play tester sign-up link. Anyone who opens
- * it can join the testing program and install the app, so every shared list
- * doubles as an invite for people who don't have GiftList yet.
+ * APP_WEBSITE_URL is GiftList's website (web/index.html). Share messages send
+ * people who don't have GiftList yet there rather than straight to the Play
+ * tester sign-up: the site explains the app and links on to the right place
+ * to install it, so the store link can change without a new app build.
  *
- * To point shares at a different link (e.g. the internal-testing link copied
- * from Play Console → Testing → Internal testing → Testers → "Copy link"),
- * set EXPO_PUBLIC_TESTER_INVITE_URL for the build, or change the default
- * below. The value is baked in when the JS bundle is built, so an OTA update
- * is enough to change it.
+ * To point shares at a different page, set EXPO_PUBLIC_APP_WEBSITE_URL for the
+ * build, or change the default below. The value is baked in when the JS
+ * bundle is built, so an OTA update is enough to change it.
  */
-const DEFAULT_TESTER_INVITE_URL =
-  'https://play.google.com/apps/testing/com.brodiepasker.giftlistapp';
+const DEFAULT_APP_WEBSITE_URL = 'https://gifttrack.app';
 
-export const TESTER_INVITE_URL =
-  process.env.EXPO_PUBLIC_TESTER_INVITE_URL?.trim() || DEFAULT_TESTER_INVITE_URL;
+export const APP_WEBSITE_URL =
+  process.env.EXPO_PUBLIC_APP_WEBSITE_URL?.trim() || DEFAULT_APP_WEBSITE_URL;
