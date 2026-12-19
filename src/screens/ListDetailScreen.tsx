@@ -30,6 +30,7 @@ import { isPresetTag, tagsInUse } from '../constants/itemTags';
 import { applyItemView, itemCountLabel, ItemSort, PriceDirection } from '../utils/itemFilters';
 import { useItemInsights } from '../hooks/useItemInsights';
 import { FadeIn, Reveal, RotatingChevron } from '../components/common/Motion';
+import { goToConversation } from '../navigation/goToConversation';
 
 /** What the "Show" chips limit the list to: everything, a tag, unclaimed items, or broken links. */
 type ItemFilter = { kind: 'all' } | { kind: 'tag'; tag: string } | { kind: 'unclaimed' } | { kind: 'broken' };
@@ -178,7 +179,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
     try {
       const conversationId = await MessageService.openListChat(listId);
       posthog?.capture('givers_chat_opened', { source: 'list' });
-      navigation.navigate('MessagesTab', { screen: 'Conversation', params: { conversationId } } as any);
+      goToConversation(navigation, conversationId);
     } catch (error: any) {
       Alert.alert('Couldn’t open the chat', error?.message || 'Please try again.');
     }
@@ -196,7 +197,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   useEffect(loadGroupGifts, [loadGroupGifts, claimKey]);
   useEffect(() => navigation.addListener?.('focus', loadGroupGifts), [navigation, loadGroupGifts]);
   const openChat = (conversationId: string) =>
-    navigation.navigate('MessagesTab', { screen: 'Conversation', params: { conversationId } } as any);
+    goToConversation(navigation, conversationId);
 
   /** Opens "Send in a chat" for the whole list. */
   const sendListToChat = async () => {

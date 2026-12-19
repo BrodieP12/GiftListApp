@@ -116,7 +116,7 @@ it('opens the chat', async () => {
   ExchangeService.details.mockResolvedValue(exchange());
   const tree = await render();
   act(() => press(tree, 'exchange-chat'));
-  expect(mockNavigation.navigate).toHaveBeenCalledWith('MessagesTab', { screen: 'Conversation', params: { conversationId: 'c1' } });
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('MessagesTab', { screen: 'Conversation', params: { conversationId: 'c1' }, initial: false });
 });
 
 it('words the invite', () => {

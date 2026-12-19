@@ -1,5 +1,5 @@
 import React from 'react';
-import { AccessibilityInfo, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Text, View } from 'react-native';
 import { act, create, ReactTestRenderer } from 'react-test-renderer';
 import { FadeIn, Reveal, RotatingChevron } from './Motion';
 
@@ -47,6 +47,8 @@ const flatStyle = (tree: ReactTestRenderer) => {
   return Object.assign({}, ...[outer.props.style].flat(Infinity).filter(Boolean));
 };
 
+const shown = (tree: ReactTestRenderer) => tree.root.findAll((n) => n.props.testID === 'content').length > 0;
+
 describe('Reveal', () => {
   it('shows content that is visible from the start without animating', async () => {
     const tree = await render(panel(true));
@@ -54,32 +56,40 @@ describe('Reveal', () => {
     expect(flatStyle(tree).height).toBeUndefined();
   });
 
-  it('still opens fully if its content never reports a size', async () => {
+  it('opens at its natural height without waiting for a size', async () => {
     // Seen on Android: the list's Filter panel turned "open" but stayed at
-    // zero height because the slide never started.
+    // zero height, so the filter options never showed.
     const tree = await render(panel(false));
     await act(async () => tree.update(panel(true)));
-    // No layOut(): the block is stuck at its starting (zero) height...
-    expect(flatStyle(tree).height).toBeDefined();
-    act(() => jest.advanceTimersByTime(1000));
-    // ...until the safety timer snaps it open.
+    // No layOut() and no timers run: it's never held at a fixed height.
+    expect(shown(tree)).toBe(true);
     expect(flatStyle(tree).height).toBeUndefined();
-    expect(flatStyle(tree).opacity).toBe(1);
+    expect(flatStyle(tree).overflow).toBeUndefined();
+    act(() => jest.advanceTimersByTime(1000));
+    expect(flatStyle(tree)).toEqual({});
+  });
+
+  it('ends fully open even if the fade never reports finishing', async () => {
+    const tree = await render(panel(false));
+    jest.spyOn(Animated, 'timing').mockReturnValue({ start: jest.fn(), stop: jest.fn(), reset: jest.fn() } as any);
+    await act(async () => tree.update(panel(true)));
+    act(() => jest.advanceTimersByTime(1000));
+    expect(flatStyle(tree)).toEqual({});
   });
 
   it('renders nothing while hidden', async () => {
     const tree = await render(panel(false));
-    expect(tree.root.findAll((n) => n.props.testID === 'content')).toHaveLength(0);
+    expect(shown(tree)).toBe(false);
   });
 
-  it('slides open once measured, then takes its natural height', async () => {
-    const tree = await render(panel(false));
-    await act(async () => tree.update(panel(true)));
-    expect(tree.root.findAll((n) => n.props.testID === 'content').length).toBeGreaterThan(0);
-    // Mid-animation the block has a fixed, animated height.
+  it('opens again after closing', async () => {
+    const tree = await render(panel(true));
     layOut(tree, 120);
-    expect(flatStyle(tree).height).toBeDefined();
+    await act(async () => tree.update(panel(false)));
     act(() => jest.advanceTimersByTime(1000));
+    expect(shown(tree)).toBe(false);
+    await act(async () => tree.update(panel(true)));
+    expect(shown(tree)).toBe(true);
     expect(flatStyle(tree).height).toBeUndefined();
   });
 
@@ -88,6 +98,9 @@ describe('Reveal', () => {
     layOut(tree, 120);
     await act(async () => tree.update(panel(false)));
     expect(tree.root.findAll((n) => n.props.testID === 'content').length).toBeGreaterThan(0);
+    // Sliding shut from its measured height.
+    expect(flatStyle(tree).height).toBeDefined();
+    expect(flatStyle(tree).overflow).toBe('hidden');
     act(() => jest.advanceTimersByTime(1000));
     expect(tree.root.findAll((n) => n.props.testID === 'content')).toHaveLength(0);
   });

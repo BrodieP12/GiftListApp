@@ -15,6 +15,7 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { AppStackParamList } from '../navigation/AppNavigator';
 import { posthog } from '../config/posthog';
 import { RowAvatar } from '../components/common/RowAvatar';
+import { goToConversation } from '../navigation/goToConversation';
 
 /**
  * FriendsScreen
@@ -26,7 +27,7 @@ import { RowAvatar } from '../components/common/RowAvatar';
  * Navigation:
  * - Route: `AppStackParamList['Friends']`, no params.
  * - "Message" action navigates into the nested Messages tab navigator via
- *   `navigation.navigate('MessagesTab', { screen: 'Conversation', params: { conversationId } })`
+ *   `goToConversation(navigation, conversationId)` (src/navigation/goToConversation.ts)
  *   — this screen lives in the Friends tab's own stack, so reaching the
  *   Conversation screen (which belongs to the Messages tab's stack) requires
  *   navigating through the tab navigator rather than a direct stack push.
@@ -148,7 +149,7 @@ export const FriendsScreen = ({ navigation }: { navigation: NavProp }) => {
     try {
       const convId = await openConversation(friendUserId);
       posthog?.capture('conversation_opened', { source: 'friends' });
-      navigation.navigate('MessagesTab', { screen: 'Conversation', params: { conversationId: convId } } as any);
+      goToConversation(navigation, convId);
     } catch {
       Alert.alert('Error', 'Could not open conversation.');
     }
