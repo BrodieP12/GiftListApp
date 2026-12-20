@@ -147,6 +147,15 @@ tags:
           notVisible:
             id: "group-gift-card"
           timeout: 15000
+      - runFlow:
+          when:
+            visible: "OK"
+          commands:
+            - tapOn: "OK"
+      # Back up to the sheet's Close button
+      - scrollUntilVisible:
+          element: "Close"
+          direction: UP
 - tapOn: "Close"
 
 # The givers' chat (the list's owner can't see it)

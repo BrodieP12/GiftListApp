@@ -81,8 +81,21 @@ fi
 # Maestro's screenshots of failed steps, shrunk and printed into the job log
 # as base64 (between BEGIN-/END-SCREENSHOT lines), so they can be read
 # without downloading the results.
-find "$E2E_OUT/maestro" -name '*.png' 2>/dev/null | grep -E '❌|[Ff]ail' | sort | head -20 | while read -r f; do
-  name=$(basename "$f" | tr -c 'A-Za-z0-9._-' '_')
+# Maestro 2 keeps them as <run>/<flow>/screenshots/step-*.png, next to the
+# screen's text in screen-hierarchy/; the last one of each flow is where it
+# stopped.
+for d in "$E2E_OUT"/maestro/*/*/screen-hierarchy; do
+  [ -d "$d" ] || continue
+  flow=$(basename "$(dirname "$d")")
+  for j in "$d"/*.json; do
+    echo "::group::Screen text where $flow failed ($(basename "$j" .json))"
+    grep -o '"\(text\|accessibilityText\|resource-id\)" *: *"[^"]\+"' "$j" | sed 's/^"//; s/" *: *"/: /; s/"$//' | head -80
+    echo "::endgroup::"
+  done
+done
+{ find "$E2E_OUT/maestro" -path '*/screenshots/*.png'; find "$E2E_OUT/maestro" -maxdepth 1 -name 'fail-*.png'; } 2>/dev/null \
+  | sort | head -30 | while read -r f; do
+  name=$(echo "$f" | sed "s|$E2E_OUT/maestro/||; s|^[^/]*/||" | tr -c 'A-Za-z0-9._-' '_')
   echo "::group::Failure screenshot $name"
   echo "BEGIN-SCREENSHOT $name"
   if command -v convert >/dev/null; then

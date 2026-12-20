@@ -120,7 +120,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   // Reserved / Bought / Delivered in place of Claim (the claim-stages flag).
   const claimStages = useFlag(FeatureFlags.claimStages);
   const emailTracking = useFlag(FeatureFlags.emailTracking);
-  const { items, loading, handleToggleClaim, handleSetStage, claimerNames = {} } = useListDetail(
+  const { items, loading, handleToggleClaim, handleSetStage, claimerNames = {}, removeItem } = useListDetail(
     ownerId, listId, isOwner, currentUserId, claimStages
   );
   // The givers' chat (group-chats flag) and "Send in a chat" (chat-cards flag).
@@ -339,6 +339,7 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
     if (!deleteTargetId) return;
     try {
       await ListService.deleteItem(listId, deleteTargetId);
+      removeItem?.(deleteTargetId);
       posthog?.capture('item_deleted');
     } catch (error) {
       CrashLogger.error(error);

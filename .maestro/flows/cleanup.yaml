@@ -1,4 +1,4 @@
-# Deletes every list the flows made, so each run starts clean.
+# Deletes every list and exchange the flows made, so each run starts clean.
 appId: com.brodiepasker.giftlistapp
 name: cleanup
 tags:
@@ -7,5 +7,6 @@ tags:
 - runFlow: ../subflows/as-account-a.yaml
 - runFlow: ../subflows/go-to-lists.yaml
 - runFlow: ../subflows/delete-test-list.yaml
-- assertNotVisible: "Maestro test list|Maestro renamed list|Maestro shared list"
+- runFlow: ../subflows/delete-test-exchange.yaml
+- assertNotVisible: "Maestro test list|Maestro renamed list|Maestro shared list|Maestro exchange"
 - takeScreenshot: cleanup-01-my-lists

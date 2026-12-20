@@ -62,6 +62,22 @@ describe('useListDetail Hook', () => {
     expect(hookResult.loading).toBe(false);
   });
 
+  it('removes a deleted item at once (Realtime sends no filtered deletes)', async () => {
+    let hookResult: any;
+    const TestComponent = () => {
+      hookResult = useListDetail('owner123', 'list456', true, 'owner123');
+      return null;
+    };
+
+    await act(async () => { create(<TestComponent />); });
+    await act(async () => {
+      itemsCallback?.([{ id: 'item1', name: 'Bike' }, { id: 'item2', name: 'Book' }]);
+    });
+    await act(async () => { hookResult.removeItem('item2'); });
+
+    expect(hookResult.items).toEqual([{ id: 'item1', name: 'Bike', claimStatus: null }]);
+  });
+
   it('does not subscribe to claims for the owner', async () => {
     const TestComponent = () => {
       useListDetail('owner123', 'list456', true, 'owner123');

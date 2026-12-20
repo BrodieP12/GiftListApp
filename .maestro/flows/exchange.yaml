@@ -12,23 +12,7 @@ tags:
 ---
 # --- A: start an exchange (deleting any left from an earlier run)
 - runFlow: ../subflows/as-account-a.yaml
-- repeat:
-    while:
-      visible: "Maestro exchange"
-    commands:
-      - tapOn: "Maestro exchange"
-      - extendedWaitUntil:
-          visible:
-            id: "exchange-screen"
-          timeout: 15000
-      - scrollUntilVisible:
-          element:
-            id: "exchange-delete"
-          direction: DOWN
-      - tapOn:
-          id: "exchange-delete"
-      - tapOn: "Delete"
-      - runFlow: ../subflows/go-to-lists.yaml
+- runFlow: ../subflows/delete-test-exchange.yaml
 - tapOn:
     id: "dashboard-plus"
 - runFlow:

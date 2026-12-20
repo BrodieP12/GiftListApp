@@ -1,0 +1,20 @@
+# Deletes any "Maestro exchange" A organises. Start on My Lists as A.
+appId: com.brodiepasker.giftlistapp
+---
+- repeat:
+    while:
+      visible: "Maestro exchange"
+    commands:
+      - tapOn: "Maestro exchange"
+      - extendedWaitUntil:
+          visible:
+            id: "exchange-screen"
+          timeout: 15000
+      - scrollUntilVisible:
+          element:
+            id: "exchange-delete"
+          direction: DOWN
+      - tapOn:
+          id: "exchange-delete"
+      - tapOn: "Delete"
+      - runFlow: go-to-lists.yaml

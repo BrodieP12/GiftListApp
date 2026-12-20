@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { ClaimStage, GiftItemUI, ItemClaim } from '../types/models';
 import { ListService } from '../services/ListService';
 import { ClaimService } from '../services/ClaimService';
@@ -39,7 +39,8 @@ import { CrashLogger } from '../services/LoggingService';
  * flag): new reservations are then released automatically if never bought,
  * and the names of the other people who claimed items are looked up.
  *
- * @returns `{ items, loading, error, handleToggleClaim, handleSetStage, claimerNames }`.
+ * @returns `{ items, loading, error, handleToggleClaim, handleSetStage,
+ *   claimerNames, removeItem }`.
  *
  * Lifecycle: (re)subscribes whenever `listId` or `isOwner` changes,
  * tearing down both the items and (if present) claims channels first.
@@ -56,6 +57,8 @@ export const useListDetail = (
   const [error, setError] = useState<Error | null>(null);
   // First names of other people who claimed items, by user id.
   const [claimerNames, setClaimerNames] = useState<Record<string, string>>({});
+  // Drops an item from the latest snapshot; set by the effect below.
+  const removeRef = useRef<(itemId: string) => void>(() => {});
 
   useEffect(() => {
     setLoading(true);
@@ -82,6 +85,14 @@ export const useListDetail = (
         claimStatus: latestClaims[item.id] ?? null,
       })));
       setLoading(false);
+    };
+
+    // Realtime can't filter delete events by list, so a deleted item never
+    // triggers a reload here; the screen removes it itself once the delete
+    // succeeds.
+    removeRef.current = (itemId) => {
+      latestItems = latestItems.filter((item) => item.id !== itemId);
+      merge();
     };
 
     const unsubItems = ListService.listenToItems(listId, (newItems) => {
@@ -176,5 +187,8 @@ export const useListDetail = (
     return () => { cancelled = true; };
   }, [missingKey]);
 
-  return { items, loading, error, handleToggleClaim, handleSetStage, claimerNames };
+  /** Removes a deleted item from the list on screen. */
+  const removeItem = useCallback((itemId: string) => removeRef.current(itemId), []);
+
+  return { items, loading, error, handleToggleClaim, handleSetStage, claimerNames, removeItem };
 };

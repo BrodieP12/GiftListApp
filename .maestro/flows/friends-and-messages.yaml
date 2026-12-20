@@ -33,14 +33,21 @@ tags:
 - runFlow: ../subflows/as-account-a.yaml
 - tapOn: "Friends"
 - extendedWaitUntil:
-    visible: "Accept friend request from .*|Message .*"
+    visible: "Requests \\(.*\\)"
     timeout: 20000
-- takeScreenshot: friends-03-request
+# Requests have their own tab on the Friends screen
 - runFlow:
     when:
-      visible: "Accept friend request from .*"
+      notVisible: "Message .*"
     commands:
+      - tapOn: "Requests \\(.*\\)"
+      - extendedWaitUntil:
+          visible: "Accept friend request from .*"
+          timeout: 20000
+      - takeScreenshot: friends-03-request
       - tapOn: "Accept friend request from .*"
+      - waitForAnimationToEnd
+      - tapOn: "Friends \\(.*\\)"
 - extendedWaitUntil:
     visible: "Message .*"
     timeout: 15000
