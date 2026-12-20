@@ -182,7 +182,7 @@ tags:
 # Rename the list
 - tapOn: "Edit list"
 - extendedWaitUntil:
-    visible: "Save Changes"
+    visible: "Edit List"
     timeout: 15000
 - tapOn: "Maestro test list"
 - eraseText: 30

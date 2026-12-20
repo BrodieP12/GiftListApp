@@ -18,3 +18,7 @@ appId: com.brodiepasker.giftlistapp
     file: delete-list.yaml
     env:
       LIST: "Maestro paid list"
+- runFlow:
+    file: delete-list.yaml
+    env:
+      LIST: "Maestro photo list"

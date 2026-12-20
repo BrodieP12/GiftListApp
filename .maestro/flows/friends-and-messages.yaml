@@ -62,6 +62,9 @@ tags:
     timeout: 15000
 - tapOn: "Message..."
 - inputText: "Hi from Maestro A"
+# Let the message box move above the keyboard first
+- waitForAnimationToEnd
+- takeScreenshot: friends-05-typing
 - tapOn: "Send message"
 - extendedWaitUntil:
     visible: "Hi from Maestro A"
@@ -122,6 +125,8 @@ tags:
     timeout: 15000
 - tapOn: "Message..."
 - inputText: "Hi back from Maestro B"
+# Let the message box move above the keyboard first
+- waitForAnimationToEnd
 - tapOn: "Send message"
 - extendedWaitUntil:
     visible: "Hi back from Maestro B"
@@ -162,6 +167,8 @@ tags:
           timeout: 15000
       - tapOn: "Message..."
       - inputText: "Hello group"
+      # Let the message box move above the keyboard first
+      - waitForAnimationToEnd
       - tapOn: "Send message"
       - extendedWaitUntil:
           visible: "Hello group"

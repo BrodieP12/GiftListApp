@@ -1,6 +1,6 @@
 # Adds photos to an item through the phone's photo picker, makes one the
 # cover and removes one. The runner puts a test picture on the emulator first
-# (scripts/e2e/run-on-emulator.sh). Uses "Maestro renamed list".
+# (scripts/e2e/run-on-emulator.sh). Makes and deletes "Maestro photo list".
 appId: com.brodiepasker.giftlistapp
 name: item-photos
 tags:
@@ -8,9 +8,25 @@ tags:
 ---
 - runFlow: ../subflows/as-account-a.yaml
 - runFlow:
+    file: ../subflows/delete-list.yaml
+    env:
+      LIST: "Maestro photo list"
+- tapOn:
+    id: "dashboard-plus"
+- tapOn: "New gift list"
+- tapOn: "e.g. Birthday Wishlist"
+- inputText: "Maestro photo list"
+- hideKeyboard
+- tapOn: "Create"
+- runFlow:
+    when:
+      visible: "Done"
+    commands:
+      - tapOn: "Done"
+- runFlow:
     file: ../subflows/open-list.yaml
     env:
-      LIST: "Maestro renamed list"
+      LIST: "Maestro photo list"
 - runFlow:
     file: ../subflows/add-item.yaml
     env:
@@ -67,3 +83,8 @@ tags:
     visible: "Maestro Camera"
     timeout: 20000
 - takeScreenshot: photos-03-list-with-photo
+- runFlow: ../subflows/go-to-lists.yaml
+- runFlow:
+    file: ../subflows/delete-list.yaml
+    env:
+      LIST: "Maestro photo list"

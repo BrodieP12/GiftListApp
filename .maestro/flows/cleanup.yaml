@@ -8,5 +8,5 @@ tags:
 - runFlow: ../subflows/go-to-lists.yaml
 - runFlow: ../subflows/delete-test-list.yaml
 - runFlow: ../subflows/delete-test-exchange.yaml
-- assertNotVisible: "Maestro test list|Maestro renamed list|Maestro shared list|Maestro exchange"
+- assertNotVisible: "Maestro test list|Maestro renamed list|Maestro shared list|Maestro photo list|Maestro exchange"
 - takeScreenshot: cleanup-01-my-lists

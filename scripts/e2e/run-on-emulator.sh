@@ -93,7 +93,9 @@ for d in "$E2E_OUT"/maestro/*/*/screen-hierarchy; do
     echo "::endgroup::"
   done
 done
-{ find "$E2E_OUT/maestro" -path '*/screenshots/*.png'; find "$E2E_OUT/maestro" -maxdepth 1 -name 'fail-*.png'; } 2>/dev/null \
+# Plus the chat composer with the keyboard open, to check it stays visible.
+{ find "$E2E_OUT/maestro" -path '*/screenshots/*.png'; find "$E2E_OUT/maestro" -maxdepth 1 -name 'fail-*.png'
+  find "$E2E_OUT/maestro" -name '*typing*.png'; } 2>/dev/null \
   | sort | head -30 | while read -r f; do
   name=$(echo "$f" | sed "s|$E2E_OUT/maestro/||; s|^[^/]*/||" | tr -c 'A-Za-z0-9._-' '_')
   echo "::group::Failure screenshot $name"

@@ -153,10 +153,12 @@ tags:
           commands:
             - tapOn: "OK"
       # Back up to the sheet's Close button
-      - scrollUntilVisible:
-          element: "Close"
-          direction: UP
-- tapOn: "Close"
+# Calling it off can close the sheet itself
+- runFlow:
+    when:
+      visible: "Close"
+    commands:
+      - tapOn: "Close"
 
 # The givers' chat (the list's owner can't see it)
 - runFlow:
@@ -169,6 +171,8 @@ tags:
           timeout: 15000
       - tapOn: "Message..."
       - inputText: "Hello from Maestro"
+      # Let the message box move above the keyboard first
+      - waitForAnimationToEnd
       - tapOn: "Send message"
       - extendedWaitUntil:
           visible: "Hello from Maestro"

@@ -107,6 +107,8 @@ tags:
                 timeout: 15000
             - tapOn: "Message..."
             - inputText: "Excited for the exchange!"
+            # Let the message box move above the keyboard first
+            - waitForAnimationToEnd
             - tapOn: "Send message"
             - extendedWaitUntil:
                 visible: "Excited for the exchange!"
