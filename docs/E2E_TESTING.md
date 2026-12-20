@@ -22,7 +22,7 @@ phone, on top of the unit tests (`npm test`):
 | `friends-and-messages` | A + B | Friend request and accept; messages both ways; a list sent into a chat; a group chat (made, renamed, left); unfriend |
 | `exchange` | A + B | A starts a gift exchange, edits it, writes a note; B joins with the code, chats, leaves; A deletes it |
 | `paid-features` | A | **Off unless asked for** (they cost money each time): fill in from a store link, Refine, Find Online, compare prices |
-| `cleanup` | A | Deletes every list the flows made |
+| `cleanup` | A | Deletes every list and exchange the flows made |
 
 Features behind a PostHog flag (claim stages, group gifts, group chats,
 chat cards, occasions, exchanges, notifications, compare prices) are only
@@ -52,9 +52,13 @@ exchange they make, and unfriend the two accounts at the end.
 2. **Actions → UI tests (Android emulator) → Run workflow**. You can change
    how much random testing it does (the defaults are 5 rounds of 2,000
    events) and tick **Also test the paid features**.
-3. It takes about 25-45 minutes (building the app is most of it; faster once the build cache is warm). When it
+3. It takes about 1 to 1.5 hours with both test accounts: about 25 minutes
+   to build the app, 45 for the flows, then the random testing. When it
    finishes, download **e2e-results** at the bottom of the run's page:
-   - `maestro/`: a screenshot of every step, and `report.xml`
+   - `maestro/`: a screenshot of every step, and `report.xml`. A failed
+     step's screenshot is in `<run>/<flow>/screenshots/`, with the text on
+     screen in `screen-hierarchy/`. These, and the result of each flow, are
+     also printed in the job's log, so a look there is often enough.
    - `monkey/summary.txt`: crashes, freezes and JavaScript errors per
      round, plus a seed. Enter that seed when running again to replay the
      same random taps.
@@ -67,6 +71,11 @@ Supabase project). Over-the-air updates are off in it (`E2E=1` in
 analytics to PostHog like the real app does (PostHog also decides which
 features the account sees), so filter the test account out of PostHog
 dashboards if its events get in the way. It doesn't report to Sentry.
+
+If every flow fails at its first step, look at the failure screenshot:
+a slow emulator sometimes shows "Pixel Launcher isn't responding" on top
+of everything. The flows tap "Wait" on that box and the runner turns these
+boxes off, but run it again if one still gets through.
 
 ## Running it on your PC
 

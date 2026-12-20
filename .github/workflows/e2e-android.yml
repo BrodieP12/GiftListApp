@@ -3,8 +3,9 @@
 # Screenshots, logs and a summary are attached to the run as "e2e-results".
 # See docs/E2E_TESTING.md.
 #
-# Run it from the Actions tab ("Run workflow"). Takes roughly 25-45 minutes,
-# most of it building the app.
+# Run it from the Actions tab ("Run workflow"). Takes roughly 1 to 1.5 hours
+# with both test accounts: about 25 minutes to build the app, 45 for the
+# Maestro flows, then the monkey.
 #
 # Secrets (in the "production" environment, like EXPO_TOKEN):
 #   E2E_EMAIL, E2E_PASSWORD      a TEST account's sign-in. Without them, only
@@ -18,9 +19,6 @@
 name: UI tests (Android emulator)
 
 on:
-  # TEMPORARY: one verification run on this branch; removed before merging.
-  push:
-    branches: [claude/amazing-mccarthy-skpz3m]
   workflow_dispatch:
     inputs:
       monkey_events:
@@ -133,8 +131,8 @@ jobs:
           E2E_EMAIL_2: ${{ secrets.E2E_EMAIL_2 }}
           E2E_PASSWORD_2: ${{ secrets.E2E_PASSWORD_2 }}
           INCLUDE_PAID: ${{ inputs.include_paid && '1' || '0' }}
-          MONKEY_EVENTS: ${{ inputs.monkey_events || '300' }}
-          MONKEY_ROUNDS: ${{ inputs.monkey_rounds || '1' }}
+          MONKEY_EVENTS: ${{ inputs.monkey_events || '2000' }}
+          MONKEY_ROUNDS: ${{ inputs.monkey_rounds || '5' }}
           MONKEY_SEED: ${{ inputs.monkey_seed }}
         with:
           api-level: 34
