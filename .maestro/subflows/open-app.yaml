@@ -4,6 +4,7 @@ appId: com.brodiepasker.giftlistapp
 - launchApp:
     permissions:
       all: allow
+- runFlow: dismiss-system-dialogs.yaml
 - extendedWaitUntil:
     visible: "Welcome Back|My Lists"
     timeout: 45000

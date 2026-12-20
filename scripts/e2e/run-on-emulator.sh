@@ -28,6 +28,11 @@ adb install -r -g "$APK" || exit 1
 
 status=0
 
+# Don't let Android's "isn't responding" boxes (a slow emulator's home screen
+# app shows them) cover the app under test.
+adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1
+adb shell settings put secure anr_show_background 0 >/dev/null 2>&1
+
 # A picture in the gallery for the item-photos flow to pick.
 adb push "$ROOT/assets/icon.png" /sdcard/Pictures/maestro-test.png >/dev/null 2>&1 \
   && adb shell content call --method scan_volume --uri content://media --arg external_primary >/dev/null 2>&1

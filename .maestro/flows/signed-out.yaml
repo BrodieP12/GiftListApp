@@ -9,6 +9,7 @@ tags:
     clearState: true
     permissions:
       all: allow
+- runFlow: ../subflows/dismiss-system-dialogs.yaml
 - extendedWaitUntil:
     visible: "Welcome Back"
     timeout: 45000

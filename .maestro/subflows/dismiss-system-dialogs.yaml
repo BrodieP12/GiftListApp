@@ -1,0 +1,14 @@
+# Closes Android's own "<app> isn't responding" box, which a slow emulator
+# sometimes shows for its home screen app on top of everything.
+appId: com.brodiepasker.giftlistapp
+---
+- repeat:
+    times: 3
+    commands:
+      - runFlow:
+          when:
+            visible: ".* isn't responding"
+          commands:
+            - tapOn: "Wait"
+            - waitForAnimationToEnd:
+                timeout: 2000

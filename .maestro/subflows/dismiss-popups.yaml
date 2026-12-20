@@ -2,6 +2,7 @@
 # notifications prompt and the update prompt. Safe to run any time.
 appId: com.brodiepasker.giftlistapp
 ---
+- runFlow: dismiss-system-dialogs.yaml
 - waitForAnimationToEnd:
     timeout: 3000
 - runFlow:
