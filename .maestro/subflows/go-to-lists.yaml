@@ -2,6 +2,12 @@
 appId: com.brodiepasker.giftlistapp
 ---
 - runFlow: dismiss-popups.yaml
+# An open keyboard covers the tab bar
+- runFlow:
+    when:
+      notVisible: "Lists"
+    commands:
+      - hideKeyboard
 - tapOn:
     text: "Lists"
     retryTapIfNoChange: false

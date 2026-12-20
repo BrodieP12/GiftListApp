@@ -214,7 +214,7 @@ tags:
     commands:
       - tapOn: "Edit list"
       - extendedWaitUntil:
-          visible: "Save Changes"
+          visible: "Edit List"
           timeout: 15000
       - runFlow:
           when:
@@ -234,6 +234,11 @@ tags:
           element: "Save Changes"
           direction: DOWN
       - tapOn: "Save Changes"
+      - runFlow:
+          when:
+            visible: "List updated successfully"
+          commands:
+            - tapOn: "OK"
       - waitForAnimationToEnd
 - runFlow:
     file: ../subflows/open-list.yaml
