@@ -1,5 +1,6 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
 import { supabase } from '../api/supabase';
 import { CrashLogger } from './LoggingService';
 
@@ -107,6 +108,32 @@ export function isStoredItemImage(uri: string): boolean {
   return /^https?:\/\/[^/]+\/storage\/v1\/object\/public\/item-images\//i.test(uri);
 }
 
+const LINK_PHOTO_FAILED = "Couldn't download a photo from the link. Remove it or try again.";
+
+/**
+ * Web version of uploadItemImageFromUrl: `link-photo` downloads the photo
+ * (a browser may not read another site's images), and it is then resized and
+ * uploaded through `moderation` like a picked photo. The photo travels as a
+ * data: address, which the browser can draw for resizing.
+ */
+async function uploadLinkPhotoOnWeb(url: string, source: string): Promise<string> {
+  type LinkPhoto = { imageBase64?: unknown; contentType?: unknown };
+  let photo: LinkPhoto | null = null;
+  try {
+    const { data, error } = await supabase.functions.invoke<LinkPhoto>('link-photo', { body: { url } });
+    if (error) throw error;
+    photo = data;
+  } catch (error) {
+    CrashLogger.error(error, 'ImageUploadService.uploadItemImageFromUrl.linkPhoto');
+    throw new ImageUploadError(LINK_PHOTO_FAILED, 'unknown');
+  }
+  const { imageBase64, contentType }: LinkPhoto = photo ?? {};
+  if (typeof imageBase64 !== 'string' || !imageBase64 || typeof contentType !== 'string' || !/^image\/[a-z]+$/.test(contentType)) {
+    throw new ImageUploadError(LINK_PHOTO_FAILED, 'unknown');
+  }
+  return ImageUploadService.uploadItemImage(`data:${contentType};base64,${imageBase64}`, source);
+}
+
 /** Compresses and uploads photos through the moderating Edge Functions. */
 export const ImageUploadService = {
   /**
@@ -148,7 +175,9 @@ export const ImageUploadService = {
   /**
    * Stores a photo found on a store's page (from a pasted link) as an item
    * photo: downloads it to the cache, then uploads it like a picked photo,
-   * so it is compressed, moderated and stored in item-images.
+   * so it is compressed, moderated and stored in item-images. In the web
+   * version the `link-photo` Edge Function downloads it instead (browsers
+   * can't read most stores' photos), then it is uploaded the same way.
    *
    * @param url - The photo's web address.
    * @param source - The page it was added on; logged with the attempt.
@@ -157,13 +186,14 @@ export const ImageUploadService = {
    *   `reason: 'unknown'` if it couldn't be downloaded.
    */
   async uploadItemImageFromUrl(url: string, source: string): Promise<string> {
+    if (Platform.OS === 'web') return uploadLinkPhotoOnWeb(url, source);
     const destination = new File(Paths.cache, `link-photo-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     let downloaded: Awaited<ReturnType<typeof File.downloadFileAsync>>;
     try {
       downloaded = await File.downloadFileAsync(url, destination);
     } catch (error) {
       CrashLogger.error(error, 'ImageUploadService.uploadItemImageFromUrl.download');
-      throw new ImageUploadError("Couldn't download a photo from the link. Remove it or try again.", 'unknown');
+      throw new ImageUploadError(LINK_PHOTO_FAILED, 'unknown');
     }
     try {
       return await ImageUploadService.uploadItemImage(downloaded.uri, source);

@@ -130,6 +130,8 @@ Code picks a web file over the phone one when it exists (`X.web.tsx` beside
 | Delete a list | A bin button on computers (no swipe with a mouse) |
 | Add to calendar | Downloads an `.ics` file: `src/services/calendarFile.ts` |
 | Password reset links | Open `/reset-password` on the web address |
+| Invite links | Open `/list/CODE` on the web address, kept through sign-in (see above) |
+| Photos from a pasted link | Downloaded by the `link-photo` Edge Function (browsers can't read most stores' photos), then resized and moderated like a picked photo |
 | Shake to send feedback | Off; use Profile → Send Feedback |
 | Share to GiftList from other apps | Not available |
 | Push notifications | Web push: `WebPushService.ts`, `public/push-sw.js`, see `PUSH_NOTIFICATIONS.md` |
