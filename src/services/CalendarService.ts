@@ -1,20 +1,20 @@
 /**
  * CalendarService.ts
  *
- * Groundwork for "Add to Calendar" (#34). The native calendar module is in
- * the app from 1.1.0, so the button can ship later as an over-the-air
- * update, once lists have an occasion date (`event_date`, #19). Nothing
- * calls this yet.
+ * "Add to Calendar" (#34) for list occasions (OccasionHeader, OccasionSection).
  *
  * Two ways in:
  * - `openInCalendar`: the phone's own calendar app opens a new event with
  *   the details filled in, and the user saves it there. Needs no permission.
+ *   In the web version, which has no phone calendar, it downloads the event
+ *   as a calendar file instead (see `calendarFile.ts`).
  * - `addWithReminder`: adds the event straight to the phone's main calendar
  *   with a reminder some days before. Asks for calendar permission first
  *   (declared in app.json through the expo-calendar plugin).
  */
 import * as Calendar from 'expo-calendar';
 import { Platform } from 'react-native';
+import { downloadIcs } from './calendarFile';
 
 /** An occasion to put in the calendar. */
 export interface Occasion {
@@ -56,9 +56,14 @@ export const CalendarService = {
   /**
    * Opens the phone's calendar app on a new event for the occasion. Resolves
    * true if the user saved it (on Android the result isn't reported, so
-   * true there means the editor opened).
+   * true there means the editor opened). In the web version it downloads
+   * the event as a calendar file and resolves true.
    */
   async openInCalendar(occasion: Occasion): Promise<boolean> {
+    if (Platform.OS === 'web') {
+      downloadIcs(occasion);
+      return true;
+    }
     const result = await Calendar.createEventInCalendarAsync(toEvent(occasion));
     return result.action !== 'canceled';
   },

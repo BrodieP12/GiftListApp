@@ -6,7 +6,9 @@
  * dashboard screen. Wraps its content in a `Swipeable` so the user can
  * swipe left to reveal a delete action, when `onDelete` is provided —
  * lists the current user doesn't own but merely has access to can be
- * rendered without delete support by omitting `onDelete`.
+ * rendered without delete support by omitting `onDelete`. A mouse can't
+ * swipe, so on a computer (the web version) the row also shows a bin button
+ * for the same action.
  */
 import React from 'react';
 import {
@@ -27,6 +29,7 @@ import { GiftList } from '../../types/models';
 import { countdownFor, formatDay } from '../../utils/occasions';
 import { useAuth } from '../../hooks/useAuth';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { hasMousePointer } from '../../utils/pointer';
 
 /**
  * Props for {@link GiftListRow}.
@@ -71,6 +74,8 @@ export const GiftListRow = ({
   // Past one-off dates aren't shown here: the countdown is only for what's coming.
   const countdown = showOccasion ? countdownFor(list) : null;
   const upcoming = countdown && countdown.days >= 0 ? countdown : null;
+  // Computers get a button for what phones do with a swipe.
+  const showDeleteButton = !!onDelete && hasMousePointer();
 
   const renderRightActions = (
       progress: Animated.AnimatedInterpolation<number>,
@@ -145,6 +150,17 @@ export const GiftListRow = ({
                 </View>
               )}
             </View>
+            {showDeleteButton && (
+              <TouchableOpacity
+                  style={[styles.deleteIconButton, { backgroundColor: colors.surfaceMuted }]}
+                  onPress={() => onDelete?.(list.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Archive or delete ${list.title}`}
+                  testID={`delete-list-${list.id}`}
+              >
+                <FontAwesome5 name="trash-alt" size={15} color={colors.textDim} />
+              </TouchableOpacity>
+            )}
             <Button
                 title="View"
                 variant="secondary"
@@ -202,6 +218,14 @@ const styles = StyleSheet.create({
   },
   cardSub: {
     marginTop: 4,
+  },
+  deleteIconButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
   },
   deleteActionContainer: {
     justifyContent: 'center',

@@ -13,6 +13,10 @@
     browser: GiftList isn't installed, or this isn't an Android phone. With
     the app installed (1.0.21+, invite-links flag on), Android opens the app
     instead and this page is never seen.
+
+    Everyone else (iPhone, computers) is sent to the web version at
+    app.gifttrack.app/list/<CODE>, which keeps the code through sign-in or
+    sign-up and then opens the Join screen with it filled in.
   -->
   <main>
     <div class="icon" aria-hidden="true">🎁</div>
@@ -25,9 +29,15 @@
     </div>
 
     <a id="open" class="button" hidden>Open in GiftList</a>
+    <a id="web" class="button" href="https://app.gifttrack.app/">Open GiftList in your browser</a>
     <a id="install" class="button secondary" href="https://play.google.com/apps/testing/com.brodiepasker.giftlistapp">Get GiftList for Android</a>
 
-    <ol class="steps">
+    <ol id="web-steps" class="steps">
+      <li>Tap <strong>Open GiftList in your browser</strong>. Nothing to install.</li>
+      <li>Sign in, or create a free account. The list’s code is filled in for you: tap <strong>Join</strong>.</li>
+      <li id="iphone-tip" hidden>To keep GiftList on your iPhone like an app, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</li>
+    </ol>
+    <ol id="app-steps" class="steps" hidden>
       <li>Install GiftList from the link above. It’s in testing, so tap “Become a tester” first.</li>
       <li>Open it, tap <strong>Join List</strong> and enter the code.</li>
     </ol>
@@ -35,18 +45,40 @@
   <script>
     (function () {
       var TESTER_URL = 'https://play.google.com/apps/testing/com.brodiepasker.giftlistapp';
+      var WEB_APP = 'https://app.gifttrack.app';
       var PACKAGE = 'com.brodiepasker.giftlistapp';
+      var ua = navigator.userAgent;
+      var android = /android/i.test(ua);
+      // iPadOS calls itself a Mac; a touch screen gives it away.
+      var iphone = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       var match = /^\/(?:list|join)\/([A-Za-z0-9]{7})\/?$/.exec(location.pathname);
-      if (!match) return;
-      var code = match[1].toUpperCase();
-      document.getElementById('code').textContent = code;
-      document.getElementById('code-box').hidden = false;
-      if (/android/i.test(navigator.userAgent)) {
-        // Opens the app if it's installed, else falls back to the tester page.
-        var open = document.getElementById('open');
-        open.href = 'intent://list/' + code + '#Intent;scheme=giftlistapp;package=' + PACKAGE +
-          ';S.browser_fallback_url=' + encodeURIComponent(TESTER_URL) + ';end';
-        open.hidden = false;
+      var code = match ? match[1].toUpperCase() : null;
+      var web = document.getElementById('web');
+      if (code) {
+        document.getElementById('code').textContent = code;
+        document.getElementById('code-box').hidden = false;
+        web.href = WEB_APP + '/list/' + code;
+      }
+      if (iphone) {
+        // No Android app to offer on an iPhone.
+        document.getElementById('iphone-tip').hidden = false;
+        document.getElementById('install').hidden = true;
+      }
+      if (android) {
+        // The app first; the browser version stays as a second choice.
+        document.getElementById('app-steps').hidden = false;
+        document.getElementById('web-steps').hidden = true;
+        web.className = 'button secondary';
+        web.textContent = 'Use GiftList in your browser instead';
+        var install = document.getElementById('install');
+        install.parentNode.insertBefore(web, install.nextSibling);
+        if (code) {
+          // Opens the app if it's installed, else falls back to the tester page.
+          var open = document.getElementById('open');
+          open.href = 'intent://list/' + code + '#Intent;scheme=giftlistapp;package=' + PACKAGE +
+            ';S.browser_fallback_url=' + encodeURIComponent(TESTER_URL) + ';end';
+          open.hidden = false;
+        }
       }
     })();
   </script>

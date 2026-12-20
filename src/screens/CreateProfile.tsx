@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { FontAwesome5 } from '@expo/vector-icons';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimePicker from '../components/common/DatePicker';
 
 // Services
 import { AuthService } from '../services/AuthService';
@@ -389,7 +389,8 @@ export const CreateProfile = ({ navigation }: any) => {
                   }}
                 />
               )}
-              {Platform.OS === 'ios' && showDatePicker && (
+              {/* The iPhone's picker and the web's stay open until Done; Android's closes itself. */}
+              {Platform.OS !== 'android' && showDatePicker && (
                 <TouchableOpacity onPress={() => setShowDatePicker(false)} style={{ marginBottom: 10 }}>
                   <Text style={{ color: themeColors.primary, textAlign: 'center' }}>Done</Text>
                 </TouchableOpacity>

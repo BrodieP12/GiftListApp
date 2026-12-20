@@ -48,6 +48,64 @@ graph LR
 Pushes never include an email address, because they can appear on a locked
 screen. Without a username or full name, the person shows as "Someone".
 
+## Web push (the web version)
+
+Migration 034 sends the same notifications to the web version
+(docs/WEB_APP.md), including iPhone and iPad apps added to the Home Screen
+(iOS 16.4 and later). Same events, wording, switches and mutes as phones;
+only delivery differs.
+
+```mermaid
+graph LR
+    DB[(Supabase)] -->|send_push queues one message per browser| Q[web_push_queue]
+    DB -->|pg_net, x-cron-secret| F[web-push Edge Function]
+    F -->|takes the queue, encrypts and signs each message| S[Browser's push service<br/>Apple, Google, Mozilla, Microsoft]
+    S --> B[Service worker<br/>public/push-sw.js]
+```
+
+- **App** (`src/services/WebPushService.ts`): once the browser allows
+  notifications, it registers `public/push-sw.js`, subscribes with the
+  site's public key (from the `web-push` function) and saves the
+  subscription with `register_web_push`. Logging out removes it;
+  `unregister_my_push_tokens` (flag turned off) now removes browsers too.
+- **Database** (`supabase/migrations/034_web_push.sql`): `send_push` queues
+  a message per browser in `web_push_queue`, beside the Expo request, and
+  calls the function (`poke_web_push`). Only the browsers' push services are
+  accepted as subscription addresses. Messages older than a day are dropped.
+- **Edge Function** (`supabase/functions/web-push`): web push must be
+  encrypted for each browser (RFC 8291) and signed (VAPID, RFC 8292), which
+  Postgres can't do. The function takes the queue, sends each message and
+  deletes subscriptions the push service reports gone (404/410), for
+  example after someone removes the app from their Home Screen.
+- **Signing keys**: made by the function the first time it's needed and kept
+  in Vault (`web_push_vapid_public`, `web_push_vapid_private`). Don't
+  replace them: every browser would stop getting notifications until it
+  opens GiftList again (it then subscribes with the new key).
+- **No doubles**: while GiftList is open and in front, the app shows its own
+  banner and the service worker skips the push, except in Safari, which
+  stops delivering to sites that receive pushes without showing them. So on
+  iPhone a push can appear while the app is open.
+- **Taps** open the same screen as on a phone: the service worker passes
+  what was tapped to the open app, or opens it with `?notification=…`.
+- **Not on the web**: update notifications (021) and notification action
+  buttons (Accept, Reply).
+
+Setup: nothing beyond what's already in Vault for the scheduled checks,
+`project_url` and `cron_secret` (`supabase/later/schedule_item_checks.sql`).
+Merging to `main` applies 034 and deploys the function. Then, on an iPhone:
+add GiftList to the Home Screen, open it from there, and turn notifications
+on (the launch prompt, or Settings › Notifications).
+
+If a browser gets nothing:
+
+- `select user_id, endpoint, updated_at from web_push_subscriptions;` should
+  show a row for it. No row: check Sentry for `WebPushService.register`.
+- Messages stuck in `web_push_queue`: the function isn't being called. Check
+  that Vault has `project_url` and `cron_secret`, and
+  `select status_code, content from net._http_response order by created desc limit 5;`.
+- The function's logs (Supabase › Edge Functions › web-push) show each push
+  service's answer when it refuses one.
+
 ## Update notifications
 
 Migration 021 adds pushes for when a new version of GiftList is ready. They
@@ -158,8 +216,16 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
   bought" or "Is this order a gift?"), only to the person who forwarded it;
   a delivered order gives the list owner the usual "A gift for you has
   arrived", once per gift and never saying what, where from or who from.
+  `supabase/tests/web_push/run.sh` covers web push (034): it re-runs the
+  push_notifications tests with 034 applied (phones unchanged), then checks
+  registration, who gets what, the queue, signing keys and signing out.
+- Web push encryption and signing: `supabase/functions/_shared/webPush.test.ts`
+  decrypts with an independent implementation (`npm test`).
 
 ## Undo
+
+`supabase/rollbacks/034_rollback.sql` stops web pushes and deletes browsers'
+subscriptions; phone pushes carry on as in 012.
 
 `supabase/rollbacks/021_rollback.sql` stops update pushes and forgets
 phones' versions. Roll the app back first: builds that send their version

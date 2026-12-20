@@ -6,7 +6,7 @@ import { User } from '../types/models';
 import { NotificationPreferences } from '../types/notifications';
 import { UserService, createDefaultUser } from '../services/UserService';
 import { AuthService } from '../services/AuthService';
-import { parseResetLink } from '../services/PasswordResetLink';
+import { clearResetLinkFromAddressBar, parseResetLink } from '../services/PasswordResetLink';
 import { CrashLogger } from '../services/LoggingService';
 import { PushNotificationService } from '../services/PushNotificationService';
 import * as Sentry from '@sentry/react-native';
@@ -236,6 +236,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const link = parseResetLink(url);
       if (!link) return;
       handledLinks.current.add(url);
+      // Web: the tokens are in the address bar; take them out once read.
+      clearResetLinkFromAddressBar();
       if (link.kind === 'error') {
         Alert.alert('Reset Link Not Valid', link.message);
         return;

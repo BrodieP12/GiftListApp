@@ -9,6 +9,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import Svg, { Circle, Defs, G, Line, Path, Pattern, Rect } from 'react-native-svg';
+import { WEB_FILL } from './webFill';
 import { PatternKind } from '../palettes';
 import { useAppTheme } from '../ThemeContext';
 
@@ -47,7 +48,7 @@ export const ThemePattern = () => {
   const p = decor.pattern;
   if (!p) return null;
   return (
-    <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Svg {...WEB_FILL} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
         <Pattern id={id} x="0" y="0" width={TILE} height={TILE} patternUnits="userSpaceOnUse">
           {/* Two offset shapes per tile so the pattern doesn't look like a grid. */}

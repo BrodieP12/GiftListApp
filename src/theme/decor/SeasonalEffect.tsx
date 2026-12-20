@@ -207,7 +207,9 @@ export const SeasonalEffect = () => {
   if (!effect || reduceMotion || !active || particles.length === 0) return null;
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    // Clipped: on the web a flake drifting past the edge would otherwise
+    // widen the page, and full-screen pop-ups would then run off the side.
+    <View style={[StyleSheet.absoluteFill, styles.clip]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {particles.map((spec, i) => (
         <Particle key={i} spec={spec} kind={effect.kind} color={effect.color} width={width} height={height} />
       ))}
@@ -216,6 +218,9 @@ export const SeasonalEffect = () => {
 };
 
 const styles = StyleSheet.create({
+  clip: {
+    overflow: 'hidden',
+  },
   particle: {
     position: 'absolute',
     top: 0,

@@ -1,6 +1,6 @@
 import { supabase } from '../api/supabase';
 import { CrashLogger } from './LoggingService';
-import { PASSWORD_RESET_REDIRECT_URL } from './PasswordResetLink';
+import { passwordResetRedirectUrl } from './PasswordResetLink';
 
 /**
  * Wraps Supabase Auth calls for email/password authentication and maps its
@@ -67,8 +67,9 @@ export const AuthService = {
 
   /**
    * Emails a password-reset link to `email` (ResetPasswordScreen). Tapping
-   * the link opens the app at `PASSWORD_RESET_REDIRECT_URL`, which `useAuth`
-   * turns into a recovery session (see PasswordResetLink.ts).
+   * the link opens the app (or, from the web version, the site's reset page)
+   * at `passwordResetRedirectUrl()`, which `useAuth` turns into a recovery
+   * session (see PasswordResetLink.ts).
    *
    * Supabase reports success whether or not an account exists for the
    * email, so callers must not tell the user that the account exists.
@@ -76,7 +77,7 @@ export const AuthService = {
   async sendPasswordReset(email: string): Promise<void> {
     const { error } = await supabase.auth.resetPasswordForEmail(
       email.trim().toLowerCase(),
-      { redirectTo: PASSWORD_RESET_REDIRECT_URL }
+      { redirectTo: passwordResetRedirectUrl() }
     );
     if (error) throw new Error(mapAuthError(error, 'email'));
   },

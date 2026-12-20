@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { supabase } from '../api/supabase';
@@ -7,6 +8,7 @@ import { UserService } from './UserService';
 import { CrashLogger } from './LoggingService';
 import { NotificationService, resolveNavigationTarget } from './NotificationService';
 import { openFromUpdatePush } from './AppUpdatePush';
+import { WebPushService } from './WebPushService';
 import {
   InAppNotificationPayload,
   NotificationActionData,
@@ -533,6 +535,22 @@ export function startNotificationListener(options: NotificationListenerOptions):
         );
       }
     });
+
+  // Web: taps come from the service worker (public/push-sw.js), including the
+  // tap that opened the app. Browsers have no action buttons, so a tap just
+  // opens the screen, as the default action does on a phone.
+  if (Platform.OS === 'web') {
+    const stopClicks = WebPushService.onNotificationClick((data) => {
+      if (isDisposed) return;
+      const target = resolveNavigationTarget(data);
+      if (target) ctx.onNavigate(target);
+    });
+    return () => {
+      isDisposed = true;
+      supabase.removeChannel(channel);
+      stopClicks();
+    };
+  }
 
   const responseSubscription = Notifications.addNotificationResponseReceivedListener((response) => {
     safeRun('responseReceived', () => handleNotificationResponse(response, ctx));

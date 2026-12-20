@@ -8,6 +8,7 @@ import {
   Alert,
   ActivityIndicator,
   Linking,
+  Platform,
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { FontAwesome5 } from '@expo/vector-icons';
@@ -19,6 +20,8 @@ import { useConversations } from '../hooks/useConversations';
 import { useLists } from '../hooks/useLists';
 import { useNotifications } from '../hooks/useNotifications';
 import { NotificationService } from '../services/NotificationService';
+import { PushNotificationService } from '../services/PushNotificationService';
+import { WebPushService, WebPushPermission, WebPushSupport } from '../services/WebPushService';
 import { CrashLogger } from '../services/LoggingService';
 import { posthog } from '../config/posthog';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
@@ -97,6 +100,9 @@ export const NotificationSettingsScreen = () => {
     mergeNotificationPreferences(preferences)
   );
   const [permissionGranted, setPermissionGranted] = useState<boolean>(true);
+  const [webPermission, setWebPermission] = useState<WebPushPermission>(() =>
+    Platform.OS === 'web' ? WebPushService.permission() : 'unsupported'
+  );
   const [saving, setSaving] = useState(false);
 
   const hasSavedRef = useRef(false);
@@ -263,6 +269,12 @@ export const NotificationSettingsScreen = () => {
     const granted = await NotificationService.requestPermissions();
     posthog?.capture('notification_permission_requested', { granted, source: 'settings' });
     setPermissionGranted(granted);
+    if (Platform.OS === 'web') {
+      // Browsers can't open their settings for us; the card explains instead.
+      if (granted) PushNotificationService.register();
+      else setWebPermission(WebPushService.permission());
+      return;
+    }
     if (!granted) {
       Alert.alert(
         'Permissions Required',
@@ -282,7 +294,17 @@ export const NotificationSettingsScreen = () => {
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={true}
     >
-      {!permissionGranted && (
+      {!permissionGranted && Platform.OS === 'web' && (
+        <WebPermissionCard
+          styles={styles}
+          colors={colors}
+          support={WebPushService.support()}
+          permission={webPermission}
+          onTurnOn={handleRequestPermission}
+        />
+      )}
+
+      {!permissionGranted && Platform.OS !== 'web' && (
         <View style={styles.permissionCard}>
           <FontAwesome5 name="exclamation-triangle" size={18} color={colors.danger} style={{ marginRight: 12 }} />
           <View style={{ flex: 1 }}>
@@ -363,6 +385,59 @@ export const NotificationSettingsScreen = () => {
 };
 
 /** Styles for this screen, built from the active theme's colors. */
+/** Props for `WebPermissionCard`. */
+interface WebPermissionCardProps {
+  styles: ReturnType<typeof createStyles>;
+  colors: ThemeColors;
+  support: WebPushSupport;
+  permission: WebPushPermission;
+  onTurnOn: () => void;
+}
+
+/** Web version: why this browser isn't showing notifications, and what to do about it. */
+const WebPermissionCard = ({ styles, colors, support, permission, onTurnOn }: WebPermissionCardProps) => {
+  const { title, subtitle, canTurnOn } =
+    support === 'needs-home-screen'
+      ? {
+          title: 'Add GiftList to your Home Screen',
+          subtitle:
+            'iPhone and iPad only send notifications to apps on the Home Screen. In Safari, tap Share, then Add to Home Screen, and open GiftList from there.',
+          canTurnOn: false,
+        }
+      : support === 'unsupported'
+        ? {
+            title: 'Notifications Not Available',
+            subtitle: 'This browser can’t show notifications. You’ll still see alerts while GiftList is open.',
+            canTurnOn: false,
+          }
+        : permission === 'denied'
+          ? {
+              title: 'Notifications Blocked',
+              subtitle:
+                'This browser is blocking GiftList’s notifications. Allow them in the browser’s settings for this site (on iPhone: Settings › Notifications › GiftList), then come back.',
+              canTurnOn: false,
+            }
+          : {
+              title: 'Notifications Are Off',
+              subtitle: 'Turn them on to get alerts even when GiftList is closed.',
+              canTurnOn: true,
+            };
+  return (
+    <View style={styles.permissionCard}>
+      <FontAwesome5 name="exclamation-triangle" size={18} color={colors.danger} style={{ marginRight: 12 }} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.permissionTitle}>{title}</Text>
+        <Text style={styles.permissionSubtitle}>{subtitle}</Text>
+        {canTurnOn && (
+          <TouchableOpacity style={styles.permissionBtn} onPress={onTurnOn} testID="web-notifications-turn-on">
+            <Text style={styles.permissionBtnText}>Turn On Notifications</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    </View>
+  );
+};
+
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },

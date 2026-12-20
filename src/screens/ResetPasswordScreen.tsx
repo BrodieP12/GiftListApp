@@ -8,6 +8,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
+  Platform,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { FontAwesome5 } from '@expo/vector-icons';
@@ -33,7 +34,8 @@ const RESEND_COOLDOWN_SECONDS = 60;
  * 1. The user enters their email; `AuthService.sendPasswordReset` emails a
  *    reset link.
  * 2. Tapping the link on this phone opens the app (`useAuth` handles the
- *    link) and `RootNavigator` shows SetNewPasswordScreen.
+ *    link) and `RootNavigator` shows SetNewPasswordScreen. From the web
+ *    version, the link opens the site's reset page in the browser instead.
  */
 export const ResetPasswordScreen = ({ route }: Props) => {
   const { colors } = useAppTheme();
@@ -134,7 +136,9 @@ export const ResetPasswordScreen = ({ route }: Props) => {
         <Text style={styles.title}>Check your email</Text>
         <Text style={styles.subtitle}>
           If an account exists for {email.trim()}, we've sent it a password reset link.
-          Open the email on this phone and tap the link to choose a new password in the app.
+          {Platform.OS === 'web'
+            ? 'Open the email and tap the link to choose a new password here.'
+            : 'Open the email on this phone and tap the link to choose a new password in the app.'}
         </Text>
 
         <TouchableOpacity
