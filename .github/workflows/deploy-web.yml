@@ -70,6 +70,11 @@ jobs:
       - name: Build
         run: npx expo export --platform web --clear --output-dir dist
 
+      # Cloudflare Pages never uploads a folder named node_modules, which is
+      # where Expo puts the icon fonts: move them so the icons load.
+      - name: Move package assets out of node_modules
+        run: node scripts/fix-web-assets.mjs dist
+
       # Fails early with a clear message instead of deploying a broken app.
       - name: Check the build
         run: |
@@ -77,6 +82,11 @@ jobs:
           test -f dist/index.html
           test -f dist/manifest.webmanifest
           grep -q 'rel="manifest"' dist/index.html
+          if find dist -type d -name node_modules | grep -q .; then
+            echo "::error::dist still has a node_modules folder, which Cloudflare Pages won't upload (the icons would be missing)."
+            exit 1
+          fi
+          ls dist/assets/vendor/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/*.ttf > /dev/null
           if ! grep -rqs "supabase.co" dist/_expo/static/js/web/; then
             echo "::error::The build has no Supabase address: check EXPO_PUBLIC_SUPABASE_URL in EAS's production environment."
             exit 1

@@ -65,7 +65,10 @@ on.
 The workflow runs the type check and tests, pulls the app's settings from
 EAS's **production** environment (`eas env:pull`, the same Supabase, PostHog
 and Sentry values the store build uses, so feature flags match), builds with
-`npx expo export --platform web` and uploads `dist/` with Wrangler. It takes
+`npx expo export --platform web`, moves `dist/assets/node_modules/` to
+`dist/assets/vendor/` with `scripts/fix-web-assets.mjs` (Cloudflare Pages
+never uploads a `node_modules` folder, and the icon fonts are in it) and
+uploads `dist/` with Wrangler. It takes
 a few minutes. A deploy can be rolled back in the Cloudflare dashboard:
 Workers & Pages → giftlist-web → Deployments → an older one → Rollback.
 
@@ -94,6 +97,7 @@ sent from the web version link to the Site URL instead.
 ```sh
 npx expo start --web          # development, with reload
 npx expo export --platform web  # production build into dist/
+node scripts/fix-web-assets.mjs # needed before deploying it to Cloudflare Pages
 npx serve dist --single       # serve that build on http://localhost:3000
 ```
 
