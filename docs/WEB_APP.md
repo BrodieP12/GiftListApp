@@ -12,6 +12,8 @@ screen like an app. This needs no Apple Developer account.
 2. Tap the **Share** button, then **Add to Home Screen**, then **Add**.
 3. Open GiftList from the new home-screen icon. They sign in once; the
    home-screen app keeps its own sign-in, separate from Safari's.
+4. Allow notifications when GiftList asks (or Settings › Notifications).
+   iPhone only sends notifications to the home-screen app, not to Safari.
 
 On Android and computers, Chrome and Edge offer **Install app** in their menu
 (or the address bar).
@@ -87,6 +89,8 @@ production` writes one.
   `python3 scripts/make-web-icons.py`. Run it again after changing the icon.
 - `_headers`: Cloudflare Pages response headers (security headers; long
   caching for the hashed bundles).
+- `push-sw.js`: the service worker that shows push notifications and handles
+  taps on them. It caches nothing.
 
 None of `public/` goes into the phone apps or OTA updates.
 
@@ -104,7 +108,9 @@ Code picks a web file over the phone one when it exists (`X.web.tsx` beside
 | Password reset links | Open `/reset-password` on the web address |
 | Shake to send feedback | Off; use Profile → Send Feedback |
 | Share to GiftList from other apps | Not available |
-| Push notifications | Not yet (web push is planned) |
+| Push notifications | Web push: `WebPushService.ts`, `public/push-sw.js`, see `PUSH_NOTIFICATIONS.md` |
+| Notification buttons (Accept, Reply) | Not available; a tap opens the screen |
+| What's New | Leaves out highlights wrapped in `phone(…)` in `releaseNotes.ts` |
 | In-app updates | Not needed: reloading gets the latest deploy |
 
 When adding a feature that uses a native module, check it in the browser

@@ -13,6 +13,7 @@ import {
   mergeNotificationPreferences,
 } from '../constants/notifications';
 import { PushNotificationService } from './PushNotificationService';
+import { WebPushService } from './WebPushService';
 
 describe('NotificationService', () => {
   beforeEach(() => {
@@ -323,6 +324,71 @@ describe('NotificationService', () => {
       jest.spyOn(PushNotificationService, 'isRegistered').mockReturnValue(true);
       await dispatchMessage();
       expect(Notifications.scheduleNotificationAsync).toHaveBeenCalled();
+    });
+  });
+
+  describe('web version', () => {
+    const savedDocument = (globalThis as any).document;
+    const setVisibility = (visibilityState: string) => {
+      (globalThis as any).document = { visibilityState };
+    };
+    const dispatch = (onInAppNotify = jest.fn()) =>
+      NotificationService.dispatchNotification({
+        eventType: 'new_message',
+        variables: { senderName: 'Sam', messagePreview: 'Hello' },
+        data: { eventType: 'new_message', conversationId: 'c1' },
+        preferences: createDefaultNotificationPreferences(),
+        onInAppNotify,
+      });
+
+    beforeEach(() => {
+      Platform.OS = 'web' as any;
+    });
+    afterEach(() => {
+      jest.restoreAllMocks();
+      (globalThis as any).document = savedDocument;
+    });
+
+    it('shows the app’s own banner while GiftList is on screen (browsers have no local notifications)', async () => {
+      setVisibility('visible');
+      const onInAppNotify = jest.fn();
+      await expect(dispatch(onInAppNotify)).resolves.toBe('in_app');
+      expect(onInAppNotify).toHaveBeenCalledWith(
+        expect.objectContaining({ title: expect.stringContaining('Sam'), navigationTarget: expect.objectContaining({ tab: 'MessagesTab' }) })
+      );
+      expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+    });
+
+    it('leaves it to push while GiftList is in the background', async () => {
+      setVisibility('hidden');
+      const onInAppNotify = jest.fn();
+      await expect(dispatch(onInAppNotify)).resolves.toBeNull();
+      expect(onInAppNotify).not.toHaveBeenCalled();
+      expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+    });
+
+    it('asks the browser for permission straight away, and registers once allowed', async () => {
+      const request = jest.spyOn(WebPushService, 'requestPermission').mockResolvedValue(true);
+      const register = jest.spyOn(PushNotificationService, 'register').mockResolvedValue('https://web.push.apple.com/x');
+      const pending = NotificationService.enableFromOffer();
+      // Called before any await, so Safari treats it as part of the tap.
+      expect(request).toHaveBeenCalledTimes(1);
+      await pending;
+      expect(register).toHaveBeenCalled();
+      expect(Linking.openSettings).not.toHaveBeenCalled();
+    });
+
+    it('offers notifications on launch only where the browser can turn them on', async () => {
+      jest.spyOn(AsyncStorage, 'getItem').mockResolvedValue(null);
+      jest.spyOn(WebPushService, 'permission').mockReturnValue('default');
+      const support = jest.spyOn(WebPushService, 'support');
+
+      support.mockReturnValue('supported');
+      await expect(NotificationService.shouldOfferOnLaunch()).resolves.toBe(true);
+      support.mockReturnValue('needs-home-screen');
+      await expect(NotificationService.shouldOfferOnLaunch()).resolves.toBe(false);
+      support.mockReturnValue('unsupported');
+      await expect(NotificationService.shouldOfferOnLaunch()).resolves.toBe(false);
     });
   });
 });

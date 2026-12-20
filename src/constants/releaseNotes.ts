@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 /**
  * "What's new" history shown to users, newest first.
  *
@@ -10,6 +12,11 @@
  * another entry at the top with that version and the next `update` number
  * (1, 2, …). Users who already saw the version's earlier entries are shown
  * only the new one.
+ *
+ * The web version (docs/WEB_APP.md) shows the same notes. Wrap a highlight in
+ * `phone(…)` when it's about something the web version doesn't have (sharing
+ * from other apps, vibration, Play Store updates): it's left out there, and an
+ * entry left with nothing isn't shown there at all.
  */
 export interface ReleaseNote {
   version: string;
@@ -21,21 +28,51 @@ export interface ReleaseNote {
   highlights: string[];
 }
 
+/** A highlight only the phone app has. */
+interface PhoneOnlyHighlight {
+  text: string;
+  phoneOnly: true;
+}
+
+/** A release note as written below, before phone-only highlights are dropped for the web. */
+export interface ReleaseNoteEntry extends Omit<ReleaseNote, 'highlights'> {
+  highlights: (string | PhoneOnlyHighlight)[];
+  /** The title in the web version, when `title` names something phone-only. */
+  webTitle?: string;
+}
+
+/** Marks a highlight as being about the phone app only. */
+const phone = (text: string): PhoneOnlyHighlight => ({ text, phoneOnly: true });
+
 /** Identifies a note: its version, plus "#<update>" for an over-the-air update's entry. */
 export function noteKey(note: ReleaseNote): string {
   return note.update ? `${note.version}#${note.update}` : note.version;
 }
 
-export const RELEASE_NOTES: ReleaseNote[] = [
+/** The notes as `platform` shows them: on the web, without phone-only highlights or entries left empty. */
+export function releaseNotesFor(platform: string, entries: ReleaseNoteEntry[] = ALL_RELEASE_NOTES): ReleaseNote[] {
+  return entries
+    .map(({ webTitle, ...entry }) => ({
+      ...entry,
+      title: platform === 'web' && webTitle ? webTitle : entry.title,
+      highlights: entry.highlights
+        .filter((line) => typeof line === 'string' || platform !== 'web')
+        .map((line) => (typeof line === 'string' ? line : line.text)),
+    }))
+    .filter((note) => note.highlights.length > 0);
+}
+
+export const ALL_RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
     version: '1.1.0',
     date: '2026-12-17',
     title: 'GiftList 1.1: share, search and filter',
+    webTitle: 'GiftList 1.1: search and filter',
     highlights: [
-      'Found something you want? In Chrome, Amazon or almost any app, tap Share, then GiftList. Pick a list and the name, price and photos fill in for you.',
-      'Share photos from your gallery or a screenshot too. They go on the new item, ahead of any photos from its link.',
-      'Store links now open inside GiftList. Close the page to jump straight back to your list.',
-      'Feel a little buzz when you claim a gift. Don’t want it? Turn off Vibration in Settings › Appearance.',
+      phone('Found something you want? In Chrome, Amazon or almost any app, tap Share, then GiftList. Pick a list and the name, price and photos fill in for you.'),
+      phone('Share photos from your gallery or a screenshot too. They go on the new item, ahead of any photos from its link.'),
+      phone('Store links now open inside GiftList. Close the page to jump straight back to your list.'),
+      phone('Feel a little buzz when you claim a gift. Don’t want it? Turn off Vibration in Settings › Appearance.'),
       'Search any list, and tap Filter to sort by price (tap Price again for highest first) or show just the gifts nobody has claimed yet.',
       'Tags you make are saved for next time: they show up as choices on every item you add.',
     ],
@@ -89,7 +126,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       'Edit an item after adding it: tap it on your list, then Edit Item. If you claimed something and it changes later, you’ll see “Changed since you claimed”.',
       'Leave a list someone shared with you, or remove people from your own lists. Archived lists have their own page in Settings.',
       'You can delete your account from Settings › Account.',
-      'The GiftList icon is back on your home screen.',
+      phone('The GiftList icon is back on your home screen.'),
     ],
   },
   {
@@ -132,7 +169,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     highlights: [
       'GiftList dresses up for the season: festive colors, a snowy header and gentle snowfall for Christmas, with Valentine’s and Halloween looks to come.',
       'Snow and other effects stay off if Reduce Motion is turned on in your phone’s settings.',
-      'Small fixes and improvements now arrive automatically in the background, without a Play Store update.',
+      phone('Small fixes and improvements now arrive automatically in the background, without a Play Store update.'),
       'Dark mode now looks right everywhere, including the feedback form and gift badges.',
     ],
   },
@@ -150,9 +187,9 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     title: 'Usernames & one-tap updates',
     highlights: [
       'Pick a @username and find friends by searching their exact username.',
-      'Update GiftList right inside the app — no trip to the Play Store, just tap Restart when it’s ready.',
+      phone('Update GiftList right inside the app — no trip to the Play Store, just tap Restart when it’s ready.'),
       'This “What’s new” page, so you can always see what changed. Tap the version number on your Profile to see past updates.',
-      'The status bar now matches the app when you switch between light and dark mode.',
+      phone('The status bar now matches the app when you switch between light and dark mode.'),
       'Stronger privacy and security across your account, lists and feedback.',
     ],
   },
@@ -193,3 +230,6 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
 ];
+
+/** The notes for this app: the phone app's, or the web version's. */
+export const RELEASE_NOTES: ReleaseNote[] = releaseNotesFor(Platform.OS);

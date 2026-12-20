@@ -16,3 +16,8 @@ verify_jwt = false
 # checks the x-inbound-secret header instead of a user's sign-in.
 [functions.inbound-email]
 verify_jwt = false
+
+# Called by the database (x-cron-secret, through poke_web_push) and by the
+# signed-in app (checked with getUser); see supabase/functions/web-push.
+[functions.web-push]
+verify_jwt = false

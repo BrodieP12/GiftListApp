@@ -5,6 +5,7 @@ import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { supabase } from '../api/supabase';
 import { CrashLogger } from './LoggingService';
+import { WebPushService } from './WebPushService';
 
 /**
  * Push notifications: alerts that arrive while the app is in the background
@@ -26,6 +27,9 @@ import { CrashLogger } from './LoggingService';
  * build needs google-services.json (app.config.js) and an FCM key uploaded
  * to EAS. Without them, registration fails quietly (logged) and the app
  * keeps its in-app notifications.
+ *
+ * In the web version the same calls subscribe the browser instead
+ * (WebPushService, migration 034); there's no Expo token there.
  */
 
 let currentToken: string | null = null;
@@ -91,7 +95,10 @@ export const PushNotificationService = {
    */
   register(): Promise<string | null> {
     if (!registering) {
-      registering = registerNow().finally(() => {
+      registering = (Platform.OS === 'web' ? WebPushService.register() : registerNow()).then(async (result) => {
+        if (result && Platform.OS === 'web') await AsyncStorage.setItem(REGISTERED_KEY, '1').catch(() => {});
+        return result;
+      }).finally(() => {
         registering = null;
       });
     }
@@ -103,6 +110,7 @@ export const PushNotificationService = {
    * out, while the session can still prove who owns the token.
    */
   async unregister(): Promise<void> {
+    if (Platform.OS === 'web') return WebPushService.unregister();
     const token = currentToken;
     currentToken = null;
     tokenListener?.remove();
@@ -126,6 +134,7 @@ export const PushNotificationService = {
    */
   async unregisterAll(): Promise<void> {
     currentToken = null;
+    WebPushService.forget();
     tokenListener?.remove();
     tokenListener = null;
     try {
@@ -140,6 +149,7 @@ export const PushNotificationService = {
 
   /** True once this device is set up to receive pushes this session. */
   isRegistered(): boolean {
+    if (Platform.OS === 'web') return WebPushService.isRegistered();
     return currentToken !== null;
   },
 };

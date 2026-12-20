@@ -1,4 +1,6 @@
+import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { WebPushService } from './WebPushService';
 import {
   handleNotificationResponse,
   startNotificationListener,
@@ -554,6 +556,46 @@ describe('notificationListener', () => {
 
       expect(openFromUpdatePush).toHaveBeenCalledWith(data);
       expect(onNavigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('web version', () => {
+    const originalOS = Platform.OS;
+    afterEach(() => {
+      Platform.OS = originalOS;
+      jest.restoreAllMocks();
+    });
+
+    it('opens the tapped notification’s screen, using the service worker instead of expo-notifications', () => {
+      Platform.OS = 'web' as any;
+      let onClick: (data: any) => void = () => {};
+      const stopClicks = jest.fn();
+      jest.spyOn(WebPushService, 'onNotificationClick').mockImplementation((cb) => {
+        onClick = cb;
+        return stopClicks;
+      });
+      const onNavigate = jest.fn();
+      const stop = startNotificationListener({
+        userId: 'me-1',
+        getPreferences: () => createDefaultNotificationPreferences(),
+        onInAppNotification: jest.fn(),
+        onNavigate,
+      });
+
+      expect(Notifications.addNotificationResponseReceivedListener).not.toHaveBeenCalled();
+      expect(Notifications.getLastNotificationResponseAsync).not.toHaveBeenCalled();
+
+      onClick({ eventType: 'new_message', conversationId: 'c1' });
+      expect(onNavigate).toHaveBeenCalledWith({ tab: 'MessagesTab', screen: 'Conversation', params: { conversationId: 'c1' } });
+
+      onClick({ eventType: 'unknown' });
+      expect(onNavigate).toHaveBeenCalledTimes(1);
+
+      stop();
+      expect(stopClicks).toHaveBeenCalled();
+      expect(mockRemoveChannel).toHaveBeenCalled();
+      onClick({ eventType: 'friend_request_received' });
+      expect(onNavigate).toHaveBeenCalledTimes(1);
     });
   });
 });

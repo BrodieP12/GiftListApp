@@ -19,6 +19,7 @@ import {
 } from '../types/notifications';
 import { CrashLogger } from './LoggingService';
 import { PushNotificationService } from './PushNotificationService';
+import { WebPushService } from './WebPushService';
 
 /** Set once the launch "Turn on notifications?" offer has been shown on this phone. */
 const OFFERED_KEY = 'notification_offer_shown';
@@ -296,7 +297,8 @@ export const NotificationService = {
       initializedPromise = (async () => {
         try {
           await setupAndroidChannels();
-          await registerNotificationCategories();
+          // Browsers have no action buttons (and expo-notifications throws there).
+          if (Platform.OS !== 'web') await registerNotificationCategories();
           return true;
         } catch (err) {
           CrashLogger.error(err, 'NotificationService.initializeNotifications');
@@ -323,6 +325,8 @@ export const NotificationService = {
 
   /** Asks for notification permission. Returns whether it was granted. */
   async requestPermissions(): Promise<boolean> {
+    // First, with no await before it: Safari only prompts in response to a tap.
+    if (Platform.OS === 'web') return WebPushService.requestPermission();
     try {
       const existing = await Notifications.getPermissionsAsync();
       if (existing.granted) return true;
@@ -339,6 +343,11 @@ export const NotificationService = {
   async shouldOfferOnLaunch(): Promise<boolean> {
     try {
       if (await AsyncStorage.getItem(OFFERED_KEY)) return false;
+      // Web: only where the browser can actually turn them on (not an iPhone
+      // in Safari, which needs the app on the Home Screen first).
+      if (Platform.OS === 'web') {
+        return WebPushService.support() === 'supported' && WebPushService.permission() === 'default';
+      }
       const perms = await Notifications.getPermissionsAsync();
       return !perms.granted;
     } catch (err) {
@@ -362,6 +371,11 @@ export const NotificationService = {
    * user blocked it before). Registers for push once allowed.
    */
   async enableFromOffer(): Promise<void> {
+    if (Platform.OS === 'web') {
+      // The browser's prompt, straight from the tap (see requestPermissions).
+      if (await WebPushService.requestPermission()) await PushNotificationService.register();
+      return;
+    }
     try {
       const existing = await Notifications.getPermissionsAsync();
       if (!existing.granted && !existing.canAskAgain) {
@@ -407,6 +421,15 @@ export const NotificationService = {
         navigationTarget,
         data,
       });
+      return 'in_app';
+    }
+
+    // Web: there are no local OS notifications. While GiftList is on screen,
+    // show the app's own banner; otherwise a push covers it (when this
+    // browser is registered).
+    if (Platform.OS === 'web') {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return null;
+      onInAppNotify?.({ id: `${eventType}:${Date.now()}`, eventType, title, body, navigationTarget, data });
       return 'in_app';
     }
 

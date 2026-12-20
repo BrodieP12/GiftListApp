@@ -14,3 +14,8 @@
 
 /manifest.webmanifest
   Content-Type: application/manifest+json
+
+# The push service worker must be re-checked on every visit, so a fix reaches
+# browsers straight away.
+/push-sw.js
+  Cache-Control: no-cache
