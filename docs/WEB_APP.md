@@ -27,16 +27,40 @@ On Android and computers, Chrome and Edge offer **Install app** in their menu
 | DNS | `app` CNAME → `giftlist-web.pages.dev` in the gifttrack.app zone, proxied |
 | Deploys | `.github/workflows/deploy-web.yml`, run by hand |
 
-The invite pages at https://gifttrack.app are a separate Pages project
-(`gifttrack`, files in `web/`) and are unaffected.
+The website and invite pages at https://gifttrack.app are a separate Pages
+project (`gifttrack`, files in `web/`). The same workflow deploys them,
+after the app. Their home page and invite page offer the web version:
+
+- **iPhone and computers:** an invite link (`gifttrack.app/list/CODE`) shows
+  the code and **Open GiftList in your browser**, which goes to
+  `app.gifttrack.app/list/CODE`.
+- **Android:** the app comes first, with the browser version as a second
+  choice.
 
 Pages serves `index.html` for any path that isn't a file, because the build
-has no `404.html`, so addresses such as `/reset-password` open the app.
+has no `404.html`, so addresses such as `/reset-password` and `/list/CODE`
+open the app.
+
+### Invite links in the web version
+
+When the web version opens at `/list/CODE` or `/join/CODE`
+(`src/services/InviteLinks.ts`), it:
+
+1. Takes the code out of the address bar at once and keeps it in the
+   browser for up to 7 days.
+2. Waits for the person to sign in or create an account, even if they
+   confirm their email in a new tab.
+3. Opens **Join List** with the code filled in. Joining is still their tap.
+
+Like on phones, this only happens while the `invite-links` PostHog flag is
+on.
 
 ## Deploying
 
 1. Merge to `main`.
 2. GitHub → **Actions** → **Deploy web app** → **Run workflow** on `main`.
+   This deploys the app to app.gifttrack.app, then `web/` to gifttrack.app
+   (without `web/README.md`).
 
 The workflow runs the type check and tests, pulls the app's settings from
 EAS's **production** environment (`eas env:pull`, the same Supabase, PostHog

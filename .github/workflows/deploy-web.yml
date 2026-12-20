@@ -1,6 +1,8 @@
 # Builds the web version of the app and deploys it to Cloudflare Pages
-# (project "giftlist-web", served at https://app.gifttrack.app). Run it by
-# hand from the Actions tab on main, like the OTA update. See docs/WEB_APP.md.
+# (project "giftlist-web", served at https://app.gifttrack.app), then
+# deploys the website and invite pages in web/ (project "gifttrack", served
+# at https://gifttrack.app), which link to it. Run it by hand from the
+# Actions tab on main, like the OTA update. See docs/WEB_APP.md.
 #
 # The app's settings (Supabase, PostHog, Sentry: the EXPO_PUBLIC_* values)
 # come from EAS's production environment, the same ones the store build and
@@ -88,3 +90,20 @@ jobs:
           npx --yes wrangler@4.176.0 pages deploy dist \
             --project-name giftlist-web --branch main --commit-hash "$GITHUB_SHA" --commit-dirty=true
           echo "### Web app deployed to https://app.gifttrack.app" >> "$GITHUB_STEP_SUMMARY"
+
+      # The site the app's share messages and invite links point to. After
+      # the app, so its "Open GiftList in your browser" button never links to
+      # an older web app. web/README.md is for this repo, not the site.
+      - name: Deploy the website and invite pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          mkdir site
+          cp -R web/. site/
+          rm -f site/README.md
+          test -f site/.well-known/assetlinks.json
+          npx --yes wrangler@4.176.0 pages deploy site \
+            --project-name gifttrack --branch main --commit-hash "$GITHUB_SHA" --commit-dirty=true
+          echo "### Website and invite pages deployed to https://gifttrack.app" >> "$GITHUB_STEP_SUMMARY"
