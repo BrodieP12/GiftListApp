@@ -193,6 +193,11 @@ tags:
     element: "Save Changes"
     direction: DOWN
 - tapOn: "Save Changes"
+- runFlow:
+    when:
+      visible: "List updated successfully"
+    commands:
+      - tapOn: "OK"
 - runFlow: ../subflows/go-to-lists.yaml
 - extendedWaitUntil:
     visible: "Maestro renamed list"

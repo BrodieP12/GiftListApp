@@ -100,7 +100,27 @@ tags:
                 id: "claim-stage-next"
             - waitForAnimationToEnd
             - takeScreenshot: give-03-delivered
-- tapOn: "Close"
+# Reserving can close the sheet itself
+- runFlow:
+    when:
+      visible: "Close"
+    commands:
+      - tapOn: "Close"
+# Then mark it bought from the row
+- runFlow:
+    when:
+      visible:
+        id: "row-mark-bought"
+    commands:
+      - tapOn:
+          id: "row-mark-bought"
+      - waitForAnimationToEnd
+      - runFlow:
+          when:
+            visible: "OK"
+          commands:
+            - tapOn: "OK"
+      - takeScreenshot: give-03-bought-from-row
 - assertVisible:
     id: "row-claim-status"
 

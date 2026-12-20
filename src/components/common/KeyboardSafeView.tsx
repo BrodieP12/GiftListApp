@@ -8,6 +8,7 @@ import {
   Platform,
   ScrollView,
   ScrollViewProps,
+  StatusBar,
   StyleProp,
   TextInput,
   View,
@@ -47,6 +48,16 @@ const animateWithKeyboard = (event?: KeyboardEvent) => {
 };
 
 /**
+ * Where the keyboard's top edge is, in the same coordinates as
+ * `measureInWindow`. On Android, `measureInWindow` counts from just below the
+ * status bar, but the keyboard event's `screenY` counts from the very top of
+ * the screen, so without this the padding came up a status bar short and the
+ * keyboard hid a chat's message box. Exported for tests.
+ */
+export const keyboardTopInWindow = (event: KeyboardEvent): number =>
+  event.endCoordinates.screenY - (Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0);
+
+/**
  * How much of `ref`'s view the keyboard covers, kept up to date; plus a
  * callback that runs once the padding for a newly shown keyboard is in place.
  */
@@ -60,7 +71,7 @@ export const useKeyboardCover = (
 
   useEffect(() => {
     const show = Keyboard.addListener(SHOW_EVENT, (event: KeyboardEvent) => {
-      const keyboardTop = event.endCoordinates.screenY;
+      const keyboardTop = keyboardTopInWindow(event);
       const node = ref.current;
       if (!node) return;
       node.measureInWindow((_x, y, _width, height) => {

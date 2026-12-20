@@ -1,7 +1,7 @@
 import React from 'react';
-import { Keyboard, Platform, Text, TextInput } from 'react-native';
+import { Keyboard, Platform, StatusBar, Text, TextInput } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
-import { KeyboardSafeView, revealFocusedField, useKeyboardCover } from './KeyboardSafeView';
+import { KeyboardSafeView, keyboardTopInWindow, revealFocusedField, useKeyboardCover } from './KeyboardSafeView';
 
 /** The listeners the component registered, by event name. */
 let listeners: Record<string, (event: any) => void> = {};
@@ -49,6 +49,21 @@ describe('KeyboardSafeView', () => {
     const tree = render();
     act(() => listeners[SHOW]({ endCoordinates: { screenY: 760, height: 300 }, duration: 0 }));
     expect(padding(tree)).toBeUndefined();
+  });
+
+  it('measures the keyboard from below the status bar on Android, like measureInWindow', () => {
+    const os = Platform.OS;
+    const statusBar = StatusBar.currentHeight;
+    try {
+      Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+      (StatusBar as any).currentHeight = 48;
+      expect(keyboardTopInWindow({ endCoordinates: { screenY: 500, height: 300 } } as any)).toBe(452);
+      Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
+      expect(keyboardTopInWindow({ endCoordinates: { screenY: 500, height: 300 } } as any)).toBe(500);
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+      (StatusBar as any).currentHeight = statusBar;
+    }
   });
 
   it('renders its children', () => {

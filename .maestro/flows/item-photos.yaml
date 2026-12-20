@@ -63,15 +63,13 @@ tags:
           timeout: 20000
 - assertVisible: "2 of 6 photos"
 - takeScreenshot: photos-01-two-photos
-# Second photo: make it the cover, then remove the first.
-- swipe:
-    from: "Item photo"
-    direction: LEFT
+# The photo on show (the second): make it the cover, then remove one.
 - runFlow:
     when:
       visible: "Make cover"
     commands:
       - tapOn: "Make cover"
+      - waitForAnimationToEnd
 - tapOn: "Remove photo"
 - assertVisible: "1 of 6 photos"
 - takeScreenshot: photos-02-one-photo
