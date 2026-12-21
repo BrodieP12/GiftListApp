@@ -50,6 +50,7 @@ import { UserProfileScreen } from '../screens/UserProfileScreen';
 import { AccountSettingsScreen } from '../screens/AccountSettingsScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
 import { AppearanceSettingsScreen } from '../screens/AppearanceSettingsScreen';
+import { FeaturesSettingsScreen } from '../screens/FeaturesSettingsScreen';
 import { PrivacySettingsScreen } from '../screens/PrivacySettingsScreen';
 import { ArchivedListsScreen } from '../screens/ArchivedListsScreen';
 import { AccountScreen } from '../screens/AccountScreen';
@@ -96,6 +97,8 @@ export type AppStackParamList = {
   AccountSettings: undefined;
   NotificationSettings: undefined;
   AppearanceSettings: undefined;
+  /** Switches for optional features (feature packs). */
+  FeaturesSettings: undefined;
   PrivacySettings: undefined;
   Settings: undefined;
   ArchivedLists: undefined;
@@ -234,6 +237,11 @@ const ProfileStack = () => {
         options={{ title: 'Appearance' }}
       />
       <AppStack.Screen
+        name="FeaturesSettings"
+        component={FeaturesSettingsScreen}
+        options={{ title: 'Features' }}
+      />
+      <AppStack.Screen
         name="PrivacySettings"
         component={PrivacySettingsScreen}
         options={{ title: 'Privacy' }}
@@ -262,6 +270,7 @@ const SCREENS_WITHOUT_TAB_BAR = new Set([
   'AccountSettings',
   'NotificationSettings',
   'AppearanceSettings',
+  'FeaturesSettings',
   'PrivacySettings',
 ]);
 

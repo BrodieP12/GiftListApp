@@ -38,6 +38,12 @@ export const SETTINGS_TILES: SettingsTile[] = [
     icon: 'palette',
   },
   {
+    route: 'FeaturesSettings',
+    title: 'Features',
+    description: "Turn off features you don't use",
+    icon: 'puzzle-piece',
+  },
+  {
     route: 'NotificationSettings',
     title: 'Notifications',
     description: 'Choose what and who notifies you',

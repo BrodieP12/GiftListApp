@@ -20,10 +20,15 @@ import { UpdateProvider } from './src/hooks/useAppUpdate';
 import { CrashLogger } from './src/services/LoggingService';
 import { posthog } from './src/config/posthog';
 import { initSentry } from './src/services/sentry';
+import { FeaturePackService } from './src/services/FeaturePacks';
 import * as SplashScreen from 'expo-splash-screen';
 import { ShareIntentProvider } from 'expo-share-intent';
 
 initSentry();
+
+// Read which optional features the user turned off before the first screen
+// draws, so a feature they turned off doesn't flash up.
+FeaturePackService.load();
 
 // Suppress PostHog network errors from the red LogBox overlay — they are
 // transient flush failures (no connectivity) and do not affect app function.
