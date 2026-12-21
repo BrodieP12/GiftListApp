@@ -36,13 +36,13 @@ beforeEach(() => mockNavigate.mockClear());
 it('shows a tile for each settings page, hiding notifications behind its flag', () => {
   mockNotificationsFlag = false;
   let tree = render();
-  expect(tileRoutes(tree)).toEqual(['AccountSettings', 'AppearanceSettings', 'PrivacySettings', 'ArchivedLists', 'Account']);
+  expect(tileRoutes(tree)).toEqual(['AccountSettings', 'AppearanceSettings', 'FeaturesSettings', 'PrivacySettings', 'ArchivedLists', 'Account']);
   act(() => tree.unmount());
 
   mockNotificationsFlag = true;
   tree = render();
   expect(tileRoutes(tree)).toEqual([
-    'AccountSettings', 'AppearanceSettings', 'NotificationSettings', 'PrivacySettings', 'ArchivedLists', 'Account',
+    'AccountSettings', 'AppearanceSettings', 'FeaturesSettings', 'NotificationSettings', 'PrivacySettings', 'ArchivedLists', 'Account',
   ]);
   act(() => tree.unmount());
 });
@@ -51,7 +51,7 @@ it('shows Deliveries only with order tracking on', () => {
   mockNotificationsFlag = false;
   mockEmailTrackingFlag = true;
   const tree = render();
-  expect(tileRoutes(tree)).toEqual(['AccountSettings', 'AppearanceSettings', 'Deliveries', 'PrivacySettings', 'ArchivedLists', 'Account']);
+  expect(tileRoutes(tree)).toEqual(['AccountSettings', 'AppearanceSettings', 'FeaturesSettings', 'Deliveries', 'PrivacySettings', 'ArchivedLists', 'Account']);
   act(() => tree.unmount());
   mockEmailTrackingFlag = false;
 });
