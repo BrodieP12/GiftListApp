@@ -6,6 +6,11 @@
  * `next_occasion_date()` (migration 026) follows the same rules for
  * reminders: a yearly occasion aims at its next time, and 29 February falls
  * on the 28th in other years.
+ *
+ * The owner can celebrate with someone on another day (Christmas with Jo on
+ * 10 January): that person's `celebrateOn`. The server's `celebration_day()`,
+ * `next_celebration()` and `past_celebration()` (migration 035) follow the
+ * same rules as the functions here.
  */
 import { GiftList, OccasionKind } from '../types/models';
 
@@ -62,6 +67,47 @@ export function daysUntil(date: Date, today = new Date()): number {
   return Math.round((startOfDay(date).getTime() - startOfDay(today).getTime()) / 86_400_000);
 }
 
+/** How far from an occasion someone's own day can be and still belong to it. */
+export const MAX_DAYS_APART = 182;
+
+/** `date` moved by `days`. */
+export const addDays = (date: Date, days: number) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+
+/**
+ * The day an occasion falling on `on` is celebrated with someone. A
+ * `celebrateOn` further off than `MAX_DAYS_APART` was for another year.
+ */
+export function celebrationDay(on: Date, celebrateOn: string | null | undefined): Date {
+  const own = parseDay(celebrateOn);
+  return own && Math.abs(daysUntil(own, on)) <= MAX_DAYS_APART ? own : on;
+}
+
+/** The time the occasion falls that is closest to `today`, before or after. */
+export function closestOccasion(day: string | null | undefined, repeats: boolean, today = new Date()): Date | null {
+  const next = nextOccasion(day, repeats, today);
+  const last = lastOccasion(day, repeats, today);
+  if (!next || !last) return next;
+  return -daysUntil(last, today) < daysUntil(next, today) ? last : next;
+}
+
+/** The next day it's celebrated with someone; for a one-off that is over, the day it was. */
+function nextCelebration(
+  { occasionDate, occasionRepeats, celebrateOn }: Pick<GiftList, 'occasionDate' | 'occasionRepeats' | 'celebrateOn'>,
+  today: Date
+): Date | null {
+  const repeats = !!occasionRepeats;
+  const next = nextOccasion(occasionDate, repeats, today);
+  if (!next) return null;
+  const days = [
+    lastOccasion(occasionDate, repeats, addDays(today, -1)),
+    next,
+    // For someone who celebrates early: their day has gone, the occasion hasn't.
+    nextOccasion(occasionDate, repeats, addDays(next, 1)),
+  ].filter((on): on is Date => on !== null).map((on) => celebrationDay(on, celebrateOn));
+  return days.find((day) => daysUntil(day, today) >= 0) ?? celebrationDay(next, celebrateOn);
+}
+
 /** The countdown for a list, or null if it has no date. */
 export interface Countdown {
   /** The day it next falls on. */
@@ -74,12 +120,12 @@ export interface Countdown {
   long: string;
 }
 
-/** The countdown to a list's occasion, if it has one. */
+/** The countdown to a list's occasion, if it has one: to your own day, if the owner set you one. */
 export function countdownFor(
-  list: Pick<GiftList, 'occasionDate' | 'occasionRepeats'>,
+  list: Pick<GiftList, 'occasionDate' | 'occasionRepeats' | 'celebrateOn'>,
   today = new Date()
 ): Countdown | null {
-  const date = nextOccasion(list.occasionDate, !!list.occasionRepeats, today);
+  const date = nextCelebration(list, today);
   if (!date) return null;
   const days = daysUntil(date, today);
   if (days < 0) {
@@ -125,18 +171,45 @@ export function lastOccasion(day: string | null | undefined, repeats: boolean, t
 }
 
 /**
- * The day whose gifts the owner can look back on (#18), or null. A one-off
- * occasion stays open once it has come; a yearly one for
- * `THANKS_WINDOW_DAYS` after each time, so it doesn't sit on the list all year.
+ * The latest occasion the owner can look back on (`on`), and the last day so
+ * far it was celebrated with anyone (`until`). It opens the day after the
+ * occasion, or after the first of `memberDates` (each person's own day) if
+ * someone celebrated early.
+ */
+export function pastOccasion(
+  list: Pick<GiftList, 'occasionDate' | 'occasionRepeats'>,
+  today = new Date(),
+  memberDates: (string | null)[] = []
+): { on: Date; until: Date } | null {
+  const repeats = Boolean(list.occasionRepeats);
+  // The next occasion first: someone may already have celebrated it.
+  for (const on of [
+    nextOccasion(list.occasionDate, repeats, today),
+    lastOccasion(list.occasionDate, repeats, addDays(today, -1)),
+  ]) {
+    if (!on) continue;
+    const over = [null, ...memberDates]
+      .map((date) => celebrationDay(on, date))
+      .filter((day) => daysUntil(day, today) < 0);
+    if (over.length > 0) return { on, until: new Date(Math.max(...over.map((day) => day.getTime()))) };
+  }
+  return null;
+}
+
+/**
+ * The occasion whose gifts the owner is offered to look back on (#18), or
+ * null. A one-off occasion stays open; a yearly one for `THANKS_WINDOW_DAYS`
+ * after the last celebration, so it doesn't sit on the list all year.
  */
 export function thanksOccasion(
   list: Pick<GiftList, 'occasionDate' | 'occasionRepeats'>,
-  today = new Date()
+  today = new Date(),
+  memberDates: (string | null)[] = []
 ): Date | null {
-  const last = lastOccasion(list.occasionDate, Boolean(list.occasionRepeats), today);
-  if (!last) return null;
-  if (list.occasionRepeats && -daysUntil(last, today) > THANKS_WINDOW_DAYS) return null;
-  return last;
+  const past = pastOccasion(list, today, memberDates);
+  if (!past) return null;
+  if (list.occasionRepeats && -daysUntil(past.until, today) > THANKS_WINDOW_DAYS) return null;
+  return past.on;
 }
 
 /** "today", "yesterday", "3 days ago" or "on Dec 25" for a day that has come. */

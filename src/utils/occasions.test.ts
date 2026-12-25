@@ -70,3 +70,38 @@ describe('thank-you window (#18)', () => {
     expect(sinceLabel(at(2026, 12, 25), today)).toBe('2 days ago');
   });
 });
+
+describe('celebrating with someone on another day', () => {
+  const { celebrationDay, closestOccasion, pastOccasion, thanksOccasion } = jest.requireActual('./occasions');
+  const at = (y: number, m: number, d: number) => new Date(y, m - 1, d);
+  const christmas = { occasionDate: '2025-12-25', occasionRepeats: true };
+  const next = (celebrateOn: string | null, today: Date) => toDay(countdownFor({ ...christmas, celebrateOn }, today)!.date);
+
+  it('counts down to their day, then to the list’s day next year', () => {
+    expect(next('2027-01-10', at(2026, 12, 17))).toBe('2027-01-10');
+    expect(next('2027-01-10', at(2026, 12, 28))).toBe('2027-01-10');
+    expect(next('2027-01-10', at(2027, 1, 11))).toBe('2027-12-25');
+    expect(next('2026-12-20', at(2026, 12, 21))).toBe('2027-12-25');
+    expect(next(null, at(2026, 12, 17))).toBe('2026-12-25');
+    expect(countdownFor({ occasionDate: '2026-12-25', occasionRepeats: false, celebrateOn: '2027-01-10' }, at(2027, 1, 12))?.days).toBe(-2);
+  });
+
+  it('ignores a day left from another year', () => {
+    expect(celebrationDay(at(2027, 12, 25), '2027-01-10')).toEqual(at(2027, 12, 25));
+    expect(closestOccasion('2025-12-25', true, at(2026, 12, 28))).toEqual(at(2026, 12, 25));
+    expect(closestOccasion('2025-12-25', true, at(2027, 9, 1))).toEqual(at(2027, 12, 25));
+  });
+
+  it('opens the look back the day after, or after an early celebration', () => {
+    const list = { occasionDate: '2026-12-25', occasionRepeats: false };
+    expect(pastOccasion(list, at(2026, 12, 25))).toBeNull();
+    expect(pastOccasion(list, at(2026, 12, 26))?.on).toEqual(at(2026, 12, 25));
+    expect(pastOccasion(list, at(2026, 12, 20), ['2026-12-20'])).toBeNull();
+    expect(pastOccasion(list, at(2026, 12, 21), ['2026-12-20'])).toEqual({ on: at(2026, 12, 25), until: at(2026, 12, 20) });
+  });
+
+  it('keeps a yearly look back open for 60 days after the last celebration', () => {
+    expect(thanksOccasion(christmas, at(2027, 3, 2))).toBeNull();
+    expect(thanksOccasion(christmas, at(2027, 3, 2), ['2027-03-01'])).toEqual(at(2026, 12, 25));
+  });
+});

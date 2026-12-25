@@ -53,6 +53,14 @@ describe('OccasionHeader', () => {
     expect(CalendarService.openInCalendar).toHaveBeenCalledWith(expect.objectContaining({ title: 'Sam’s birthday' }));
   });
 
+  it('shows a giver their own day when the owner set one', () => {
+    const list = { title: 'Christmas', occasionKind: 'christmas' as const, occasionDate: inDays(-2), occasionRepeats: true, occasionReminders: true };
+    const all = texts(render({ list: { ...list, celebrateOn: inDays(14) } }));
+    expect(all).toContain('14 days to go');
+    expect(all.join(' ')).toContain('your day together');
+    expect(texts(render({ list })).join(' ')).toContain('every year');
+  });
+
   it('asks the owner for a date until they close it', () => {
     const onAddDate = jest.fn();
     expect(has(render({ isOwner: true, onAddDate, promptClosed: false }), 'occasion-prompt')).toBe(true);

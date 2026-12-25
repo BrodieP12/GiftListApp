@@ -204,6 +204,10 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
   `supabase/tests/thank_yous/run.sh` covers thank-yous (027): a friend's
   goes into your chat, anyone else's is a "thank_you" push titled
   "Sam says thank you" with the message as its text.
+  `supabase/tests/member_dates/run.sh` covers different days with different
+  people (035): each person's reminders count down to their own day
+  ("Christmas with Sam is in 2 weeks"), and who gave what opens person by
+  person, the day after. It also re-runs the 026 and 027 tests on top of 035.
   `supabase/tests/group_gifts/run.sh` covers group gifts (028): the other
   givers (never the owner) are told when one starts, people who chipped in
   when it's bought (with what they owe) or called off, and its chat's

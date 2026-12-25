@@ -2,6 +2,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { WhoGaveWhatScreen, thanksHeading } from './WhoGaveWhatScreen';
+import { toDay } from '../utils/occasions';
 
 jest.mock('@expo/vector-icons', () => ({ FontAwesome5: () => null }));
 jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: { listId: 'l1' } }) }));
@@ -10,8 +11,12 @@ jest.mock('../services/LoggingService', () => ({ CrashLogger: { error: jest.fn()
 jest.mock('../config/posthog', () => ({ posthog: { capture: jest.fn() } }));
 jest.mock('../services/ListService', () => ({
   ListService: {
+    getMembers: jest.fn(async () => []),
     getList: jest.fn(async () => ({ id: 'l1', title: 'Christmas', occasionKind: 'christmas', occasionDate: '2026-12-25', occasionRepeats: false })),
   },
+}));
+jest.mock('../services/UserService', () => ({
+  UserService: { getUserProfiles: jest.fn(async (ids: string[]) => ids.map((id) => ({ id, givenName: id === 'kim' ? 'Kim' : 'Jo' }))) },
 }));
 jest.mock('../services/ThankYouService', () => {
   const actual = jest.requireActual('../services/ThankYouService');
@@ -30,6 +35,7 @@ jest.mock('../services/ThankYouService', () => {
   };
 });
 const { ThankYouService } = jest.requireMock('../services/ThankYouService');
+const { ListService } = jest.requireMock('../services/ListService');
 
 const gift = (itemId: string, itemName: string, giverName: string, thankedAt: string | null = null) => ({
   itemId, itemName, imageUri: null, giverId: giverName.toLowerCase(), giverName, occasionOn: '2026-12-25', thankedAt, message: null,
@@ -69,6 +75,20 @@ it('keeps the surprise before the day', async () => {
   expect(texts(tree)).toContain('Still a surprise');
 });
 
+it('says who is still to come instead of calling their gifts not given', async () => {
+  // A date far enough ahead to be after today, whenever this runs.
+  const today = new Date();
+  const day = (n: number) => toDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + n));
+  ListService.getMembers.mockResolvedValueOnce([
+    { userId: 'jo', celebrateOn: null }, { userId: 'kim', celebrateOn: day(14) },
+  ]);
+  ThankYouService.getGiftGivers.mockResolvedValue([{ ...gift('i1', 'Bike', 'Jo'), occasionOn: day(-2) }]);
+  const all = texts(await render()).join(' ');
+  expect(all).toContain('You’re still to celebrate with Kim (');
+  expect(all).not.toContain('Jo (');
+  expect(all).not.toContain('given.');
+});
+
 it('sends a thank-you from the sheet and ticks the gift', async () => {
   ThankYouService.getGiftGivers.mockResolvedValue([gift('i1', 'Bike', 'Jo')]);
   const tree = await render();
@@ -93,4 +113,6 @@ it('words the heading for the day', () => {
   const today = new Date(2026, 11, 27);
   expect(thanksHeading({ title: 'Christmas', occasionKind: 'christmas' }, new Date(2026, 11, 25), today)).toBe('Christmas was 2 days ago');
   expect(thanksHeading({ title: 'x', occasionKind: 'birthday' }, today, today)).toBe('Your birthday is today');
+  // Celebrated early with someone, so the page is open before the day.
+  expect(thanksHeading({ title: 'Christmas', occasionKind: 'christmas' }, new Date(2026, 11, 31), today)).toMatch(/^Christmas is .*31/);
 });

@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useAppTheme, ThemeColors } from '../../theme/ThemeContext';
 import { GiftList } from '../../types/models';
-import { countdownFor, formatDay, occasionTitle, thanksOccasion } from '../../utils/occasions';
+import { countdownFor, formatDay, occasionTitle, thanksOccasion, toDay } from '../../utils/occasions';
 import { CalendarService } from '../../services/CalendarService';
 import { CrashLogger } from '../../services/LoggingService';
 import { posthog } from '../../config/posthog';
@@ -11,12 +11,12 @@ import { posthog } from '../../config/posthog';
 /**
  * The top of a list with an occasion (#19, #34): the day, how long to go,
  * "Add to calendar", and for people it's shared with, whether reminders are
- * on. For the owner of a list with no date, a small "When's the day?" card
+ * on. If the owner celebrates with this person on another day, that day. For the owner of a list with no date, a small "When's the day?" card
  * that opens list settings and can be closed for good. After the day, the
  * owner gets "See who gave what" (#18) when `onWhoGaveWhat` is given.
  */
 interface OccasionHeaderProps {
-  list: Pick<GiftList, 'title' | 'occasionKind' | 'occasionDate' | 'occasionRepeats' | 'occasionReminders'>;
+  list: Pick<GiftList, 'title' | 'occasionKind' | 'occasionDate' | 'occasionRepeats' | 'occasionReminders' | 'celebrateOn'>;
   isOwner: boolean;
   /** The owner's first name, for "Sam's birthday" in calendars. */
   ownerName?: string | null;
@@ -27,11 +27,13 @@ interface OccasionHeaderProps {
   onClosePrompt?: () => void;
   /** Opens "Who gave what" (owner only, with `thank-yous` on). */
   onWhoGaveWhat?: () => void;
+  /** The days set for particular people (owner only). */
+  memberDates?: (string | null)[];
 }
 
 /** The occasion strip at the top of a list. */
 export const OccasionHeader = ({
-  list, isOwner, ownerName, onAddDate, promptClosed, onClosePrompt, onWhoGaveWhat,
+  list, isOwner, ownerName, onAddDate, promptClosed, onClosePrompt, onWhoGaveWhat, memberDates,
 }: OccasionHeaderProps) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
@@ -80,13 +82,14 @@ export const OccasionHeader = ({
     }
   };
 
-  const showThanks = isOwner && Boolean(onWhoGaveWhat) && thanksOccasion(list) !== null;
+  const showThanks = isOwner && Boolean(onWhoGaveWhat) && thanksOccasion(list, undefined, memberDates) !== null;
+  const ownDay = list.celebrateOn === toDay(countdown.date);
 
   return (
     <>
     <View style={styles.card} testID="occasion-header">
       <View style={{ flex: 1 }}>
-        <Text style={styles.sub}>{formatDay(countdown.date)}{list.occasionRepeats ? ' · every year' : ''}</Text>
+        <Text style={styles.sub}>{formatDay(countdown.date)}{ownDay ? ' · your day together' : list.occasionRepeats ? ' · every year' : ''}</Text>
         <Text style={[styles.countdown, soon && { color: colors.dangerText }, past && { color: colors.textDim }]}>
           {past ? countdown.long : countdown.days > 1 ? countdown.long : countdown.short}
         </Text>

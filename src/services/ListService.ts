@@ -1,5 +1,5 @@
 import { supabase } from '../api/supabase';
-import { GiftList, GiftItem } from '../types/models';
+import { GiftList, GiftItem, ListMember } from '../types/models';
 import { mapRowToItem, mapRowToList } from './mappers';
 import { subscribeWithRefetch } from './realtime';
 import { tagsInUse } from '../constants/itemTags';
@@ -279,6 +279,8 @@ export const ListService = {
       `list_members:user:${userId}`,
       [
         { table: 'list_members', event: 'INSERT', filter: `user_id=eq.${userId}` },
+        // The owner set or changed the day they celebrate with this person.
+        { table: 'list_members', event: 'UPDATE', filter: `user_id=eq.${userId}` },
         // Realtime can't filter DELETE events, so leaving or being removed
         // from a list is caught by watching every membership delete.
         { table: 'list_members', event: 'DELETE' },
@@ -286,7 +288,7 @@ export const ListService = {
       async () => {
         const { data, error } = await supabase
           .from('list_members')
-          .select('list_id, lists(*)')
+          .select('*, lists(*)')
           .eq('user_id', userId)
           .eq('role', 'member')
           .eq('lists.is_archived', false);
@@ -296,9 +298,8 @@ export const ListService = {
         // `lists: null`; drop them here.
         onUpdate(
           (data ?? [])
-            .map((row: any) => row.lists)
-            .filter(Boolean)
-            .map(mapRowToList)
+            .filter((row: any) => row.lists)
+            .map((row: any) => ({ ...mapRowToList(row.lists), celebrateOn: row.celebrate_on ?? null }))
         );
       }
     );
@@ -321,19 +322,30 @@ export const ListService = {
   // --- MEMBERS ---
 
   /**
-   * The user ids of a list's members, not counting the owner. Only the owner
-   * (or the member themself) can read membership rows.
+   * A list's members, not counting the owner. The owner gets everyone; a
+   * member only gets themself (RLS).
    * @throws {PostgrestError} On a database error.
    */
-  async getMemberIds(listId: string): Promise<string[]> {
+  async getMembers(listId: string): Promise<ListMember[]> {
     const { data, error } = await supabase
       .from('list_members')
-      .select('user_id')
+      .select('*')
       .eq('list_id', listId)
       .eq('role', 'member');
 
     if (error) throw error;
-    return (data ?? []).map((row: any) => row.user_id);
+    return (data ?? []).map((row: any) => ({ userId: row.user_id, celebrateOn: row.celebrate_on ?? null }));
+  },
+
+  /**
+   * Sets the day the owner celebrates with a member, or with `null` goes back
+   * to the occasion's day (migration 035). Their gifts are shown to the owner
+   * the day after it.
+   * @throws {PostgrestError} If the caller isn't the owner or `userId` isn't a member.
+   */
+  async setMemberDate(listId: string, userId: string, celebrateOn: string | null): Promise<void> {
+    const { error } = await supabase.rpc('set_member_date', { p_list_id: listId, p_user_id: userId, p_date: celebrateOn });
+    if (error) throw error;
   },
 
   /**

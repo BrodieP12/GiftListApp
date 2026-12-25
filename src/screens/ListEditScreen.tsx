@@ -29,6 +29,7 @@ import { SUPPORTED_RETAILERS, DEFAULT_PREFERRED_RETAILERS } from '../constants/r
 import { posthog } from '../config/posthog';
 import { FeatureFlags, useFlag } from '../hooks/useFlag';
 import { OccasionSection, OccasionValue } from '../components/lists/OccasionSection';
+import { MemberDate } from '../components/lists/MemberDate';
 import { ShareService, sharerNameFor } from '../services/ShareService';
 import { ImageUploadError, ImageUploadService, isStoredItemImage } from '../services/ImageUploadService';
 import { usePhotoUploads } from '../hooks/usePhotoUploads';
@@ -63,9 +64,11 @@ import { usePhotoUploads } from '../hooks/usePhotoUploads';
  * - "Refine Link Details" either follows the account setting (stored as
  *   null) or is this list's own on/off choice.
  * - `participants` are the list's non-owner members
- *   (`ListService.getMemberIds`), resolved to display profiles via
+ *   (`ListService.getMembers`), resolved to display profiles via
  *   `UserService.getUserProfiles`. The owner can remove a participant, which
- *   also releases that person's claims on the list.
+ *   also releases that person's claims on the list. On a list with an
+ *   occasion, each participant can have their own day (`MemberDate`), saved
+ *   with the rest of the form.
  */
 type ListEditScreenRouteProp = RouteProp<AppStackParamList, 'ListEdit'>;
 
@@ -93,6 +96,9 @@ export const ListEditScreen = () => {
   const [refineOn, setRefineOn] = useState(false);
   const accountRefineOn = user?.autoRefineDetails ?? false;
   const [participants, setParticipants] = useState<UserProfile[]>([]);
+  // The days set for particular people, by user id: as on the form, and as stored.
+  const [memberDates, setMemberDates] = useState<Record<string, string | null>>({});
+  const [savedMemberDates, setSavedMemberDates] = useState<Record<string, string | null>>({});
   // The cover photo: stored (a URL), newly picked (a local file) or none.
   const [coverPhoto, setCoverPhoto] = useState<string | null>(null);
   // The day the list is for (the occasions flag).
@@ -146,7 +152,11 @@ export const ListEditScreen = () => {
       setInheritRefine(listData.autoRefineDetails == null);
       setRefineOn(listData.autoRefineDetails ?? user?.autoRefineDetails ?? false);
 
-      const memberIds = await ListService.getMemberIds(listId);
+      const members = await ListService.getMembers(listId);
+      const dates = Object.fromEntries(members.map((m) => [m.userId, m.celebrateOn]));
+      setMemberDates(dates);
+      setSavedMemberDates(dates);
+      const memberIds = members.map((m) => m.userId);
       setParticipants(memberIds.length > 0 ? await UserService.getUserProfiles(memberIds) : []);
     } catch (error) {
       CrashLogger.error(error);
@@ -270,6 +280,11 @@ export const ListEditScreen = () => {
           occasionReminders: occasion.reminders,
         } : {}),
       });
+      if (occasionsOn) {
+        const changed = participants.filter((p) => (memberDates[p.id] ?? null) !== (savedMemberDates[p.id] ?? null));
+        await Promise.all(changed.map((p) => ListService.setMemberDate(listId, p.id, memberDates[p.id] ?? null)));
+        if (changed.length > 0) posthog?.capture('member_dates_set', { count: changed.length });
+      }
       if (occasionsOn && (occasion.kind ?? null) !== (list?.occasionKind ?? null)) {
         posthog?.capture('occasion_set', { kind: occasion.kind ?? 'none', repeats: occasion.repeats });
       }
@@ -571,6 +586,11 @@ export const ListEditScreen = () => {
 
       <View style={styles.section}>
         <Text style={styles.label}>Shared With ({participants.length})</Text>
+        {occasionsOn && occasion.kind && occasion.date && participants.length > 0 && (
+          <Text style={styles.subLabel}>
+            Celebrating with someone on another day? Set it here, and you’ll see what they gave the day after.
+          </Text>
+        )}
         {participants.length > 0 ? (
           participants.map((p) => (
             <View key={p.id} style={styles.participantItem}>
@@ -582,6 +602,15 @@ export const ListEditScreen = () => {
               <View style={styles.participantInfo}>
                 <Text style={styles.participantName}>{p.displayName || 'No Name'}</Text>
                 <Text style={styles.participantEmail}>{p.email}</Text>
+                {occasionsOn && occasion.kind && occasion.date && (
+                  <MemberDate
+                    name={p.givenName || p.displayName || 'this person'}
+                    occasionDate={occasion.date}
+                    occasionRepeats={occasion.repeats}
+                    value={memberDates[p.id] ?? null}
+                    onChange={(date) => setMemberDates((all) => ({ ...all, [p.id]: date }))}
+                  />
+                )}
               </View>
               <TouchableOpacity
                 onPress={() => confirmRemoveParticipant(p)}
