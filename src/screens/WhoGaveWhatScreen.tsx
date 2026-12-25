@@ -3,8 +3,11 @@
  * owner sees who gave each gift, ticks off thank-yous and can send one.
  * Gifts that weren't on the list can be added to keep track of those too.
  *
- * Before the day the server refuses, so the surprise is kept; gifts claimed
- * after the day stay hidden for next time.
+ * It opens the day after; until then the server refuses, so the surprise is
+ * kept. People the owner celebrates with on another day have their gifts
+ * shown the day after that; until then the screen says who is still to come,
+ * not whether they claimed anything. Gifts claimed after the day stay hidden
+ * for next time.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -16,16 +19,19 @@ import { AppStackParamList } from '../navigation/AppNavigator';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { useAuth } from '../hooks/useAuth';
 import { ListService } from '../services/ListService';
+import { UserService } from '../services/UserService';
 import { GiftGiver, NOT_YET, OtherGift, ThankYouService } from '../services/ThankYouService';
 import { ThankYouSheet, AddGiftSheet } from '../components/lists/ThankYouSheets';
-import { lastOccasion, parseDay, sinceLabel } from '../utils/occasions';
-import { GiftList } from '../types/models';
+import { celebrationDay, daysUntil, formatDay, parseDay, pastOccasion, sinceLabel, toDay } from '../utils/occasions';
+import { GiftList, ListMember } from '../types/models';
 import { CrashLogger } from '../services/LoggingService';
 import { posthog } from '../config/posthog';
 
 /** "Your birthday was 2 days ago" / "Christmas was yesterday". */
 export function thanksHeading(list: Pick<GiftList, 'title' | 'occasionKind'>, on: Date, today = new Date()): string {
   const name = list.occasionKind === 'birthday' ? 'Your birthday' : list.title || 'The day';
+  // Celebrated early with someone: the day itself is still to come.
+  if (daysUntil(on, today) > 0) return `${name} is ${formatDay(on, true, today)}`;
   const since = sinceLabel(on, today);
   return since === 'today' ? `${name} is today` : `${name} was ${since}`;
 }
@@ -41,6 +47,9 @@ export function WhoGaveWhatScreen() {
   const [givers, setGivers] = useState<GiftGiver[]>([]);
   const [others, setOthers] = useState<OtherGift[]>([]);
   const [itemCount, setItemCount] = useState(0);
+  const [members, setMembers] = useState<ListMember[]>([]);
+  // "Jo (Sun, Jan 10)" for everyone the owner is still to celebrate with.
+  const [stillToCome, setStillToCome] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [notYet, setNotYet] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -50,15 +59,18 @@ export function WhoGaveWhatScreen() {
   const load = useCallback(async () => {
     setFailed(false);
     try {
-      const [info, gifts, count] = await Promise.all([
+      const [info, gifts, count, people] = await Promise.all([
         ListService.getList(listId),
         ThankYouService.getGiftGivers(listId),
         ThankYouService.countItems(listId).catch(() => 0),
+        ListService.getMembers(listId),
       ]);
       setList(info);
       setGivers(gifts);
       setItemCount(count);
-      const on = gifts[0]?.occasionOn ?? (info ? lastDay(info) : null);
+      setMembers(people);
+      const on = gifts[0]?.occasionOn ?? (info ? lastDay(info, people) : null);
+      setStillToCome(await peopleToCome(on, people));
       setOthers(on ? await ThankYouService.getOtherGifts(listId, on) : []);
       setNotYet(false);
     } catch (e: any) {
@@ -76,7 +88,7 @@ export function WhoGaveWhatScreen() {
     load();
   }, [load]);
 
-  const occasionOn = givers[0]?.occasionOn ?? (list ? lastDay(list) : null);
+  const occasionOn = givers[0]?.occasionOn ?? (list ? lastDay(list, members) : null);
   const thankedCount = givers.filter((g) => g.thankedAt).length + others.filter((o) => o.thankedAt).length;
   const total = givers.length + others.length;
   const unclaimed = Math.max(0, itemCount - givers.length);
@@ -145,7 +157,7 @@ export function WhoGaveWhatScreen() {
         <FontAwesome5 name={notYet ? 'gift' : 'exclamation-circle'} size={28} color={colors.textDim} />
         <Text style={styles.emptyTitle}>{notYet ? 'Still a surprise' : 'Couldn’t load your gifts'}</Text>
         <Text style={styles.emptySub}>
-          {notYet ? 'You’ll see who gave what once the day has come.' : 'Check your connection and try again.'}
+          {notYet ? 'You’ll see who gave what the day after.' : 'Check your connection and try again.'}
         </Text>
         {failed && (
           <TouchableOpacity onPress={() => { setLoading(true); load(); }} accessibilityRole="button" style={{ marginTop: 14 }}>
@@ -192,7 +204,13 @@ export function WhoGaveWhatScreen() {
           </View>
         ))}
 
-        {unclaimed > 0 && givers.length > 0 && (
+        {stillToCome.length > 0 && (
+          <Text style={styles.note} testID="thanks-still-to-come">
+            You’re still to celebrate with {stillToCome.join(', ')}. Anything from them shows here the day after.
+          </Text>
+        )}
+        {/* Not while someone is still to come: it would call their gift "not given". */}
+        {unclaimed > 0 && givers.length > 0 && stillToCome.length === 0 && (
           <Text style={styles.note} testID="thanks-unclaimed">
             {unclaimed === 1 ? '1 item wasn’t given.' : `${unclaimed} items weren’t given.`} They’re still on your list.
           </Text>
@@ -267,11 +285,21 @@ export function WhoGaveWhatScreen() {
 }
 
 /** The last occasion as "YYYY-MM-DD", for lists with no gifts from the list. */
-function lastDay(list: GiftList): string | null {
-  const last = lastOccasion(list.occasionDate, Boolean(list.occasionRepeats));
-  if (!last) return null;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${last.getFullYear()}-${pad(last.getMonth() + 1)}-${pad(last.getDate())}`;
+function lastDay(list: GiftList, members: ListMember[]): string | null {
+  const past = pastOccasion(list, undefined, members.map((m) => m.celebrateOn));
+  return past && toDay(past.on);
+}
+
+/** Who the owner is still to celebrate the occasion on `occasionOn` with, and when. */
+async function peopleToCome(occasionOn: string | null, members: ListMember[]): Promise<string[]> {
+  const on = parseDay(occasionOn);
+  if (!on) return [];
+  const days = new Map(members
+    .map((m) => [m.userId, celebrationDay(on, m.celebrateOn)] as const)
+    .filter(([, day]) => daysUntil(day) >= 0));
+  if (days.size === 0) return [];
+  const profiles = await UserService.getUserProfiles([...days.keys()]);
+  return profiles.map((p) => `${p.givenName || p.displayName || 'someone'} (${formatDay(days.get(p.id)!)})`);
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({

@@ -158,10 +158,12 @@ describe('ListService.getList', () => {
 
 describe('ListService members', () => {
   it('lists member ids without the owner', async () => {
-    const builder = awaitableBuilder({ data: [{ user_id: 'a' }, { user_id: 'b' }], error: null });
+    const builder = awaitableBuilder({ data: [{ user_id: 'a', celebrate_on: '2027-01-10' }, { user_id: 'b' }], error: null });
     mockFrom.mockReturnValue(builder);
 
-    expect(await ListService.getMemberIds('list1')).toEqual(['a', 'b']);
+    expect(await ListService.getMembers('list1')).toEqual([
+      { userId: 'a', celebrateOn: '2027-01-10' }, { userId: 'b', celebrateOn: null },
+    ]);
     expect(builder.eq).toHaveBeenCalledWith('role', 'member');
   });
 

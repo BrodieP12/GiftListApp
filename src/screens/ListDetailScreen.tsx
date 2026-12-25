@@ -137,6 +137,8 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
   // Group gifts on this list (the group-gifts flag; never for the owner).
   const groupGiftsOn = useFlag(FeatureFlags.groupGifts) && !isOwner;
   const [listInfo, setListInfo] = useState<GiftList | null>(null);
+  // The days the owner celebrates with particular people; a member only gets their own.
+  const [memberDates, setMemberDates] = useState<(string | null)[]>([]);
   const [occasionPromptClosed, setOccasionPromptClosed] = useState(true);
   useEffect(() => {
     if (!occasionsOn) return;
@@ -145,6 +147,9 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
       ListService.getList?.(listId)
         .then((l) => { if (live) setListInfo(l); })
         .catch(() => { /* no countdown, nothing else lost */ });
+      ListService.getMembers?.(listId)
+        .then((members) => { if (live) setMemberDates(members.map((m) => m.celebrateOn)); })
+        .catch(() => { /* the list's own day is shown */ });
     };
     load();
     if (isOwner) {
@@ -451,7 +456,8 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
             <>
             {occasionsOn && listInfo && (
               <OccasionHeader
-                list={listInfo}
+                list={isOwner ? listInfo : { ...listInfo, celebrateOn: memberDates[0] }}
+                memberDates={isOwner ? memberDates : undefined}
                 isOwner={isOwner}
                 ownerName={isOwner ? null : ownerFirstName}
                 onAddDate={isOwner ? () => navigation.navigate('ListEdit', { listId }) : undefined}

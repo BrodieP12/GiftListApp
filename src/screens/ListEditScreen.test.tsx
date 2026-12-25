@@ -3,6 +3,8 @@ import { Alert, Switch } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { ListEditScreen } from './ListEditScreen';
 import { ListService } from '../services/ListService';
+import { UserService } from '../services/UserService';
+import DatePicker from '../components/common/DatePicker';
 import { ImageUploadService } from '../services/ImageUploadService';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -24,7 +26,8 @@ jest.mock('../hooks/useAuth', () => ({ useAuth: () => mockAuth }));
 jest.mock('../services/ListService', () => ({
   ListService: {
     getList: jest.fn(),
-    getMemberIds: jest.fn().mockResolvedValue([]),
+    getMembers: jest.fn().mockResolvedValue([]),
+    setMemberDate: jest.fn().mockResolvedValue(undefined),
     updateList: jest.fn().mockResolvedValue(undefined),
   },
 }));
@@ -32,6 +35,12 @@ jest.mock('../services/UserService', () => ({ UserService: { getUserProfiles: je
 jest.mock('../services/ShareService', () => ({ ShareService: {}, sharerNameFor: jest.fn() }));
 jest.mock('../services/LoggingService', () => ({ CrashLogger: { error: jest.fn() } }));
 jest.mock('../config/posthog', () => ({ posthog: { capture: jest.fn() } }));
+let mockOccasions = false;
+jest.mock('../hooks/useFlag', () => ({
+  FeatureFlags: { occasions: 'occasions' },
+  useFlag: (flag: string) => flag === 'occasions' && mockOccasions,
+}));
+jest.mock('../components/common/DatePicker', () => ({ __esModule: true, default: () => null }));
 const mockPhotoUploads = { profilePhoto: true, itemPhotos: true, listCovers: true };
 jest.mock('../hooks/usePhotoUploads', () => ({ usePhotoUploads: () => mockPhotoUploads }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
@@ -75,6 +84,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockAuth.user.autoRefineDetails = true;
   mockPhotoUploads.listCovers = true;
+  mockOccasions = false;
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
 
@@ -166,5 +176,46 @@ describe('Cover Photo', () => {
     expect(mockUpdateList).not.toHaveBeenCalled();
     expect(Alert.alert).toHaveBeenCalledWith('Photo Not Allowed', 'This image was flagged.');
     expect(coverShown(tree)).toBe(STORED);
+  });
+});
+
+describe('A different day with someone', () => {
+  const mockSetDate = ListService.setMemberDate as jest.Mock;
+  const occasion = { occasionKind: 'christmas', occasionDate: '2026-12-25', occasionRepeats: false };
+  const pressable = (tree: renderer.ReactTestRenderer, testID: string) =>
+    tree.root.findAll(n => n.props.testID === testID && n.props.onPress);
+
+  beforeEach(() => {
+    mockOccasions = true;
+    (ListService.getMembers as jest.Mock).mockResolvedValueOnce([
+      { userId: 'jo', celebrateOn: null }, { userId: 'kim', celebrateOn: '2027-01-10' },
+    ]);
+    (UserService.getUserProfiles as jest.Mock).mockResolvedValueOnce([
+      { id: 'jo', displayName: 'jo' }, { id: 'kim', displayName: 'kim' },
+    ]);
+  });
+
+  it('saves only the days that changed', async () => {
+    const tree = await render(null, occasion);
+    await act(async () => { pressable(tree, 'member-date')[0].props.onPress(); });
+    const picker = tree.root.findByType(DatePicker as any);
+    await act(async () => { picker.props.onChange({ type: 'set' }, new Date(2027, 0, 3)); });
+    expect(mockSetDate).not.toHaveBeenCalled();
+    await save(tree);
+    expect(mockSetDate.mock.calls).toEqual([['list-1', 'jo', '2027-01-03']]);
+  });
+
+  it('goes back to the list’s day', async () => {
+    const tree = await render(null, occasion);
+    await act(async () => { pressable(tree, 'member-date-clear')[0].props.onPress(); });
+    await save(tree);
+    expect(mockSetDate.mock.calls).toEqual([['list-1', 'kim', null]]);
+  });
+
+  it('isn’t offered on a list with no date', async () => {
+    const tree = await render(null);
+    expect(pressable(tree, 'member-date')).toHaveLength(0);
+    await save(tree);
+    expect(mockSetDate).not.toHaveBeenCalled();
   });
 });
