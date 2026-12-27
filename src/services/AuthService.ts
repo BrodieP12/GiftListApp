@@ -35,9 +35,10 @@ export const AuthService = {
    * afterward — immediately after signUp there is no active session yet
    * (until the user confirms email or auto-confirm is enabled), so
    * `getUser()` would fail. Callers (e.g. CreateProfile) must use this
-   * return value to create the user's profile row.
+   * return value to create the user's profile row. `signedIn` is false when
+   * the email must be confirmed first.
    */
-  async register(email: string, password: string): Promise<{ id: string; email: string }> {
+  async register(email: string, password: string): Promise<{ id: string; email: string; signedIn: boolean }> {
     const { data, error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(),
       password,
@@ -49,7 +50,7 @@ export const AuthService = {
     if (data.user.identities?.length === 0) {
       throw new Error(mapAuthError('User already registered'));
     }
-    return { id: data.user.id, email: data.user.email ?? email };
+    return { id: data.user.id, email: data.user.email ?? email, signedIn: Boolean(data.session) };
   },
 
   /**
