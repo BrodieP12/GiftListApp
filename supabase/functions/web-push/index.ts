@@ -31,7 +31,7 @@ import {
 type Db = ReturnType<typeof adminClient>;
 
 /** Who the push services can contact about these messages. Apple requires mailto: or https:. */
-const SUBJECT = Deno.env.get('WEB_PUSH_SUBJECT') || 'https://gifttrack.app';
+const SUBJECT = Deno.env.get('WEB_PUSH_SUBJECT') || 'https://app.gifttrack.app';
 /**
  * No new batch starts after this. A batch taken from the queue is always
  * finished (its messages are no longer queued), and at worst takes
