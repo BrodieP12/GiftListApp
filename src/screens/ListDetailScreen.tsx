@@ -22,6 +22,7 @@ import { posthog } from '../config/posthog';
 import { HapticsService } from '../services/HapticsService';
 import { MuteButton } from '../components/common/MuteButton';
 import { OccasionHeader } from '../components/lists/OccasionHeader';
+import { ShareGiftsCard } from '../components/lists/ShareGiftsCard';
 import { GroupGift, GroupGiftService } from '../services/GroupGiftService';
 import { SendToChatSheet } from '../components/messages/SendToChatSheet';
 import { CardToSend, MessageService, cardFallbackText } from '../services/MessageService';
@@ -465,6 +466,10 @@ export const ListDetailScreen = ({ route, navigation }: Props) => {
                 onClosePrompt={closeOccasionPrompt}
                 onWhoGaveWhat={isOwner && thankYousOn ? () => navigation.navigate('WhoGaveWhat', { listId }) : undefined}
               />
+            )}
+            {!isOwner && thankYousOn && occasionsOn && listInfo?.occasionDate && (
+              // A new listInfo arrives each time the screen is shown, which reloads the card.
+              <ShareGiftsCard listId={listId} ownerName={ownerFirstName} refreshKey={listInfo} />
             )}
             {items.length > 0 ? (
               <View style={styles.controls}>

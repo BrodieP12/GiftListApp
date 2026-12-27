@@ -57,6 +57,7 @@ interface AuthContextType {
   updatePhotoURL: (photoURL: string | null) => void;
   /** Updates the in-memory profile after "Share usage data" was saved (true = off). */
   updateAnalyticsOptOut: (optOut: boolean) => void;
+  updateShareGiftsGiven: (always: boolean) => void;
   /**
    * Call before creating an account: no analytics until `finishSignUp`,
    * since the profile the app loads mid-sign-up doesn't yet say whether the
@@ -86,6 +87,7 @@ const AuthContext = createContext<AuthContextType>({
   updateAutoRefineDetails: () => {},
   updatePhotoURL: () => {},
   updateAnalyticsOptOut: () => {},
+  updateShareGiftsGiven: () => {},
   beginSignUp: () => {},
   finishSignUp: async () => {},
   isRecoveringPassword: false,
@@ -417,13 +419,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser((prev) => (prev ? { ...prev, analyticsOptOut } : null));
   };
 
+  /** Updates the in-memory profile after "Always tell people what I gave" was saved. */
+  const updateShareGiftsGiven = (shareGiftsGiven: boolean) => {
+    setUser((prev) => (prev ? { ...prev, shareGiftsGiven } : null));
+  };
+
   return React.createElement(
     AuthContext.Provider,
     {
       value: {
         user, session, loading, logout,
         updateUserPreferences, updateNotificationPreferences, updateUsername, updateAutoRefineDetails,
-        updatePhotoURL, updateAnalyticsOptOut, beginSignUp, finishSignUp,
+        updatePhotoURL, updateAnalyticsOptOut, updateShareGiftsGiven, beginSignUp, finishSignUp,
         isRecoveringPassword, setNewPassword, cancelPasswordRecovery, deleteAccount,
       },
     },

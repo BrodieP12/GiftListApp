@@ -19,7 +19,10 @@ None directly defined in the file.
 
 ### `sendMessage(conversationId, senderId, content)`
 - **Signature**: `async sendMessage(conversationId: string, senderId: string, content: string): Promise<void>`
-- **Step-by-Step Logic**: Inserts a row into `messages`, trimming the text content.
+- **Step-by-Step Logic**: Inserts a row into `messages`, trimming the text content. Once message encryption is switched on, a database trigger encrypts the text as it's stored.
+
+### `getNewMessageText(conversationId, messageId)`
+- **Purpose**: The text for a just-arrived message's notification. Realtime rows only carry a stand-in once messages are encrypted.
 
 ### `listenToConversations(userId, onUpdate, onError)`
 - **Signature**: `listenToConversations(...): () => void`
@@ -28,14 +31,14 @@ None directly defined in the file.
   1. **Fetch Participations**: Finds all `conversation_id`s tied to the `userId`.
   2. **Fetch Metadata**: Gets the creation dates of those conversations.
   3. **Fetch Other Profiles (RPC)**: Calls `get_conversation_other_participants`. This RPC bypasses standard database privacy rules securely, allowing the current user to see the names of people they are in a chat with, even if that person's profile is otherwise private. Groups these profiles by `conversation_id`.
-  4. **Fetch Last Message**: Loops through every conversation ID and runs a query `limit(1)` ordered by date descending to get the latest text preview.
+  4. **Fetch Last Message**: Calls the `read_messages` RPC with `p_latest_only` for every conversation at once, which decrypts the text.
   5. **Assemble Data**: Constructs an array of `Conversation` objects and sends it to the UI via `onUpdate`.
   6. **Websocket Hooks**: Subscribes to `INSERT` events on the `messages` table and `conversation_participants` table. If someone sends a new message, or adds you to a chat, it re-runs the entire fetch logic.
 
 ### `listenToMessages(conversationId, onUpdate, onError)`
 - **Signature**: `listenToMessages(...): () => void`
 - **Purpose**: Loads the actual chat history when viewing a specific conversation.
-- **Step-by-Step Logic**: Queries the `messages` table filtered by `conversation_id`, ordering oldest to newest (`ascending: true`). Opens a websocket specifically listening to that one conversation room.
+- **Step-by-Step Logic**: Calls the `read_messages` RPC, which decrypts the chat's messages, oldest to newest. Never read `messages.content` directly: see migration 037. Opens a websocket specifically listening to that one conversation room.
 
 ## 5. Code Examples
 ```typescript

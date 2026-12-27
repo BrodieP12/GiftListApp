@@ -75,7 +75,7 @@ export const FEATURE_PACKS: FeaturePack[] = [
     id: 'occasions',
     title: 'Occasions',
     description: "Give a list a date, and say thank you once it's passed.",
-    includes: ['Countdowns and reminders', 'Add to calendar', '"Who gave what" and thank-yous'],
+    includes: ['Countdowns and reminders', 'Add to calendar', 'Say what you gave, and thank-yous'],
     icon: 'calendar-alt',
     flags: [FeatureFlags.occasions, FeatureFlags.thankYous],
   },

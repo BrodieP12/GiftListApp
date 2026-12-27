@@ -8,6 +8,10 @@
  * shown the day after that; until then the screen says who is still to come,
  * not whether they claimed anything. Gifts claimed after the day stay hidden
  * for next time.
+ *
+ * Only gifts whose givers chose to share them come back (migration 036). The
+ * page says so in the same words whatever was given, and never counts what's
+ * missing, so it can't hint that someone is keeping a gift secret.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -46,7 +50,6 @@ export function WhoGaveWhatScreen() {
   const [list, setList] = useState<GiftList | null>(null);
   const [givers, setGivers] = useState<GiftGiver[]>([]);
   const [others, setOthers] = useState<OtherGift[]>([]);
-  const [itemCount, setItemCount] = useState(0);
   const [members, setMembers] = useState<ListMember[]>([]);
   // "Jo (Sun, Jan 10)" for everyone the owner is still to celebrate with.
   const [stillToCome, setStillToCome] = useState<string[]>([]);
@@ -59,15 +62,13 @@ export function WhoGaveWhatScreen() {
   const load = useCallback(async () => {
     setFailed(false);
     try {
-      const [info, gifts, count, people] = await Promise.all([
+      const [info, gifts, people] = await Promise.all([
         ListService.getList(listId),
         ThankYouService.getGiftGivers(listId),
-        ThankYouService.countItems(listId).catch(() => 0),
         ListService.getMembers(listId),
       ]);
       setList(info);
       setGivers(gifts);
-      setItemCount(count);
       setMembers(people);
       const on = gifts[0]?.occasionOn ?? (info ? lastDay(info, people) : null);
       setStillToCome(await peopleToCome(on, people));
@@ -91,7 +92,6 @@ export function WhoGaveWhatScreen() {
   const occasionOn = givers[0]?.occasionOn ?? (list ? lastDay(list, members) : null);
   const thankedCount = givers.filter((g) => g.thankedAt).length + others.filter((o) => o.thankedAt).length;
   const total = givers.length + others.length;
-  const unclaimed = Math.max(0, itemCount - givers.length);
 
   const updateGiver = (itemId: string, patch: Partial<GiftGiver>) =>
     setGivers((all) => all.map((g) => (g.itemId === itemId ? { ...g, ...patch } : g)));
@@ -157,7 +157,7 @@ export function WhoGaveWhatScreen() {
         <FontAwesome5 name={notYet ? 'gift' : 'exclamation-circle'} size={28} color={colors.textDim} />
         <Text style={styles.emptyTitle}>{notYet ? 'Still a surprise' : 'Couldn’t load your gifts'}</Text>
         <Text style={styles.emptySub}>
-          {notYet ? 'You’ll see who gave what the day after.' : 'Check your connection and try again.'}
+          {notYet ? 'The day after, people can choose to tell you what they gave.' : 'Check your connection and try again.'}
         </Text>
         {failed && (
           <TouchableOpacity onPress={() => { setLoading(true); load(); }} accessibilityRole="button" style={{ marginTop: 14 }}>
@@ -206,17 +206,14 @@ export function WhoGaveWhatScreen() {
 
         {stillToCome.length > 0 && (
           <Text style={styles.note} testID="thanks-still-to-come">
-            You’re still to celebrate with {stillToCome.join(', ')}. Anything from them shows here the day after.
+            You’re still to celebrate with {stillToCome.join(', ')}. They can tell you what they gave the day after.
           </Text>
         )}
-        {/* Not while someone is still to come: it would call their gift "not given". */}
-        {unclaimed > 0 && givers.length > 0 && stillToCome.length === 0 && (
-          <Text style={styles.note} testID="thanks-unclaimed">
-            {unclaimed === 1 ? '1 item wasn’t given.' : `${unclaimed} items weren’t given.`} They’re still on your list.
-          </Text>
-        )}
+        <Text style={styles.note} testID="thanks-givers-choose">
+          People choose whether to tell you what they gave, so not every gift shows here. You can add the others below.
+        </Text>
 
-        <Text style={styles.section}>Not on the list</Text>
+        <Text style={styles.section}>Other gifts</Text>
         {others.map((gift) => (
           <TouchableOpacity
             key={gift.id}
@@ -247,7 +244,7 @@ export function WhoGaveWhatScreen() {
         ))}
         <TouchableOpacity style={styles.add} onPress={() => setAdding(true)} accessibilityRole="button" testID="thanks-add-other">
           <FontAwesome5 name="plus" size={12} color={colors.primary} />
-          <Text style={styles.link}>Add a gift that wasn’t on the list</Text>
+          <Text style={styles.link}>Add another gift</Text>
         </TouchableOpacity>
         <Text style={styles.privacy}>Only you can see this page.</Text>
       </ScrollView>

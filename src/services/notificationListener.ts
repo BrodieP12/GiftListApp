@@ -260,12 +260,16 @@ async function handleMessageInsert(
   if (!isParticipant) return;
   if (!ctx.markSeen(`msg:${row.id}`)) return;
 
-  const senderName = await ctx.getDisplayName(row.sender_id);
+  // Not row.content: that's only a stand-in once messages are encrypted.
+  const [senderName, text] = await Promise.all([
+    ctx.getDisplayName(row.sender_id),
+    MessageService.getNewMessageText(row.conversation_id, row.id).catch(() => null),
+  ]);
   await NotificationService.dispatchNotification({
     eventType: 'new_message',
     variables: {
       senderName,
-      messagePreview: row.content ?? 'Sent you a message',
+      messagePreview: text ?? 'Sent you a message',
     },
     data: {
       eventType: 'new_message',

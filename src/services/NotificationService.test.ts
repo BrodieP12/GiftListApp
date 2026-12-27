@@ -70,6 +70,12 @@ describe('NotificationService', () => {
         params: { listId: 'list-1', ownerId: 'owner-1' },
       });
     });
+
+    it.each(['occasion_changed', 'share_ask'] as const)('routes %s to its list', (eventType) => {
+      expect(resolveNavigationTarget({ eventType, listId: 'l1', ownerId: 'o1' })).toEqual({
+        tab: 'ListsTab', screen: 'ListDetail', params: { listId: 'l1', ownerId: 'o1' },
+      });
+    });
   });
 
   describe('initializeNotifications', () => {

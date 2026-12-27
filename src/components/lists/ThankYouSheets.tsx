@@ -127,7 +127,7 @@ interface AddGiftSheetProps {
   onClose: () => void;
 }
 
-/** "Add a gift that wasn't on the list": what it was and who it was from. */
+/** "Add another gift", one the page doesn't show: what it was and who it was from. */
 export function AddGiftSheet({ visible, onAdd, onClose }: AddGiftSheetProps) {
   const { colors } = useAppTheme();
   const [what, setWhat] = useState('');
@@ -164,7 +164,7 @@ export function AddGiftSheet({ visible, onAdd, onClose }: AddGiftSheetProps) {
       <KeyboardSafeView style={{ flex: 1 }}>
         <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: colors.card }]} testID="add-gift-sheet">
-          <Text style={[styles.title, { color: colors.text }]}>A gift that wasn’t on the list</Text>
+          <Text style={[styles.title, { color: colors.text }]}>Add another gift</Text>
           <Text style={[styles.sub, { color: colors.textDim }]}>So you can keep track of thanking them too. Only you see this.</Text>
           <TextInput
             value={what}
