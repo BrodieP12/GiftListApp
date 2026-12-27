@@ -9,8 +9,8 @@ import { MAX_DAYS_APART, addDays, celebrationDay, closestOccasion, daysUntil, fo
  * In list settings, under each person a list is shared with: the day the
  * owner celebrates the occasion with them. It's the list's day unless the
  * owner picks another ("Christmas with Jo on Jan 10"). That person's
- * countdown and reminders follow it, and what they gave is shown to the
- * owner the day after (migration 035).
+ * countdown and reminders follow it, and the day after they can choose to
+ * tell the owner what they gave (migrations 035 and 036).
  *
  * A yearly occasion's day is for the time closest to now; next year starts
  * from the list's day again.

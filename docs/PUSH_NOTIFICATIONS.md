@@ -208,6 +208,11 @@ already has a Firebase project, `giftlistapp-557ce`, which can be reused.
   people (035): each person's reminders count down to their own day
   ("Christmas with Sam is in 2 weeks"), and who gave what opens person by
   person, the day after. It also re-runs the 026 and 027 tests on top of 035.
+  `supabase/tests/giver_reveals/run.sh` covers givers' choices (036): the
+  day after, someone who hasn't said whether to share what they gave is
+  asked once ("Tell Sam what you gave?"), and people on a list are told when
+  its date, or their own day, changes ("occasion_changed"). It also checks
+  that changing a date never shows the owner a gift early.
   `supabase/tests/group_gifts/run.sh` covers group gifts (028): the other
   givers (never the owner) are told when one starts, people who chipped in
   when it's bought (with what they owe) or called off, and its chat's

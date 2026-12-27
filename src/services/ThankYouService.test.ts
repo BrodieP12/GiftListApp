@@ -40,3 +40,19 @@ it('adds a gift that wasn’t on the list', async () => {
 it('fills in the gift’s name in quick phrases', () => {
   expect(fillPhrase('Thank you so much for the {{item}}!', 'bike')).toBe('Thank you so much for the bike!');
 });
+
+it('gives a giver their own past gifts, with no answer as null', async () => {
+  (supabase.rpc as jest.Mock).mockResolvedValue({
+    data: [{ item_id: 'i1', item_name: 'Bike', shared: null }, { item_id: 'i2', item_name: 'Mug', shared: false }], error: null,
+  });
+  await expect(ThankYouService.getMyPastGifts('l1')).resolves.toEqual([
+    { itemId: 'i1', itemName: 'Bike', shared: null }, { itemId: 'i2', itemName: 'Mug', shared: false },
+  ]);
+  expect(supabase.rpc).toHaveBeenCalledWith('get_my_past_gifts', { p_list_id: 'l1' });
+});
+
+it('saves whether to tell the owner', async () => {
+  (supabase.rpc as jest.Mock).mockResolvedValue({ error: null });
+  await ThankYouService.setGiftShared('i1', false);
+  expect(supabase.rpc).toHaveBeenCalledWith('set_gift_shared', { p_item_id: 'i1', p_shared: false });
+});

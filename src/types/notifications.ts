@@ -15,6 +15,8 @@ export type NotificationEventType =
   | 'gift_delivered'
   | 'claim_reminder'
   | 'occasion_reminder'
+  | 'occasion_changed'
+  | 'share_ask'
   | 'thank_you'
   | 'group_gift_started'
   | 'group_gift_bought'

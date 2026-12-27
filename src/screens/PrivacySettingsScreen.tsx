@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, Switch, Alert } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useAuth } from '../hooks/useAuth';
+import { FeatureFlags, useFlag } from '../hooks/useFlag';
 import { UserService } from '../services/UserService';
 import { CrashLogger } from '../services/LoggingService';
 import { mayTrack } from '../services/AnalyticsConsent';
@@ -15,9 +16,14 @@ import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
  * the account (profiles.analytics_opt_out), so it follows you to other
  * phones. Accounts of children under 13 are never tracked: the switch shows
  * off and can't be turned on. AnalyticsConsent applies the choice.
+ *
+ * "Always tell people what I gave" (with the thank-yous flag): off, each gift
+ * stays secret until you choose to tell the list's owner, after the day. On,
+ * they're told the day after without asking you (profiles.share_gifts_given,
+ * migration 036); "Keep secret" on a gift still wins.
  */
 export const PrivacySettingsScreen = () => {
-  const { user, updateAnalyticsOptOut } = useAuth();
+  const { user, updateAnalyticsOptOut, updateShareGiftsGiven } = useAuth();
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
   const [saving, setSaving] = useState(false);
@@ -37,6 +43,25 @@ export const PrivacySettingsScreen = () => {
       Alert.alert('Save Issue', 'Could not save this setting. Please try again.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const thankYousOn = useFlag(FeatureFlags.thankYous);
+  const alwaysTell = user?.shareGiftsGiven ?? false;
+  const [savingTell, setSavingTell] = useState(false);
+
+  /** Saves "Always tell people what I gave" straight away. */
+  const toggleAlwaysTell = async (on: boolean) => {
+    if (!user) return;
+    setSavingTell(true);
+    try {
+      await UserService.updateShareGiftsGiven(user.uid, on);
+      updateShareGiftsGiven(on);
+    } catch (error) {
+      CrashLogger.error(error, 'PrivacySettingsScreen.toggleAlwaysTell');
+      Alert.alert('Save Issue', 'Could not save this setting. Please try again.');
+    } finally {
+      setSavingTell(false);
     }
   };
 
@@ -66,6 +91,29 @@ export const PrivacySettingsScreen = () => {
           />
         </View>
       </View>
+      {thankYousOn && (
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <View style={styles.rowText}>
+              <Text style={styles.title}>Always tell people what I gave</Text>
+              <Text style={styles.subtitle}>
+                {alwaysTell
+                  ? 'The day after, people see which gifts on their list were from you. You can still keep any gift secret.'
+                  : 'Off: what you give stays secret. The day after, you’re asked whether to tell them.'}
+              </Text>
+            </View>
+            <Switch
+              value={alwaysTell}
+              disabled={savingTell || !user}
+              onValueChange={toggleAlwaysTell}
+              accessibilityLabel="Always tell people what I gave"
+              testID="always-tell-switch"
+              trackColor={{ false: colors.border, true: colors.primary + '80' }}
+              thumbColor={alwaysTell ? colors.primary : colors.textDim}
+            />
+          </View>
+        </View>
+      )}
     </ScrollView>
   );
 };

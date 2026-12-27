@@ -45,9 +45,9 @@ export const NotificationSettingsScreen = () => {
   const priceTrackingOn = useFlag(FeatureFlags.priceTracking);
   // Likewise gift arrivals and reservation reminders, with claim stages.
   const claimStagesOn = useFlag(FeatureFlags.claimStages);
-  // And occasion reminders, with occasions.
+  // And occasion reminders and date changes, with occasions.
   const occasionsOn = useFlag(FeatureFlags.occasions);
-  // And thank-yous, with the thank-you tracker.
+  // And thank-yous and being asked to say what you gave, with the thank-you tracker.
   const thankYousOn = useFlag(FeatureFlags.thankYous);
   // And group gift alerts, with group gifts.
   const groupGiftsOn = useFlag(FeatureFlags.groupGifts);
@@ -59,8 +59,8 @@ export const NotificationSettingsScreen = () => {
     () => NOTIFICATION_EVENT_META.filter((meta) => {
       if (meta.type === 'price_drop') return priceTrackingOn;
       if (meta.type === 'gift_delivered' || meta.type === 'claim_reminder') return claimStagesOn;
-      if (meta.type === 'occasion_reminder') return occasionsOn;
-      if (meta.type === 'thank_you') return thankYousOn;
+      if (meta.type === 'occasion_reminder' || meta.type === 'occasion_changed') return occasionsOn;
+      if (meta.type === 'thank_you' || meta.type === 'share_ask') return thankYousOn;
       if (meta.type.startsWith('group_gift_')) return groupGiftsOn;
       if (meta.type === 'exchange_drawn') return secretSantaOn;
       if (meta.type === 'order_tracking') return emailTrackingOn;

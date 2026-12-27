@@ -8,11 +8,15 @@ import { supabase } from '../api/supabase';
  * exactly as before: the server refuses with "Gifts are shown after the day",
  * and anything claimed after the day stays hidden for next time.
  *
+ * After the day, each giver decides whether the owner learns what they gave
+ * (migration 036). The owner only gets the gifts people chose to share, and
+ * is never told that something is being kept from them.
+ *
  * Gifts that weren't on the list (Gran's socks) are the owner's own rows in
  * `gift_thanks`, with a description and who they were from.
  */
 
-/** A gift from the list, now that the day has come. */
+/** A gift from the list, now that the day has come and its giver chose to share it. */
 export interface GiftGiver {
   itemId: string;
   itemName: string;
@@ -34,6 +38,14 @@ export interface OtherGift {
   giverName: string;
   occasionOn: string;
   thankedAt: string | null;
+}
+
+/** One of the signed-in giver's own gifts, once the day is over (migration 036). */
+export interface PastGift {
+  itemId: string;
+  itemName: string;
+  /** Whether the list's owner is told it was from them; null until they choose (so not told). */
+  shared: boolean | null;
 }
 
 /** The server's refusal before the day. */
@@ -140,10 +152,16 @@ export const ThankYouService = {
     if (error) throw new Error(error.message);
   },
 
-  /** How many items the list has, to say how many nobody claimed. */
-  async countItems(listId: string): Promise<number> {
-    const { count, error } = await supabase.from('items').select('id', { count: 'exact', head: true }).eq('list_id', listId);
+  /** The signed-in giver's gifts on a list whose day is over; empty before then. */
+  async getMyPastGifts(listId: string): Promise<PastGift[]> {
+    const { data, error } = await supabase.rpc('get_my_past_gifts', { p_list_id: listId });
     if (error) throw new Error(error.message);
-    return count ?? 0;
+    return (data ?? []).map((row: any) => ({ itemId: row.item_id, itemName: row.item_name ?? '', shared: row.shared ?? null }));
+  },
+
+  /** The giver's answer for one gift: tell the list's owner, or keep it secret. */
+  async setGiftShared(itemId: string, shared: boolean): Promise<void> {
+    const { error } = await supabase.rpc('set_gift_shared', { p_item_id: itemId, p_shared: shared });
+    if (error) throw new Error(error.message);
   },
 };

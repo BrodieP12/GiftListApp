@@ -143,6 +143,13 @@ export const OccasionSection = ({ value, onChange, listTitle, ownerName, isPriva
             </TouchableOpacity>
           )}
 
+          {!isPrivate && (
+            <Text style={styles.hint} testID="occasion-date-hint">
+              People on this list are told if the date changes. Set it before the day, or they won’t be asked
+              whether to tell you what they gave.
+            </Text>
+          )}
+
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Every year</Text>
             <Switch

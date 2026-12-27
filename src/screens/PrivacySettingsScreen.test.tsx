@@ -9,14 +9,21 @@ jest.mock('react-native-gesture-handler', () => {
   return { ScrollView };
 });
 jest.mock('../services/UserService', () => ({
-  UserService: { updateAnalyticsOptOut: jest.fn().mockResolvedValue(undefined) },
+  UserService: {
+    updateAnalyticsOptOut: jest.fn().mockResolvedValue(undefined),
+    updateShareGiftsGiven: jest.fn().mockResolvedValue(undefined),
+  },
 }));
 jest.mock('../services/LoggingService', () => ({ CrashLogger: { error: jest.fn() } }));
 jest.mock('../config/posthog', () => ({ posthog: undefined }));
 
-const mockAuth: { user: any; updateAnalyticsOptOut: jest.Mock } = {
+let mockThankYous = false;
+jest.mock('../hooks/useFlag', () => ({ useFlag: () => mockThankYous, FeatureFlags: { thankYous: 'thank-yous' } }));
+
+const mockAuth: { user: any; updateAnalyticsOptOut: jest.Mock; updateShareGiftsGiven: jest.Mock } = {
   user: null,
   updateAnalyticsOptOut: jest.fn(),
+  updateShareGiftsGiven: jest.fn(),
 };
 jest.mock('../hooks/useAuth', () => ({ useAuth: () => mockAuth }));
 
@@ -68,4 +75,28 @@ it("shows sharing off and locked for a child's account", () => {
   expect(toggle.props.disabled).toBe(true);
   expect(allText(tree).join(' ')).toContain('never collected for accounts of children under 13');
   act(() => tree.unmount());
+});
+
+describe('always telling people what you gave', () => {
+  const toggleOf = (tree: renderer.ReactTestRenderer) =>
+    tree.root.findAllByType(Switch).find((n) => n.props.testID === 'always-tell-switch');
+  afterEach(() => { mockThankYous = false; });
+
+  it('isn’t offered without thank-yous', () => {
+    mockAuth.user = { uid: 'u1', minorProtection: { isMinor: false } };
+    const tree = render();
+    expect(toggleOf(tree)).toBeUndefined();
+    act(() => tree.unmount());
+  });
+
+  it('is off until turned on, and saves to the account', async () => {
+    mockThankYous = true;
+    mockAuth.user = { uid: 'u1', minorProtection: { isMinor: false } };
+    const tree = render();
+    expect(toggleOf(tree)!.props.value).toBe(false);
+    await act(async () => { await toggleOf(tree)!.props.onValueChange(true); });
+    expect(UserService.updateShareGiftsGiven).toHaveBeenCalledWith('u1', true);
+    expect(mockAuth.updateShareGiftsGiven).toHaveBeenCalledWith(true);
+    act(() => tree.unmount());
+  });
 });

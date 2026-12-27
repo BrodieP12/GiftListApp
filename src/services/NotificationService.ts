@@ -139,6 +139,8 @@ export function resolveNavigationTarget(
     case 'gift_delivered':
     case 'claim_reminder':
     case 'occasion_reminder':
+    case 'occasion_changed':
+    case 'share_ask':
     case 'group_gift_started':
     case 'group_gift_bought':
     case 'group_gift_cancelled':

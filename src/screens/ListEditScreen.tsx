@@ -588,7 +588,7 @@ export const ListEditScreen = () => {
         <Text style={styles.label}>Shared With ({participants.length})</Text>
         {occasionsOn && occasion.kind && occasion.date && participants.length > 0 && (
           <Text style={styles.subLabel}>
-            Celebrating with someone on another day? Set it here, and you’ll see what they gave the day after.
+            Celebrating with someone on another day? Set it here. We’ll let them know.
           </Text>
         )}
         {participants.length > 0 ? (

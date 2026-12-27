@@ -116,6 +116,22 @@ export const DEFAULT_EVENT_CONFIGS: Record<NotificationEventType, NotificationEv
     bodyTemplate: '{{count}} gifts on the list are still unclaimed. Take a look?',
     includeActions: false,
   },
+  // Migration 036: the date of a list shared with you (or your own day) was
+  // set, moved or removed; and, the day after, whether to say what you gave.
+  occasion_changed: {
+    enabled: true,
+    kind: 'standard',
+    titleTemplate: '{{name}} changed the date of {{listTitle}}',
+    bodyTemplate: 'It’s now {{date}}.',
+    includeActions: false,
+  },
+  share_ask: {
+    enabled: true,
+    kind: 'standard',
+    titleTemplate: 'Tell {{name}} what you gave?',
+    bodyTemplate: 'It stays secret unless you say so. Tap to choose.',
+    includeActions: false,
+  },
   thank_you: {
     enabled: true,
     kind: 'standard',
@@ -358,6 +374,30 @@ export const NOTIFICATION_EVENT_META: NotificationEventMeta[] = [
       { key: 'occasion', label: 'Occasion', sample: 'Sam’s birthday' },
       { key: 'count', label: 'Unclaimed Gifts', sample: '5' },
     ],
+  },
+  {
+    type: 'occasion_changed',
+    label: 'Date Changes',
+    description: 'When the date of a list shared with you, or your own day for it, is set, moved or removed.',
+    icon: 'calendar-alt',
+    categoryId: 'list_activity',
+    supportsActions: false,
+    actionSummary: 'Tap to view the list',
+    variables: [
+      { key: 'name', label: 'Their Name', sample: 'Sam' },
+      { key: 'listTitle', label: 'List Title', sample: 'Christmas' },
+      { key: 'date', label: 'New Date', sample: 'December 25' },
+    ],
+  },
+  {
+    type: 'share_ask',
+    label: 'Say What You Gave',
+    description: 'The day after, asks whether to tell someone which gifts were from you. They’re never told unless you say so.',
+    icon: 'gift',
+    categoryId: 'list_activity',
+    supportsActions: false,
+    actionSummary: 'Tap to choose',
+    variables: [{ key: 'name', label: 'Their Name', sample: 'Sam' }],
   },
   {
     type: 'thank_you',

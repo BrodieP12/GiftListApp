@@ -48,6 +48,11 @@ export interface User {
    * children under 13 are never tracked, whatever this says.
    */
   analyticsOptOut?: boolean;
+  /**
+   * "Always tell people what I gave" (Settings › Privacy): once the day is
+   * over, a list's owner is told without asking each time (migration 036).
+   */
+  shareGiftsGiven?: boolean;
 
   /** Child-safety/compliance fields required before a minor can use sharing features. */
   minorProtection: {

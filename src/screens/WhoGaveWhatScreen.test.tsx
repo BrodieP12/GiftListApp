@@ -25,7 +25,6 @@ jest.mock('../services/ThankYouService', () => {
     ThankYouService: {
       getGiftGivers: jest.fn(),
       getOtherGifts: jest.fn(async () => []),
-      countItems: jest.fn(async () => 3),
       setThanked: jest.fn(async () => {}),
       sendThankYou: jest.fn(async () => 'c1'),
       addOtherGift: jest.fn(),
@@ -65,7 +64,7 @@ it('shows who gave what and how many are thanked', async () => {
   const tree = await render();
   const all = texts(tree);
   expect(all).toEqual(expect.arrayContaining(['Bike', 'from Jo', 'Book', 'from Kim', '1 of 2 thanked', 'Thanked', 'Thank']));
-  expect(all.join(' ')).toContain('1 item wasn’t given.');
+  expect(all.join(' ')).toContain('People choose whether to tell you what they gave');
   expect(all).toContain('Only you can see this page.');
 });
 
@@ -75,7 +74,19 @@ it('keeps the surprise before the day', async () => {
   expect(texts(tree)).toContain('Still a surprise');
 });
 
-it('says who is still to come instead of calling their gifts not given', async () => {
+it('says the same about missing gifts whatever was shared, so it can’t hint at a secret', async () => {
+  const note = async () => {
+    const tree = await render();
+    return [].concat(tree.root.find((n) => n.type === Text && n.props.testID === 'thanks-givers-choose').props.children).join('');
+  };
+  ThankYouService.getGiftGivers.mockResolvedValue([]);
+  const none = await note();
+  ThankYouService.getGiftGivers.mockResolvedValue([gift('i1', 'Bike', 'Jo'), gift('i2', 'Book', 'Kim')]);
+  expect(await note()).toBe(none);
+  expect(none).not.toMatch(/\d/);
+});
+
+it('says who is still to come', async () => {
   // A date far enough ahead to be after today, whenever this runs.
   const today = new Date();
   const day = (n: number) => toDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + n));
@@ -86,7 +97,6 @@ it('says who is still to come instead of calling their gifts not given', async (
   const all = texts(await render()).join(' ');
   expect(all).toContain('You’re still to celebrate with Kim (');
   expect(all).not.toContain('Jo (');
-  expect(all).not.toContain('given.');
 });
 
 it('sends a thank-you from the sheet and ticks the gift', async () => {

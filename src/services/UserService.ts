@@ -246,6 +246,14 @@ export const UserService = {
   },
 
   /**
+   * Saves "Always tell people what I gave" (migration 036).
+   * @throws {PostgrestError} On a database error.
+   */
+  async updateShareGiftsGiven(uid: string, always: boolean): Promise<void> {
+    await updateOwnProfile(uid, { share_gifts_given: always });
+  },
+
+  /**
    * Saves the user's notification preferences, filling in defaults for any
    * missing setting first.
    * @throws {PostgrestError} On a database error.
@@ -269,6 +277,7 @@ function mapRowToUser(row: any): User {
     preferredRetailers: Array.isArray(row.preferred_retailers) ? row.preferred_retailers : undefined,
     autoRefineDetails: typeof row.auto_refine_details === 'boolean' ? row.auto_refine_details : null,
     analyticsOptOut: row.analytics_opt_out === true,
+    shareGiftsGiven: row.share_gifts_given === true,
     notificationPreferences: row.notification_preferences
       ? mergeNotificationPreferences(row.notification_preferences)
       : undefined,
