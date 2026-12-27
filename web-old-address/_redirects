@@ -1,0 +1,5 @@
+# app.gifttrack.app, the web version's address until it moved to gifttrack.app
+# (docs/WEB_APP.md). Every page goes to the same page there; old invite links
+# (/list/CODE) and password-reset links keep working. 302, so that a rollback
+# isn't held up by browsers remembering the move.
+/*  https://gifttrack.app/:splat  302

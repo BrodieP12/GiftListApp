@@ -235,7 +235,7 @@ export const DashboardScreen = ({ navigation, route }: { navigation: DashboardNa
   const renderList = ({ item }: { item: GiftList }) => (
     <GiftListRow
       list={item}
-      onPress={() => navigation.navigate('ListDetail', { listId: item.id, ownerId: item.ownerId })}
+      onPress={() => navigation.navigate('ListDetail', { listId: item.id, ownerId: item.ownerId, shareCode: item.shareCode })}
       onDelete={item.ownerId === user?.uid ? handleDeletePress : undefined}
       showOccasion={occasionsOn}
     />

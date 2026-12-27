@@ -3,7 +3,7 @@
   "short_name": "GiftList",
   "description": "Make gift lists, share them with family and friends, and see what's already been claimed.",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/lists",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

@@ -32,6 +32,7 @@ import { applyItemView, itemCountLabel, ItemSort, PriceDirection } from '../util
 import { useItemInsights } from '../hooks/useItemInsights';
 import { FadeIn, Reveal, RotatingChevron } from '../components/common/Motion';
 import { goToConversation } from '../navigation/goToConversation';
+import { useListAddress } from '../navigation/webLinking';
 
 /** What the "Show" chips limit the list to: everything, a tag, unclaimed items, or broken links. */
 type ItemFilter = { kind: 'all' } | { kind: 'tag'; tag: string } | { kind: 'unclaimed' } | { kind: 'broken' };
@@ -95,7 +96,8 @@ type Props = StackScreenProps<AppStackParamList, 'ListDetail'>;
 
 /** Screen showing one list's items; see the file comment above. */
 export const ListDetailScreen = ({ route, navigation }: Props) => {
-  const { listId, ownerId } = route.params;
+  const { listId, ownerId, shareCode } = route.params;
+  useListAddress(navigation, listId, shareCode);
   const { user } = useAuth();
   const { colors } = useAppTheme();
   const styles = createStyles(colors);

@@ -1,13 +1,13 @@
 # The web version (iPhone without the App Store)
 
 GiftList also runs in a web browser, built from the same code as the
-Android app. iPhone users open **https://app.gifttrack.app** in Safari and
+Android app. iPhone users open **https://gifttrack.app** in Safari and
 add it to their home screen, where it gets its own icon and opens full
 screen like an app. This needs no Apple Developer account.
 
 ## How iPhone users install it
 
-1. Open https://app.gifttrack.app in **Safari** (other iPhone browsers can't
+1. Open https://gifttrack.app in **Safari** (other iPhone browsers can't
    install web apps on older iOS versions).
 2. Tap the **Share** button, then **Add to Home Screen**, then **Add**.
 3. Open GiftList from the new home-screen icon. They sign in once; the
@@ -22,45 +22,72 @@ On Android and computers, Chrome and Edge offer **Install app** in their menu
 
 | | |
 |---|---|
-| Host | Cloudflare Pages, project `giftlist-web` |
-| Address | https://app.gifttrack.app (also https://giftlist-web.pages.dev) |
-| DNS | `app` CNAME → `giftlist-web.pages.dev` in the gifttrack.app zone, proxied |
+| Host | Cloudflare Pages, project `gifttrack` |
+| Address | https://gifttrack.app |
+| Old address | https://app.gifttrack.app (project `giftlist-web`) redirects every page to gifttrack.app, from `web-old-address/` |
 | Deploys | `.github/workflows/deploy-web.yml`, run by hand |
 
-The website and invite pages at https://gifttrack.app are a separate Pages
-project (`gifttrack`, files in `web/`). The same workflow deploys them,
-after the app. Their home page and invite page offer the web version:
+The website and the app are one deployment:
 
-- **iPhone and computers:** an invite link (`gifttrack.app/list/CODE`) shows
-  the code and **Open GiftList in your browser**, which goes to
-  `app.gifttrack.app/list/CODE`.
-- **Android:** the app comes first, with the browser version as a second
-  choice.
+- **`/`** is the website's home page (`public/welcome.html`), which links to
+  the app and to Google Play. Someone already signed in goes to `/lists`.
+- **Every other path** that isn't a file opens the app: the build has no
+  `404.html`, so Pages serves `index.html`. `public/_redirects` holds the one
+  rule that puts the website at `/`.
 
-Pages serves `index.html` for any path that isn't a file, because the build
-has no `404.html`, so addresses such as `/reset-password` and `/list/CODE`
-open the app.
+### Addresses
 
-### Invite links in the web version
+`src/navigation/webRoutes.ts` maps addresses to screens, both ways:
 
-When the web version opens at `/list/CODE` or `/join/CODE`
-(`src/services/InviteLinks.ts`), it:
+| Address | Screen |
+|---|---|
+| `/lists` | My Lists |
+| `/CODE` | The list with that share code |
+| `/CODE/add`, `/CODE/edit`, `/CODE/items/ID`, `/CODE/who-gave-what` | That list's pages (owner only) |
+| `/lists/ID` | A private list, which has no code (same pages under it) |
+| `/exchanges/ID` | A gift exchange |
+| `/friends` | Friends |
+| `/messages`, `/messages/new`, `/messages/ID`, `/messages/ID/details` | Messages |
+| `/account` | Profile |
+| `/account/settings` | Settings |
+| `/account/settings/…` | `lists`, `appearance`, `features`, `notifications`, `privacy`, `archived`, `account`, `deliveries`, `deliveries/email` |
+| `/login`, `/signup`, `/forgot-password`, `/reset-password` | Signed out |
 
-1. Takes the code out of the address bar at once and keeps it in the
-   browser for up to 7 days.
-2. Waits for the person to sign in or create an account, even if they
-   confirm their email in a new tab.
-3. Opens **Join List** with the code filled in. Joining is still their tap.
+`/list/CODE` and `/join/CODE`, shared before, open `/CODE`.
 
-Like on phones, this only happens while the `invite-links` PostHog flag is
-on.
+When adding a screen, add its address there (and to `webRoutes.test.ts`); one
+without an address shows `/lists`. Keep fixed addresses lower case. A new
+first part that is seven letters, like `account`, is safe because fixed
+addresses win over codes.
+
+### Opening a list's address
+
+`ListLinkScreen` looks the list up. If you're on it, it opens. Otherwise My
+Lists opens with **Join List** and the code filled in; joining is still a tap.
+
+Someone signed out sees the sign-in screen at that same address (`/CODE` stays
+in the address bar). The page is kept in the browser and opened once they've
+signed in or created an account: an invite for 7 days, even if
+they confirm their email in a new tab, and any other page for an hour
+(`src/navigation/webLinking.ts`).
+
+These addresses always work. The `invite-links` PostHog flag only decides
+whether share messages carry the link, and whether phones open it.
+
+On Android, `gifttrack.app/CODE` opens the app from the first store build made
+after this change, on Android 12 or later (`app.config.js`). Elsewhere it opens
+in the browser. `/.well-known/assetlinks.json` (in `public/`) lists the
+SHA-256 fingerprints Android checks, from Play Console › App integrity › App
+signing. If a key is added or changed there, add its fingerprint, upper case
+with colons. [Google's checker](https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://gifttrack.app&relation=delegate_permission/common.handle_all_urls)
+shows what it reads.
 
 ## Deploying
 
 1. Merge to `main`.
 2. GitHub → **Actions** → **Deploy web app** → **Run workflow** on `main`.
-   This deploys the app to app.gifttrack.app, then `web/` to gifttrack.app
-   (without `web/README.md`).
+   This deploys the website and app to gifttrack.app, then the redirect to
+   app.gifttrack.app.
 
 The workflow runs the type check and tests, pulls the app's settings from
 EAS's **production** environment (`eas env:pull`, the same Supabase, PostHog
@@ -70,7 +97,7 @@ and Sentry values the store build uses, so feature flags match), builds with
 never uploads a `node_modules` folder, and the icon fonts are in it) and
 uploads `dist/` with Wrangler. It takes
 a few minutes. A deploy can be rolled back in the Cloudflare dashboard:
-Workers & Pages → giftlist-web → Deployments → an older one → Rollback.
+Workers & Pages → gifttrack → Deployments → an older one → Rollback.
 
 An OTA update (`eas update`) does **not** update the web version, and a web
 deploy doesn't touch phones. Run both when a change should reach everyone.
@@ -89,7 +116,7 @@ secret**:
 `EXPO_TOKEN` is already there for OTA updates.
 
 Supabase → Authentication → URL Configuration → **Redirect URLs**: add
-`https://app.gifttrack.app/reset-password`. Without it, password-reset emails
+`https://gifttrack.app/reset-password`. Without it, password-reset emails
 sent from the web version link to the Site URL instead.
 
 ## Building and running it yourself
@@ -109,7 +136,10 @@ production` writes one.
 `npx expo export` uses `public/index.html` as the page and copies the rest of
 `public/` beside it:
 
-- `index.html`: the page, with the home-screen tags (manifest, icon, name,
+- `welcome.html`, `welcome.css`: the website's home page.
+- `_redirects`: puts that page at `/`.
+- `.well-known/assetlinks.json`: lets the Android app open invite links.
+- `index.html`: the app's page, with the home-screen tags (manifest, icon, name,
   status bar, theme colour) and a dark background so dark mode doesn't flash
   white while loading.
 - `manifest.webmanifest`: the install name, icons and full-screen mode.
@@ -134,7 +164,7 @@ Code picks a web file over the phone one when it exists (`X.web.tsx` beside
 | Delete a list | A bin button on computers (no swipe with a mouse) |
 | Add to calendar | Downloads an `.ics` file: `src/services/calendarFile.ts` |
 | Password reset links | Open `/reset-password` on the web address |
-| Invite links | Open `/list/CODE` on the web address, kept through sign-in (see above) |
+| Invite links | Open `/CODE` on the web address, kept through sign-in (see above) |
 | Photos from a pasted link | Downloaded by the `link-photo` Edge Function (browsers can't read most stores' photos), then resized and moderated like a picked photo |
 | Shake to send feedback | Off; use Profile → Send Feedback |
 | Share to GiftList from other apps | Not available |

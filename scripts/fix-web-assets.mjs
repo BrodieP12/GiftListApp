@@ -5,7 +5,7 @@
 // Expo puts assets from packages (the @expo/vector-icons fonts, React
 // Navigation's back-arrow images) under dist/assets/node_modules/. Wrangler's
 // `pages deploy` never uploads a folder named node_modules, so on
-// app.gifttrack.app every icon was missing. This moves that folder to
+// the live site every icon was missing. This moves that folder to
 // dist/assets/vendor/ and rewrites the paths in the built files to match.
 
 import fs from 'node:fs';

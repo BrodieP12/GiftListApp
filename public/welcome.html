@@ -5,14 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GiftList</title>
   <meta name="description" content="Make gift lists, share them with family and friends, and never get a duplicate gift again.">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/welcome.css">
+  <script>
+    // The website's home page, served at / (see _redirects). People already
+    // signed in go straight to their lists, as does anything addressed to the
+    // app: a tapped notification, or a link from a GiftList email.
+    (function () {
+      var forApp = /[?&]notification=/.test(location.search) || /[#&](access_token|error|error_code)=/.test(location.hash);
+      try {
+        for (var i = 0; !forApp && i < localStorage.length; i++) {
+          forApp = /^sb-.+-auth-token$/.test(localStorage.key(i));
+        }
+      } catch (e) { /* storage blocked: show the page */ }
+      if (forApp) location.replace('/lists' + location.search + location.hash);
+    })();
+  </script>
 </head>
 <body>
   <main>
     <div class="icon" aria-hidden="true">🎁</div>
     <h1>GiftList</h1>
     <p>Make gift lists, share them with family and friends, and let them quietly claim what they’re buying, so nobody gets the same gift twice.</p>
-    <a class="button" href="https://app.gifttrack.app/">Use GiftList in your browser</a>
+    <a class="button" href="/login">Use GiftList in your browser</a>
     <a class="button secondary" href="https://play.google.com/apps/testing/com.brodiepasker.giftlistapp">Get GiftList for Android</a>
     <p class="small">Works on iPhone, iPad and computers, with nothing to install. On iPhone, tap Share, then Add to Home Screen to keep it like an app.</p>
     <p class="small">The Android app is in testing: the link above lets you join and install it from Google Play.</p>

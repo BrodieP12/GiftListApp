@@ -1,0 +1,4 @@
+# Cloudflare Pages. The website's home page is at /, and every other path that
+# isn't a file opens the app (index.html), because there is no 404.html.
+# Status 200 keeps the address as it is.
+/  /welcome  200

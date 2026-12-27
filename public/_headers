@@ -12,6 +12,12 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Android fetches this to check that GiftList may open the site's links; it
+# must be plain JSON, with no redirect.
+/.well-known/assetlinks.json
+  Content-Type: application/json
+  Access-Control-Allow-Origin: *
+
 /manifest.webmanifest
   Content-Type: application/manifest+json
 

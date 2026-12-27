@@ -9,7 +9,7 @@
  * which turns every shared list into a way to grow the user base.
  *
  * With the `invite-links` flag on, the message also carries a tappable link
- * (https://gifttrack.app/list/CODE, see InviteLinks) that opens the list's
+ * (https://gifttrack.app/CODE, see InviteLinks) that opens the list's
  * Join screen, or a page with the code and an install link for anyone
  * without the app.
  *

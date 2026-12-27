@@ -17,6 +17,7 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import DateTimePicker from '../components/common/DatePicker';
 
 // Services
+import { pendingPage } from '../navigation/webLinking';
 import { AuthService } from '../services/AuthService';
 import {
   UserService,
@@ -254,6 +255,8 @@ export const CreateProfile = ({ navigation }: any) => {
     }
 
     setIsSubmitting(true);
+    // Read now: signing in opens it, which can happen before this finishes.
+    const cameFromPage = pendingPage() !== null;
     // No analytics until the saved profile says whether this is a child's account.
     beginSignUp();
     try {
@@ -281,7 +284,9 @@ export const CreateProfile = ({ navigation }: any) => {
       await WhatsNewService.markSeen(latestKeyFor(UpdateService.getCurrentVersion()));
       // Sent by finishSignUp below, unless the account is under 13.
       AnalyticsConsent.capture('signed_up');
-      Alert.alert('Success', 'Account created successfully!');
+      // Signed up from an invite in the web version: Join List is already open,
+      // and would cover this and any message after it.
+      if (!(cameFromPage && authUser.signedIn)) Alert.alert('Success', 'Account created successfully!');
     } catch (error: any) {
       CrashLogger.error(error);
       Alert.alert('Registration Failed', error.message || "An unexpected error occurred.");
