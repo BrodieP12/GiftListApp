@@ -179,7 +179,7 @@ export const ConversationScreen = ({ route, navigation }: Props) => {
       );
       return;
     }
-    navigation.navigate('ListsTab' as any, { screen: 'ListDetail', params: { listId: list.id, ownerId: list.ownerId } } as any);
+    navigation.navigate('ListsTab' as any, { screen: 'ListDetail', params: { listId: list.id, ownerId: list.ownerId, shareCode: list.shareCode } } as any);
   };
 
   /** Renders one chat bubble, right-aligned for the user's own messages. */

@@ -21,10 +21,10 @@ const googleServicesFile = isE2E
   : process.env.GOOGLE_SERVICES_JSON ||
     (fs.existsSync(localGoogleServices) ? './google-services.json' : undefined);
 
-// Tappable invite links (https://gifttrack.app/list/<code>, see
+// Tappable invite links (https://gifttrack.app/<code>, see
 // src/services/InviteLinks.ts) need the host baked into the build as a
-// verified Android App Link; a new host needs a new store build. The site in
-// web/ serves /.well-known/assetlinks.json there, which Android checks when
+// verified Android App Link; a new host needs a new store build. The site
+// (public/) serves /.well-known/assetlinks.json there, which Android checks when
 // the app is installed or updated. Whether the app makes and reads invite
 // links is the `invite-links` PostHog flag. EXPO_PUBLIC_INVITE_LINK_HOST
 // overrides the host (e.g. for a staging domain).
@@ -36,6 +36,10 @@ const inviteLinkFilters = inviteLinkHost
         action: 'VIEW',
         autoVerify: true,
         data: [
+          // gifttrack.app/ABC1234. Upper case only, so pages such as /account
+          // stay in the browser. Android 12 and later; older versions skip
+          // this line and open only the longer links below, shared before.
+          { scheme: 'https', host: inviteLinkHost, pathAdvancedPattern: '/[A-Z0-9]{7}' },
           { scheme: 'https', host: inviteLinkHost, pathPrefix: '/list/' },
           { scheme: 'https', host: inviteLinkHost, pathPrefix: '/join/' },
         ],

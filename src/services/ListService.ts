@@ -111,6 +111,24 @@ export const ListService = {
   },
 
   /**
+   * Fetches a list by its share code, if the caller owns it or has joined it.
+   *
+   * @returns The list, or `null` if no list has the code or the caller isn't
+   *   on it yet (RLS hides it).
+   * @throws {PostgrestError} On any other database error.
+   */
+  async findListByCode(shareCode: string): Promise<GiftList | null> {
+    const { data, error } = await supabase
+      .from('lists')
+      .select('*')
+      .eq('share_code', shareCode.toUpperCase())
+      .maybeSingle();
+
+    if (error) throw error;
+    return data ? mapRowToList(data) : null;
+  },
+
+  /**
    * Partially updates a list. Only the fields present in `updates` change.
    *
    * Sharing: `isPrivate: true` clears the share code. `isPrivate: false`

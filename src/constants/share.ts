@@ -3,7 +3,7 @@
  *
  * Links used when a list is shared outside the app (text, email, WhatsApp…).
  *
- * APP_WEBSITE_URL is GiftList's website (web/index.html). Share messages send
+ * APP_WEBSITE_URL is GiftList's website (public/welcome.html). Share messages send
  * people who don't have GiftList yet there rather than straight to the Play
  * tester sign-up: the site explains the app and links on to the right place
  * to install it, so the store link can change without a new app build.

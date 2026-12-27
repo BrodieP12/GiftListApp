@@ -18,6 +18,7 @@ import { AuthStackParamList } from '../navigation/AppNavigator';
 import { useAppTheme, ThemeColors } from '../theme/ThemeContext';
 import { CrashLogger } from '../services/LoggingService';
 import { AnalyticsConsent } from '../services/AnalyticsConsent';
+import { InviteNotice } from '../components/common/InviteNotice';
 
 /** Navigation prop type for the Login screen. */
 type LoginScreenNavigationProp = StackNavigationProp<AuthStackParamList, 'Login'>;
@@ -91,6 +92,7 @@ export const LoginScreen = ({ navigation }: LoginScreenProps) => {
       extraScrollHeight={20}
     >
       <View style={styles.content}>
+        <InviteNotice />
         <Text style={styles.title}>Welcome Back</Text>
         <Text style={styles.subtitle}>Sign in to view your lists.</Text>
 

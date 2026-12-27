@@ -37,13 +37,13 @@ export const passwordResetRedirectUrl = (webOrigin: string | undefined = current
 
 /**
  * In the web version, takes an opened reset link's tokens out of the
- * address bar (leaving the site's home page), so they aren't kept in the
+ * address bar (leaving the sign-in page), so they aren't kept in the
  * browser's history and a reload doesn't try the used link again. Does
  * nothing on phones.
  */
 export const clearResetLinkFromAddressBar = (): void => {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/login');
 };
 
 /** What an opened password-reset link contains: tokens to recover, or an error to show. */

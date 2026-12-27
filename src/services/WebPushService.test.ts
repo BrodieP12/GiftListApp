@@ -62,7 +62,7 @@ function fakeBrowser(options: { userAgent?: string; standalone?: boolean; permis
     standalone: options.standalone,
   };
   const win: Record<string, unknown> = {
-    location: { href: 'https://app.gifttrack.app/' },
+    location: { href: 'https://gifttrack.app/' },
     history: { state: null, replaceState: jest.fn() },
     matchMedia: () => ({ matches: options.standalone === true }),
   };
@@ -193,12 +193,12 @@ describe('onNotificationClick', () => {
   it('passes on the tap that opened the app and clears it from the address', () => {
     const browser = fakeBrowser();
     browser.win.location = {
-      href: 'https://app.gifttrack.app/?notification=' + encodeURIComponent('{"eventType":"new_message","conversationId":"c1"}'),
+      href: 'https://gifttrack.app/lists?notification=' + encodeURIComponent('{"eventType":"new_message","conversationId":"c1"}'),
     };
     const onClick = jest.fn();
     WebPushService.onNotificationClick(onClick);
     expect(onClick).toHaveBeenCalledWith({ eventType: 'new_message', conversationId: 'c1' });
-    expect((browser.win.history as any).replaceState).toHaveBeenCalledWith(null, '', '/');
+    expect((browser.win.history as any).replaceState).toHaveBeenCalledWith(null, '', '/lists');
   });
 
   it('passes on taps from the service worker while open, and ignores other messages', () => {
@@ -217,7 +217,7 @@ describe('onNotificationClick', () => {
 
   it('ignores a broken address', () => {
     const browser = fakeBrowser();
-    browser.win.location = { href: 'https://app.gifttrack.app/?notification=%7Bnot-json' };
+    browser.win.location = { href: 'https://gifttrack.app/?notification=%7Bnot-json' };
     const onClick = jest.fn();
     WebPushService.onNotificationClick(onClick);
     expect(onClick).not.toHaveBeenCalled();

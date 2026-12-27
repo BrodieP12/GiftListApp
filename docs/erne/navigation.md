@@ -183,10 +183,11 @@ The Notifications tile has `visible: flags => flags.notifications`.
 
 ## Deep links
 
-`app.json` registers the URL scheme `giftlistapp`. There is still **no `linking` prop** on `NavigationContainer`,
-so React Navigation doesn't route URLs to screens.
+On the web, `NavigationContainer` gets a `linking` prop (`webLinking.ts`), so every screen has an address; see
+[WEB_APP.md](../WEB_APP.md#addresses).
 
-The one supported link is the password-reset redirect, `giftlistapp://reset-password`
+On phones `linking` is undefined, and React Navigation doesn't route URLs to screens. `app.json` registers the URL
+scheme `giftlistapp`. Invite links are handled by `InviteLinks.ts`. The other supported link is the password-reset redirect, `giftlistapp://reset-password`
 (`PASSWORD_RESET_REDIRECT_URL`, `src/services/PasswordResetLink.ts:16`). `useAuth` handles it itself:
 1. It listens with `Linking.getInitialURL()` (`useAuth.ts:220`) and `Linking.addEventListener('url')` (`:223`).
 2. It parses the URL fragment with `parseResetLink` (`:204`).

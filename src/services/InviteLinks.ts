@@ -8,11 +8,13 @@
  * - `giftlistapp://list/ABC1234`: the app's own scheme. Works in every
  *   build, but most messaging apps don't make it tappable, so it suits QR
  *   codes rather than messages.
- * - `https://gifttrack.app/list/ABC1234`: an Android App Link, tappable
- *   everywhere. The host is baked into the build (app.config.js, from
- *   1.1.0) and serves `/.well-known/assetlinks.json` for this app (web/).
- *   Without the app, the link opens a page there with the code and a link
- *   to install.
+ * - `https://gifttrack.app/ABC1234`: the list's address in the web version
+ *   and an Android App Link, tappable everywhere. The host is baked into the
+ *   build (app.config.js) and serves `/.well-known/assetlinks.json` for this
+ *   app (public/). Without the app, it opens in the browser. The longer
+ *   `/list/ABC1234` and `/join/ABC1234`, shared before, still work, and are
+ *   the only ones that open the app in builds up to 1.1.0 (versionCode 22)
+ *   and on Android 11 and older.
  *
  * All of it is behind the `invite-links` PostHog flag: while it's off, share
  * messages carry only the code and opened links are ignored, so the domain
@@ -21,11 +23,8 @@
  * Opening a link only fills in the code on the Join screen; joining is still
  * the user's tap, so a link can't add someone to a list unseen.
  *
- * The web version (app.gifttrack.app) also opens its own `/list/CODE` and
- * `/join/CODE` addresses: the invite page on gifttrack.app sends people
- * without the Android app there. The code is kept in the browser until the
- * person is signed in, so it survives signing up (whose confirmation email
- * may open in a new tab), and taken out of the address bar straight away.
+ * The web version doesn't use this: there, a list's address is one of the
+ * app's pages (navigation/webRoutes).
  */
 import { useEffect, useRef } from 'react';
 import { Linking, Platform } from 'react-native';
@@ -35,6 +34,7 @@ import { posthog } from '../config/posthog';
 import { FeatureFlags } from '../hooks/useFlag';
 
 const APP_SCHEME = 'giftlistapp';
+const ANDROID_PACKAGE = 'com.brodiepasker.giftlistapp';
 const SHARE_CODE = /^[A-Z0-9]{7}$/;
 
 /** The host invite links use (app.config.js `extra.inviteLinkHost`); null if none. */
@@ -59,79 +59,22 @@ export function parseInviteLink(url: string | null | undefined, host = inviteLin
   const match =
     new RegExp(`^${APP_SCHEME}://(?:list|join)/([^/?#]+)`, 'i').exec(url) ??
     (host ? new RegExp(`^https://${host.replace(/\./g, '\\.')}/(?:list|join)/([^/?#]+)`, 'i').exec(url) : null);
-  const code = match?.[1]?.toUpperCase() ?? null;
+  const code = match?.[1]?.toUpperCase() ?? bareCode(url, host);
   return code && SHARE_CODE.test(code) ? code : null;
 }
 
-/**
- * The share code in a link to the web version's own site (`origin`, such as
- * `https://app.gifttrack.app`), or null. Separate from parseInviteLink so
- * the web version accepts its own address whichever host it is served on,
- * without phones accepting it.
- */
-export function parseWebInviteLink(url: string | null | undefined, origin: string | undefined): string | null {
-  if (!url || !origin) return null;
-  const prefix = origin.toLowerCase() + '/';
-  if (!url.toLowerCase().startsWith(prefix)) return null;
-  const match = /^(?:list|join)\/([^/?#]+)/i.exec(url.slice(prefix.length));
-  const code = match?.[1]?.toUpperCase() ?? null;
-  return code && SHARE_CODE.test(code) ? code : null;
-}
-
-const PENDING_KEY = 'giftlist.pendingInvite';
-/** How long a web invite waits for its opener to sign in. */
-export const PENDING_INVITE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-
-const webStorage = (): Storage | null => {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
-  try {
-    return window.localStorage ?? null;
-  } catch {
-    return null; // storage blocked (some private-browsing modes)
-  }
-};
-
-/**
- * Web only: if the page was opened at an invite address, keeps the code for
- * after sign-in and puts the address bar back to the home page (so a reload
- * or a shared screenshot doesn't carry it). Returns the code, or null.
- */
-export function stashWebInvite(url: string | null | undefined, now = Date.now()): string | null {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
-  const code = parseWebInviteLink(url, window.location.origin);
-  if (!code) return null;
-  try {
-    webStorage()?.setItem(PENDING_KEY, JSON.stringify({ code, at: now }));
-  } catch {
-    // Without storage the code still reaches the app in this tab, below.
-  }
-  window.history.replaceState(window.history.state, '', '/');
-  return code;
-}
-
-/** Web only: takes the kept invite code, if one is waiting and still fresh. */
-export function takeWebInvite(now = Date.now()): string | null {
-  const storage = webStorage();
-  if (!storage) return null;
-  try {
-    const raw = storage.getItem(PENDING_KEY);
-    if (!raw) return null;
-    storage.removeItem(PENDING_KEY);
-    const { code, at } = JSON.parse(raw) as { code?: unknown; at?: unknown };
-    if (typeof code !== 'string' || !SHARE_CODE.test(code)) return null;
-    if (typeof at !== 'number' || now - at > PENDING_INVITE_MAX_AGE_MS || at > now + 60_000) return null;
-    return code;
-  } catch {
-    return null;
-  }
-}
+/** The code in `https://host/ABC1234`. Upper case only: `/account` and `/friends` are pages. */
+const bareCode = (url: string, host: string | null): string | null =>
+  host && url.toLowerCase().startsWith(`https://${host}/`)
+    ? /^([A-Z0-9]{7})\/?(?:[?#]|$)/.exec(url.slice(`https://${host}/`.length))?.[1] ?? null
+    : null;
 
 /**
  * The link to share for a list's code: an https App Link once a host is set
  * up, otherwise null (callers keep sharing the code as text).
  */
 export function buildInviteLink(shareCode: string, host = inviteLinkHost()): string | null {
-  return host ? `https://${host}/list/${shareCode.toUpperCase()}` : null;
+  return host ? `https://${host}/${shareCode.toUpperCase()}` : null;
 }
 
 /** The app-scheme link for a list's code, for QR codes. */
@@ -140,47 +83,38 @@ export function buildAppInviteLink(shareCode: string): string {
 }
 
 /**
+ * For an Android browser: opens the list in the installed app, or
+ * `fallbackUrl` when it isn't installed.
+ */
+export function buildAndroidAppLink(shareCode: string, fallbackUrl: string): string {
+  return `intent://list/${shareCode.toUpperCase()}#Intent;scheme=${APP_SCHEME};package=${ANDROID_PACKAGE};` +
+    `S.browser_fallback_url=${encodeURIComponent(fallbackUrl)};end`;
+}
+
+/**
  * Listens for invite links (the one that opened the app, and any while it
  * runs) and calls `onInvite` with the share code. Pass `enabled` false while
  * signed out; a link that opened the app is then handled once signed in.
+ * Phones only.
  */
 export function useInviteLinks(onInvite: (shareCode: string) => void, enabled: boolean) {
   const onInviteRef = useRef(onInvite);
   onInviteRef.current = onInvite;
   const handledInitial = useRef(false);
-  // Web: the code from an invite address this tab opened at, until handled.
-  const webInitial = useRef<string | null>(null);
-
-  // Web: catch an invite address at once, signed in or not, so it is kept
-  // through sign-in or sign-up and leaves the address bar.
-  useEffect(() => {
-    // Synchronous, so it has run before the effect below on the first render.
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    webInitial.current = stashWebInvite(window.location.href);
-  }, []);
 
   useEffect(() => {
-    if (!enabled) return;
-    const open = (code: string, https: boolean) => {
-      posthog?.capture('invite_link_opened', { https, web: Platform.OS === 'web' });
-      onInviteRef.current(code);
-    };
+    if (!enabled || Platform.OS === 'web') return;
     const handle = (url: string | null) => {
       const code = parseInviteLink(url);
-      if (code) open(code, Boolean(url?.startsWith('https://')));
+      if (!code) return;
+      posthog?.capture('invite_link_opened', { https: Boolean(url?.startsWith('https://')), web: false });
+      onInviteRef.current(code);
     };
     if (!handledInitial.current) {
       handledInitial.current = true;
-      if (Platform.OS === 'web') {
-        // The kept code (this tab's, or one from a tab that signed up).
-        const code = takeWebInvite() ?? webInitial.current;
-        webInitial.current = null;
-        if (code) open(code, true);
-      } else {
-        Linking.getInitialURL()
-          .then(handle)
-          .catch((error) => CrashLogger.error(error, 'useInviteLinks.getInitialURL'));
-      }
+      Linking.getInitialURL()
+        .then(handle)
+        .catch((error) => CrashLogger.error(error, 'useInviteLinks.getInitialURL'));
     }
     const subscription = Linking.addEventListener('url', ({ url }) => handle(url));
     return () => subscription.remove();

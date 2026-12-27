@@ -78,7 +78,7 @@ self.addEventListener('notificationclick', (event) => {
       }
       // Not open: start it with what was tapped in the address, which the app
       // reads once and then clears.
-      const url = new URL('/', self.location.origin);
+      const url = new URL('/lists', self.location.origin);
       url.searchParams.set('notification', JSON.stringify(data));
       await self.clients.openWindow(url.href);
     })()

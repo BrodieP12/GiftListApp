@@ -33,6 +33,8 @@ import { useThemedHeaderOptions } from '../theme/decor/useThemedHeaderOptions';
 import { navigationIntegration } from '../services/sentry';
 import { ShareIntentHandler } from '../components/common/ShareIntentHandler';
 import { useInviteLinks } from '../services/InviteLinks';
+import { useReturnToPage, webLinking } from './webLinking';
+import type { ListLinkParams } from './webRoutes';
 import { FeatureFlags, useFlag } from '../hooks/useFlag';
 import { LoginScreen } from '../screens/LoginScreen';
 import { CreateProfile } from '../screens/CreateProfile';
@@ -40,6 +42,7 @@ import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
 import { SetNewPasswordScreen } from '../screens/SetNewPasswordScreen';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import { ListDetailScreen } from '../screens/ListDetailScreen';
+import { ListLinkScreen } from '../screens/ListLinkScreen';
 import { ItemFormScreen } from '../screens/ItemFormScreen';
 import { ListEditScreen } from '../screens/ListEditScreen';
 import { WhoGaveWhatScreen } from '../screens/WhoGaveWhatScreen';
@@ -84,7 +87,10 @@ export type RecoveryStackParamList = {
 export type AppStackParamList = {
   /** `joinCode`: from an invite link; opens the Join modal with it filled in. */
   Dashboard: { joinCode?: string } | undefined;
-  ListDetail: { listId: string; ownerId: string };
+  /** `shareCode` gives the web version the list's address; screens don't need to pass it. */
+  ListDetail: { listId: string; ownerId: string; shareCode?: string | null };
+  /** Web only: a list's address, before the list has been looked up. */
+  ListLink: ListLinkParams;
   /** `shared`: something another app shared to GiftList (see `SharedContent`). */
   AddItem: { listId: string; shared?: SharedItemDraft };
   EditItem: { listId: string; itemId: string };
@@ -123,6 +129,9 @@ export type TabParamList = {
   MessagesTab: undefined;
   ProfileTab: undefined;
 };
+
+// The web version's addresses (undefined on phones).
+const linking = webLinking();
 
 const AuthStack = createStackNavigator<AuthStackParamList>();
 const AppStack = createStackNavigator<AppStackParamList>();
@@ -176,6 +185,7 @@ const ListsStack = () => {
     <AppStack.Navigator screenOptions={headerOptions}>
       <AppStack.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'My Lists' }} />
       <AppStack.Screen name="ListDetail" component={ListDetailScreen} options={{ title: 'List Details' }} />
+      <AppStack.Screen name="ListLink" component={ListLinkScreen} options={{ title: 'List Details' }} />
       <AppStack.Screen name="AddItem" component={ItemFormScreen} options={{ presentation: 'modal', title: 'Add Item' }} />
       <AppStack.Screen name="EditItem" component={ItemFormScreen} options={{ presentation: 'modal', title: 'Edit Item' }} />
       <AppStack.Screen name="ListEdit" component={ListEditScreen} options={{ title: 'Edit List' }} />
@@ -362,6 +372,11 @@ export const RootNavigator = () => {
   }, []);
   const inviteLinksOn = useFlag(FeatureFlags.inviteLinks);
   useInviteLinks(openInvite, inviteLinksOn && !loading && Boolean(user) && !isRecoveringPassword);
+  // Web: a page opened signed out opens once signed in.
+  const returnToPage = useReturnToPage(
+    navigationRef,
+    loading ? 'loading' : user && !isRecoveringPassword ? 'signed-in' : 'signed-out',
+  );
 
   if (loading) {
     return (
@@ -401,12 +416,14 @@ export const RootNavigator = () => {
     <NavigationContainer
       theme={navTheme}
       ref={navigationRef}
+      linking={linking}
       // Web only: keep the browser tab titled "GiftList" rather than each
       // screen's internal route name.
       documentTitle={{ formatter: () => 'GiftList' }}
       onReady={() => {
         navigationIntegration.registerNavigationContainer(navigationRef);
         if (pendingInvite.current) openInvite(pendingInvite.current);
+        returnToPage();
         posthog?.screen(navigationRef.current?.getCurrentRoute()?.name);
       }}
       onStateChange={() => {
