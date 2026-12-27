@@ -1,4 +1,4 @@
-import { parseInviteLink, buildInviteLink, buildAppInviteLink, buildAndroidAppLink, inviteLinksEnabled } from './InviteLinks';
+import { parseInviteLink, buildInviteLink, buildAppInviteLink, inviteLinksEnabled } from './InviteLinks';
 
 const mockIsFeatureEnabled = jest.fn();
 jest.mock('../config/posthog', () => ({
@@ -47,13 +47,6 @@ describe('building links', () => {
   it('makes app-scheme links that parse back', () => {
     expect(parseInviteLink(buildAppInviteLink('abc1234'))).toBe('ABC1234');
   });
-});
-
-it('makes an Android link that opens the app, or a page without it', () => {
-  expect(buildAndroidAppLink('abc1234', 'https://gifttrack.app')).toBe(
-    'intent://list/ABC1234#Intent;scheme=giftlistapp;package=com.brodiepasker.giftlistapp;' +
-      'S.browser_fallback_url=https%3A%2F%2Fgifttrack.app;end',
-  );
 });
 
 describe('inviteLinksEnabled', () => {

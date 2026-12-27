@@ -5,12 +5,12 @@
  * has the addresses). Does nothing on phones, whose links are handled by
  * `InviteLinks` and `useAuth`.
  *
- * Someone who opens a page signed out sees the sign-in screen first. The
- * page they came for is kept in the browser and opened once they're in: an
- * invite (a list's address) for a week, because signing up can finish in
+ * Someone who opens a page signed out sees the sign-in screen at that same
+ * address (gifttrack.app/CODE for an invite). The page is kept in the browser
+ * and opened once they've signed in or created an account: an invite (a list's address) for a week, because signing up can finish in
  * another tab after confirming an email, and any other page for an hour.
  */
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import type { LinkingOptions } from '@react-navigation/native';
 import { ListService } from '../services/ListService';
@@ -18,13 +18,28 @@ import { listLinkFromPath, needsSignIn, NavState, pathFromState, stateFromPath }
 
 const isWeb = () => Platform.OS === 'web' && typeof window !== 'undefined';
 
+// Whether pages need signing in for right now; set by useReturnToPage.
+let signedOut = false;
+// The page this tab was opened at, waiting for sign-in. Also covers browsers
+// that won't store it.
+let pendingInTab: string | null = null;
+
 /** `linking` for NavigationContainer on the web; undefined on phones. */
 export const webLinking = (): LinkingOptions<any> | undefined =>
   isWeb()
     ? {
         prefixes: [],
-        getStateFromPath: (path) => stateFromPath(path) as any,
-        getPathFromState: (state) => pathFromState(state as NavState),
+        getStateFromPath: (path) => {
+          if (signedOut && needsSignIn(path)) {
+            rememberPage(path);
+            return stateFromPath('/login') as any;
+          }
+          return stateFromPath(path) as any;
+        },
+        getPathFromState: (state) => {
+          const path = pathFromState(state as NavState);
+          return path === '/login' && pendingInTab ? pendingInTab : path;
+        },
       }
     : undefined;
 
@@ -41,12 +56,13 @@ const storage = (): Storage | null => {
   }
 };
 
-// The page asked for, for browsers that won't store it.
-let pendingInTab: string | null = null;
-
-/** Keeps `path` for after sign-in, if it's a page that needs it. */
+/**
+ * Keeps `path` for after sign-in, if it's a page that needs it. Not My Lists:
+ * that opens anyway, and it is where the confirmation email's link leads, so
+ * it must not replace the invite someone signed up from.
+ */
 export function rememberPage(path: string, now = Date.now()): void {
-  if (!isWeb() || !needsSignIn(path)) return;
+  if (!isWeb() || !needsSignIn(path) || pathFromState(stateFromPath(path)!) === '/lists') return;
   pendingInTab = path;
   try {
     storage()?.setItem(PENDING_KEY, JSON.stringify({ path, at: now }));
@@ -85,34 +101,24 @@ export function takePendingPage(now = Date.now()): string | null {
   return path;
 }
 
-/** The share code of the invite waiting for sign-in, if that's what is waiting. */
-export function pendingInviteCode(now = Date.now()): string | null {
-  const path = pendingPage(now);
-  return (path && listLinkFromPath(path)?.code) || null;
-}
-
 /**
- * Remembers the page this tab was opened at when nobody is signed in, and
- * returns a function that opens it: call it when navigation is ready and
- * whenever someone signs in.
+ * Tells the addresses above whether someone is signed in, and returns a
+ * function that opens the page waiting for sign-in: call it when navigation
+ * is ready (it also runs whenever someone signs in).
  */
 export function useReturnToPage(navigationRef: { current: any }, status: 'loading' | 'signed-out' | 'signed-in') {
-  // Read before navigation rewrites the address for the sign-in screen.
-  const [openedAt] = useState(() => (isWeb() ? window.location.pathname : null));
-  // Set while rendering, so sign-in can already show the invite. Repeating it is harmless.
-  const [remembered, setRemembered] = useState(false);
-  if (openedAt && !remembered && status !== 'loading') {
-    setRemembered(true);
-    if (status === 'signed-out') rememberPage(openedAt);
-  }
+  // Set while rendering: navigation reads the address as soon as it mounts.
+  signedOut = status === 'signed-out';
 
   const open = () => {
     const nav = navigationRef.current;
     if (!isWeb() || status !== 'signed-in' || !nav?.isReady?.()) return;
-    // Opened signed in at a page of its own: that page wins over an older one.
-    if (openedAt && needsSignIn(window.location.pathname) && window.location.pathname !== '/lists') return;
+    // Navigation already opened the page in the address bar.
+    const alreadyOpen = window.location.pathname !== '/lists' && needsSignIn(window.location.pathname);
+    // Not this tab's own page: an older one keeps waiting for a plain visit.
+    if (alreadyOpen && !pendingInTab) return;
     const path = takePendingPage();
-    if (path) nav.resetRoot(stateFromPath(path));
+    if (path && !alreadyOpen) nav.resetRoot(stateFromPath(path));
   };
 
   useEffect(open, [status]); // eslint-disable-line react-hooks/exhaustive-deps

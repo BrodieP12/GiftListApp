@@ -34,7 +34,6 @@ import { posthog } from '../config/posthog';
 import { FeatureFlags } from '../hooks/useFlag';
 
 const APP_SCHEME = 'giftlistapp';
-const ANDROID_PACKAGE = 'com.brodiepasker.giftlistapp';
 const SHARE_CODE = /^[A-Z0-9]{7}$/;
 
 /** The host invite links use (app.config.js `extra.inviteLinkHost`); null if none. */
@@ -80,15 +79,6 @@ export function buildInviteLink(shareCode: string, host = inviteLinkHost()): str
 /** The app-scheme link for a list's code, for QR codes. */
 export function buildAppInviteLink(shareCode: string): string {
   return `${APP_SCHEME}://list/${shareCode.toUpperCase()}`;
-}
-
-/**
- * For an Android browser: opens the list in the installed app, or
- * `fallbackUrl` when it isn't installed.
- */
-export function buildAndroidAppLink(shareCode: string, fallbackUrl: string): string {
-  return `intent://list/${shareCode.toUpperCase()}#Intent;scheme=${APP_SCHEME};package=${ANDROID_PACKAGE};` +
-    `S.browser_fallback_url=${encodeURIComponent(fallbackUrl)};end`;
 }
 
 /**

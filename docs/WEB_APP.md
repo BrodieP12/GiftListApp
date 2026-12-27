@@ -65,9 +65,9 @@ addresses win over codes.
 `ListLinkScreen` looks the list up. If you're on it, it opens. Otherwise My
 Lists opens with **Join List** and the code filled in; joining is still a tap.
 
-Someone signed out sees the sign-in screen, with a note that an invite is
-waiting (and, on Android, a button to open the app). The page they came for is
-kept in the browser and opened once they're in: an invite for 7 days, even if
+Someone signed out sees the sign-in screen at that same address (`/CODE` stays
+in the address bar). The page is kept in the browser and opened once they've
+signed in or created an account: an invite for 7 days, even if
 they confirm their email in a new tab, and any other page for an hour
 (`src/navigation/webLinking.ts`).
 

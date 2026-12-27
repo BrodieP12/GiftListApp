@@ -87,3 +87,13 @@ it('knows which pages need signing in', () => {
   expect(needsSignIn('/reset-password')).toBe(false);
   expect(needsSignIn('/')).toBe(false);
 });
+
+it('gives every screen in the app an address', () => {
+  const source = require('fs').readFileSync(require('path').join(__dirname, 'AppNavigator.tsx'), 'utf8') as string;
+  const names = [...source.matchAll(/<(?:App|Auth|Recovery)Stack\.Screen\s+name="(\w+)"/g)].map((m) => m[1]);
+  expect(names.length).toBeGreaterThan(25);
+  const params = { listId: 'L1', ownerId: 'u1', itemId: 'i1', exchangeId: 'x1', conversationId: 'c1' };
+  const shown = names.filter((n) => n !== 'ListLink').map((name) => pathFromState({ routes: [{ name, params }] }));
+  // My Lists is also what an unknown screen falls back to, so it may appear only once.
+  expect(new Set(shown).size).toBe(shown.length);
+});
