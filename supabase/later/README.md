@@ -10,3 +10,8 @@ Files here are NOT applied by the deploy workflow. Move one into
   Vault secrets it lists are set, to start the dead-link and
   price checks (migration 022). Turn on the `dead-link-detection` and
   `price-tracking` flags only after the first runs look right.
+- `encrypt_messages.sql`: only once the app update that came with migration
+  037 has reached people's phones (check active versions in PostHog). Older
+  versions show "Update GiftList to read this message." in place of messages
+  after it. Give it the next free number when you move it, then run the
+  `vacuum full` line in its header by hand.

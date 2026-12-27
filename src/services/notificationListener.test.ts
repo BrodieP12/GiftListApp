@@ -42,6 +42,7 @@ jest.mock('./FriendService', () => ({
 jest.mock('./MessageService', () => ({
   MessageService: {
     sendMessage: jest.fn().mockResolvedValue(undefined),
+    getNewMessageText: jest.fn().mockResolvedValue(null),
   },
 }));
 
@@ -146,10 +147,12 @@ describe('notificationListener', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(dispatchSpy).not.toHaveBeenCalled();
 
-    // Message from another participant should notify
+    // Message from another participant should notify, with the text read from
+    // the server: the row itself only has a stand-in once messages are encrypted.
+    (MessageService.getNewMessageText as jest.Mock).mockResolvedValueOnce('Hello!');
     await postgresHandlers['messages:INSERT']({
       eventType: 'INSERT',
-      new: { id: 'm2', conversation_id: 'conv-1', sender_id: 'other-user', content: 'Hello!' },
+      new: { id: 'm2', conversation_id: 'conv-1', sender_id: 'other-user', content: 'Update GiftList to read this message.' },
     });
     await new Promise((r) => setTimeout(r, 0));
 
@@ -159,6 +162,18 @@ describe('notificationListener', () => {
         variables: { senderName: 'Alex Rivera', messagePreview: 'Hello!' },
         data: { eventType: 'new_message', conversationId: 'conv-1' },
       })
+    );
+    expect(MessageService.getNewMessageText).toHaveBeenCalledWith('conv-1', 'm2');
+
+    // If the text can't be read, the stand-in still isn't shown.
+    (MessageService.getNewMessageText as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    await postgresHandlers['messages:INSERT']({
+      eventType: 'INSERT',
+      new: { id: 'm3', conversation_id: 'conv-1', sender_id: 'other-user', content: 'Update GiftList to read this message.' },
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(dispatchSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ variables: { senderName: 'Alex Rivera', messagePreview: 'Sent you a message' } })
     );
 
     stop();

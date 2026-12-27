@@ -30,6 +30,9 @@ import { subscribeWithRefetch } from './realtime';
  *   leaves the list leaves its chat.
  * - A card's contents are filled in by the database from the real item or
  *   list, and only if the sender can see it; the app only says which one.
+ * - Message text can be stored encrypted (migration 037), so it's read through
+ *   the `read_messages` RPC, never from the table. Realtime rows carry only a
+ *   stand-in for the text. Sending is a plain insert; the database encrypts it.
  */
 
 /** Maps a raw `messages` table row (snake_case) to the camelCase `Message` model used by the UI. */
@@ -91,6 +94,37 @@ async function selectConversations(ids: string[]) {
   const full = await supabase.from('conversations').select(CHAT_COLUMNS).in('id', ids);
   if (!full.error) return full;
   return supabase.from('conversations').select(PLAIN_CHAT_COLUMNS).in('id', ids);
+}
+
+/**
+ * Reads messages through `read_messages`, oldest first, or only each chat's
+ * newest one. Falls back to the table if this server hasn't had migration 037
+ * yet, where the text is still stored as is.
+ */
+async function selectMessages(conversationIds: string[], latestOnly: boolean): Promise<{ data: any[] | null; error: any }> {
+  const read = await supabase.rpc('read_messages', {
+    p_conversation_ids: conversationIds,
+    p_latest_only: latestOnly,
+  });
+  // PGRST202: the server has no such function.
+  if (read.error?.code !== 'PGRST202') return read;
+
+  if (!latestOnly) {
+    return supabase
+      .from('messages')
+      .select('*')
+      .in('conversation_id', conversationIds)
+      .order('created_at', { ascending: true });
+  }
+  const newest = await Promise.all(conversationIds.map((id) =>
+    supabase
+      .from('messages')
+      .select('*')
+      .eq('conversation_id', id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+  ));
+  return { data: newest.flatMap((result) => result.data ?? []), error: null };
 }
 
 /** Shown when a card is refused because the sender can't see that item or list. */
@@ -276,6 +310,18 @@ export const MessageService = {
   },
 
   /**
+   * The text of a message that just arrived, for its notification.
+   *
+   * @returns The text, or null if it can't be read or a newer message has
+   *   already followed it.
+   */
+  async getNewMessageText(conversationId: string, messageId: string): Promise<string | null> {
+    const { data, error } = await selectMessages([conversationId], true);
+    if (error) return null;
+    return (data ?? []).find((row) => row.id === messageId)?.content ?? null;
+  },
+
+  /**
    * Subscribes to live updates for `userId`'s conversation inbox: the list of conversations
    * they're part of, each with the other participant(s)' profile and a preview of the last
    * message.
@@ -298,8 +344,7 @@ export const MessageService = {
    *    participant(s)' profiles per conversation in one trusted call, instead of querying
    *    `conversation_participants` directly (which RLS can't safely allow for other users'
    *    rows without recursion).
-   * 4. For each conversation, fetch its single most recent message (`order by created_at desc
-   *    limit 1`) in parallel (`Promise.all`) to build the inbox preview snippet.
+   * 4. Fetch each conversation's most recent message to build the inbox preview snippet.
    * 5. Merge all of the above into `Conversation` objects and hand them to `onUpdate`.
    *
    * Refetches on any `messages` INSERT, or any `conversation_participants` INSERT for this
@@ -343,15 +388,8 @@ export const MessageService = {
 
       // Fetch last message per conversation
       const lastMessages: Record<string, Message> = {};
-      await Promise.all(convIds.map(async (convId: string) => {
-        const { data: msgs } = await supabase
-          .from('messages')
-          .select('*')
-          .eq('conversation_id', convId)
-          .order('created_at', { ascending: false })
-          .limit(1);
-        if (msgs && msgs.length > 0) lastMessages[convId] = mapRowToMessage(msgs[0]);
-      }));
+      const { data: newest } = await selectMessages(convIds, true);
+      for (const row of newest ?? []) lastMessages[row.conversation_id] = mapRowToMessage(row);
 
       const conversations: Conversation[] = (convs ?? []).map((row: any) => ({
         id: row.id,
@@ -399,12 +437,7 @@ export const MessageService = {
       `messages:conv:${conversationId}`,
       [{ table: 'messages', event: 'INSERT', filter: `conversation_id=eq.${conversationId}` }],
       async () => {
-        const { data, error } = await supabase
-          .from('messages')
-          .select('*')
-          .eq('conversation_id', conversationId)
-          .order('created_at', { ascending: true });
-
+        const { data, error } = await selectMessages([conversationId], false);
         if (error) { onError(new Error(error.message)); return; }
         onUpdate((data ?? []).map(mapRowToMessage));
       }
